@@ -1297,7 +1297,7 @@ def secim(vm):
     hucre = lambda x, y: (12 + x * 8, 20 + y * 8)
 
     # Yazdırılan satırı seçip kabuğa yapıştırarak çalıştırma.
-    vm.case("satır hazırla", r'Clear; "\"calisti=%d\\n\", 6*7;\n";', "calisti=%d")
+    vm.case("satır hazırla", r'Clear; "\"calisti=%%d\\n\", 6*7;\n";', "calisti=%d")
     tikla(vm, *hucre(0, 0), *hucre(25, 0))
     vm.shot("s1-secim")
     tus(vm, "ctrl-c")
@@ -1306,7 +1306,7 @@ def secim(vm):
 
     # Çok satır (ters sürükleme) + Ctrl+Shift+C + orta düğmeyle yapıştırma.
     vm.case("iki satır hazırla",
-            r'Clear; "I64 p=19;\n\"iki=%d\\n\", p+23;\n\n";', "I64 p=19;")
+            r'Clear; "I64 p=19;\n\"iki=%%d\\n\", p+23;\n\n";', "I64 p=19;")
     tikla(vm, *hucre(0, 2), *hucre(0, 0))
     tus(vm, "ctrl-shift-c")
 
