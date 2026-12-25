@@ -1959,6 +1959,9 @@ def ders_parca(r, d, kodlar, oyun_da):
             time.sleep(0.05)
             vm.key("esc")  # kalan tuşları siler; açılan editörü kapatır
             time.sleep(0.05)
+            if ad.startswith("Pvim.DD"):  # Esc pvim'i kapatmaz
+                vm.type(":q!\n")
+                time.sleep(0.5)
 
         if not oyun_da:
             return
