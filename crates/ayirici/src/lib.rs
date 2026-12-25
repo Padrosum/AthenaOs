@@ -261,8 +261,8 @@ mod tests {
     fn rastgele_islemler() {
         let mut mem = vec![0u8; 9 << 20];
         let mut a = kur(&mut mem);
-        let (total, largest) = (a.free(), a.largest());
-        assert!(total > 8 << 20 && largest >= 2 << 20);
+        let total = a.free();
+        assert!(total > 8 << 20 && a.largest() >= 2 << 20);
         let mut live: Vec<(*mut u8, Layout, u8)> = Vec::new();
         let mut x = 88172645463325252u64;
         let mut rnd = |n: usize| {
@@ -298,10 +298,18 @@ mod tests {
         for (p, l, _) in live {
             unsafe { a.dealloc(p, l) };
         }
-        // Elde kalan en çok bir sayfa/boy; gerisi yeniden tek parça.
+        // Boy başına en çok bir sayfa elde kalır.
         assert!(a.free() + SHIFT * PAGE >= total);
         assert_eq!(a.used(), 0);
-        assert!(a.largest() >= largest / 2);
+        // Boş iki eş yan yana kalmamalı; hepsi birleşmiş olmalı.
+        for i in 0..a.count {
+            let Page { kind, size, .. } = *a.page(i);
+            let b = ((a.first + i) ^ 1 << size).wrapping_sub(a.first);
+            if kind == Kind::Free && b < a.count && (size as usize) < ORDERS - 1 {
+                let b = *a.page(b);
+                assert!(b.kind != Kind::Free || b.size != size);
+            }
+        }
     }
 
     #[test]

@@ -206,6 +206,10 @@ sub("vm", "        let bytes = vec![val; n];\n", "        memory::room(n)?;\n   
 sub("vm", "        Ok(slice[start..end].to_vec())\n",
     "        if n > 4096 {\n            memory::room(n)?;\n        }\n        Ok(slice[start..end].to_vec())\n")
 
+sub("vm", "        let mut o = OpenOptions::new();\n",
+    "        if self.files.len() == self.files.capacity() {\n            memory::room((self.files.len() + 1) * 128)?;\n        }\n"
+    "        let mut o = OpenOptions::new();\n")
+
 # Genel değişkenler ve çerçeveler. Küçük çerçeveler sınanmaz: en çok 1024 kat, çağrı hızlı kalsın.
 sub("vm", "    pub fn load_compiled(&mut self, compiled: &Compiled) {\n        self.reload_compiled(compiled, false);\n",
     "    pub fn load_compiled(&mut self, compiled: &Compiled) -> Result<()> {\n        self.reload_compiled(compiled, false)\n")
@@ -216,6 +220,7 @@ sub("vm", "                .insert(name.clone(), Value::Fun(Rc::clone(fun)));\n 
     "                .insert(name.clone(), Value::Fun(Rc::clone(fun)));\n        }\n        Ok(())\n    }\n")
 sub("vm", "        self.prepare_function(func);\n        self.run()\n", """        self.stack.clear();
         self.frames.clear();
+        self.handlers.clear();
         memory::room(func.frame_size as usize)?;
         self.prepare_function(func);
         let start = self.heap.now();
@@ -251,6 +256,18 @@ sub("vm", """            self.run_fast();
                 Err(e) => return Err(e),
             }
 """)
+
+# try'dan return ya da break ile çıkılınca yakalayıcı listede kalıp birikiyordu
+sub("vm", "                let frame = self.frames.pop().unwrap();\n                self.stack.truncate(frame.base);\n                if ",
+    "                let frame = self.frames.pop().unwrap();\n                self.stack.truncate(frame.base);\n"
+    "                while self.handlers.last().is_some_and(|h| h.frame_i >= self.frames.len()) {\n"
+    "                    self.handlers.pop();\n                }\n                if ")
+sub("vm", "                self.handlers.push(TryHandler {\n                    catch_ip: ip as usize,\n                    frame_i: self.frames.len() - 1,\n",
+    "                let (catch_ip, frame_i) = (ip as usize, self.frames.len() - 1);\n"
+    "                let same = |h: &TryHandler| h.frame_i == frame_i && h.catch_ip == catch_ip;\n"
+    "                if let Some(i) = self.handlers.iter().rposition(same) {\n"
+    "                    self.handlers.truncate(i);\n                }\n"
+    "                self.handlers.push(TryHandler {\n                    catch_ip,\n                    frame_i,\n")
 
 # Metin: yazılan argümanlar, genişlik ve basamak sayısı, #exe'de biriken çıktı
 sub("vm", "    pub fn write_str(&mut self, s: &str) {\n        if self.capture {\n            self.captured.push_str(s);\n        }\n",

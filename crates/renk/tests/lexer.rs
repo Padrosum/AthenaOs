@@ -15,6 +15,13 @@ mod error;
 #[path = "../../holyp/src/token.rs"]
 mod token;
 
+/// Sözcükleyici belleği sorar; konakta sınır yok.
+mod memory {
+    pub fn room(_: usize) -> crate::error::Result<()> {
+        Ok(())
+    }
+}
+
 #[allow(dead_code)]
 #[allow(clippy::items_after_test_module)]
 mod lexer {

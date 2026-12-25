@@ -262,6 +262,7 @@ impl Vm {
     pub fn run_function(&mut self, func: Rc<Function>) -> Result<Value> {
         self.stack.clear();
         self.frames.clear();
+        self.handlers.clear();
         memory::room(func.frame_size as usize)?;
         self.prepare_function(func);
         let start = self.heap.now();
@@ -896,6 +897,9 @@ impl Vm {
                 let result = self.pop().unwrap_or(Value::Nil);
                 let frame = self.frames.pop().unwrap();
                 self.stack.truncate(frame.base);
+                while self.handlers.last().is_some_and(|h| h.frame_i >= self.frames.len()) {
+                    self.handlers.pop();
+                }
                 if self.spare_mem.len() < 64 && frame.mem.capacity() <= 1 << 16 {
                     self.spare_mem.push(frame.mem);
                 }
@@ -979,9 +983,14 @@ impl Vm {
                 self.push(b);
             }
             Op::TryPush(ip) => {
+                let (catch_ip, frame_i) = (ip as usize, self.frames.len() - 1);
+                let same = |h: &TryHandler| h.frame_i == frame_i && h.catch_ip == catch_ip;
+                if let Some(i) = self.handlers.iter().rposition(same) {
+                    self.handlers.truncate(i);
+                }
                 self.handlers.push(TryHandler {
-                    catch_ip: ip as usize,
-                    frame_i: self.frames.len() - 1,
+                    catch_ip,
+                    frame_i,
                     stack_len: self.stack.len(),
                 });
             }
@@ -1380,6 +1389,9 @@ impl Vm {
 
     pub fn sys_open(&mut self, path: &str, mode: i64) -> Result<Value> {
         use std::fs::OpenOptions;
+        if self.files.len() == self.files.capacity() {
+            memory::room((self.files.len() + 1) * 128)?;
+        }
         let mut o = OpenOptions::new();
         match mode {
             0 => {

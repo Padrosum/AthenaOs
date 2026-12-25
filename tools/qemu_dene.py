@@ -1283,6 +1283,7 @@ def bellek(r):
                               ("küçük sızıntı", "while(1) MAlloc(1);"),
                               ("orta sızıntı", "while(1) MAlloc(5000);"),
                               ("yakalayan sızıntı", "while(1) { try { while(1) MAlloc(100000); } catch break; } MAlloc(1<<40);"),
+                              ("açık dosya sızıntısı", 'while(1) SysOpen("/S",1);'),
                               ("büyüyen metin", 'U8 *s="abcdefgh"; while(1) s=StrPrint("%s%s",s,s);'),
                               ("özyineli çerçeve", "U0 R(I64 n){U8 a[2000000];a[0]=n;R(n+1);} R(0);")):
                 adim(vm, ad, lambda: vm.type(satir + "\n"), HATA, "/> ", t=60)

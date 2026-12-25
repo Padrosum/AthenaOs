@@ -81,6 +81,10 @@ fn memory_limit() {
     // Yakalanabilir ve arkasından program sürer.
     let out = s.eval("try { MAlloc(1<<40); } catch { \"%d\\n\", Fs->except_ch == 'OutMem'; } \"son\\n\";");
     assert_eq!(out.unwrap().stdout, "1\nson\n");
+    // try'dan return ile çıkmak geride yakalayıcı bırakmaz.
+    s.eval("U0 Ret() { try { return; } catch \"eski\\n\"; }").unwrap();
+    let e = s.eval("Ret; MAlloc(1<<40);").err().unwrap();
+    assert!(e.message.contains("OutMem"), "{e:?}");
     // Hata bu satırda ayrılanları bırakır, öncekilere dokunmaz.
     s.eval("U8 *p = MAlloc(100); p[5] = 7; U8 *q;").unwrap();
     assert!(s.eval("q = MAlloc(1000); MAlloc(1<<40);").is_err());
