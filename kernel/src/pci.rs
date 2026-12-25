@@ -72,6 +72,16 @@ impl Addr {
         (self.read_u32(offset) >> ((offset & 3) * 8)) as u8
     }
 
+    /// Sınıf, alt sınıf ve programlama arayüzü: 0x010601 = AHCI, 0x010802 = NVMe.
+    pub fn class(self) -> u32 {
+        self.read_u32(0x08) >> 8
+    }
+
+    /// DMA açık mı; zaman aşımında `disable_bus_master` ile kapatılır.
+    pub fn bus_master(self) -> bool {
+        self.read_u16(0x04) & CMD_BUS_MASTER != 0
+    }
+
     /// Bellek erişimi ve DMA'yı açar; eski INTx kesmesini kapatır.
     pub fn enable_mmio_dma(self) {
         let cmd = self.read_u16(0x04);

@@ -587,104 +587,87 @@ impl BlockDev for VirtioBlk {
     }
 }
 
+/// Bulunan ilk 64 MiB'lık boş diski (virtio, AHCI, NVMe) sınar. Yazdıklarını `tools/surucu_dene.sh`
+/// Linux'tan denetler.
 #[cfg(feature = "disk-dene")]
 pub fn disk_dene() {
+    use alloc::boxed::Box;
     use alloc::format;
     use alloc::vec;
 
     const TARGET_SECTORS: u64 = 131_072; // 64 MiB
 
-    let mut devs = find();
-    let mut target = None;
-    for (idx, d) in devs.iter_mut().enumerate() {
-        if d.sectors() != TARGET_SECTORS {
-            continue;
-        }
+    let mut devs: Vec<Box<dyn BlockDev>> = find().into_iter().map(|d| Box::new(d) as _).collect();
+    devs.extend(crate::ahci::find());
+    devs.extend(crate::nvme::find());
+    let count = devs.len();
+    let blank = devs.iter_mut().find_map(|d| {
         let mut s0 = [0u8; SECTOR];
-        if d.read(0, &mut s0).is_ok() && s0.iter().all(|&b| b == 0) {
-            target = Some(idx);
-            break;
-        }
-    }
-
-    let Some(idx) = target else {
-        arch::serial(&format!("disk-dene: 64 MiB bos disk bulunamadi (aygit={})\n", devs.len()));
+        (d.sectors() == TARGET_SECTORS && d.read(0, &mut s0).is_ok() && s0 == [0; SECTOR]).then_some(d)
+    });
+    let Some(dev) = blank else {
+        arch::serial(&format!("disk-dene: 64 MiB bos disk bulunamadi (aygit={count})\n"));
         arch::serial("DISK-DENE HATA\n");
         return;
     };
-    let dev = &mut devs[idx];
 
     let mut ok = true;
     let mut report = |name: &str, pass: bool| {
-        if pass {
-            arch::serial(&format!("disk-dene: {name}: TAMAM\n"));
-        } else {
-            ok = false;
-            arch::serial(&format!("disk-dene: {name}: HATA\n"));
-        }
+        ok &= pass;
+        let r = if pass { "TAMAM" } else { "HATA" };
+        arch::serial(&format!("disk-dene: {name}: {r}\n"));
+    };
+    let pattern = |len: usize, mul: usize, xor: usize| -> Vec<u8> {
+        (0..len).map(|i| (i.wrapping_mul(mul) ^ (i >> 8) ^ (i >> 16) ^ xor) as u8).collect()
     };
 
-    // 1. Tek sektör
-    let mut pat = [0u8; SECTOR];
-    for (i, b) in pat.iter_mut().enumerate() {
-        *b = (i.wrapping_mul(37) ^ 0xA5) as u8;
-    }
-    let mut r512 = [0x5Au8; SECTOR];
-    let pass1 = dev.write(1, &pat).is_ok() && dev.read(1, &mut r512).is_ok() && r512 == pat;
-    report("tek sektor", pass1);
+    // 4K bloklu disk tek sektörlük yazmayı reddeder; o zaman sınama 8'lik adımlarla yürür.
+    let zero = [0u8; SECTOR];
+    let n: u64 = if dev.write(0, &zero) == Err(Error::Align) { 8 } else { 1 };
+    let len = n as usize * SECTOR;
+    arch::serial(&format!("disk-dene: aygit={count} adim={n}\n"));
 
-    // 2. 1 MiB aktarım
-    let size_1m = 1024 * 1024;
-    let mut w1m = vec![0u8; size_1m];
-    for (i, b) in w1m.iter_mut().enumerate() {
-        *b = (i.wrapping_mul(131) ^ (i >> 8) ^ (i >> 16)) as u8;
-    }
-    let mut r1m = vec![0x3Cu8; size_1m];
-    let pass2 = dev.write(16, &w1m).is_ok() && dev.read(16, &mut r1m).is_ok() && r1m == w1m;
-    report("1 MiB", pass2);
+    // Yaz, geri oku, karşılaştır.
+    let mut turn = |lba: u64, data: &[u8]| {
+        let mut back = vec![0x5Au8; data.len()];
+        dev.write(lba, data).is_ok() && dev.read(lba, &mut back).is_ok() && back == data
+    };
+    report("tek blok", turn(n, &pattern(len, 37, 0xA5)));
+    report("1 MiB", turn(16, &pattern(1 << 20, 131, 0)));
+    report("son blok", turn(TARGET_SECTORS - n, &pattern(len, 71, 0x5C)));
 
-    // 3. Hizasız tampon (tek bayt adres)
-    let mut raw_w = [0u8; SECTOR * 2 + 2];
-    let mut raw_r = [0x77u8; SECTOR * 2 + 2];
+    // Hizasız tampon (tek adres).
+    let raw_w = pattern(2 * len + 2, 53, 17);
+    let mut raw_r = vec![0x77u8; 2 * len + 2];
     let ow = usize::from((raw_w.as_ptr() as usize).is_multiple_of(2));
     let or = usize::from((raw_r.as_ptr() as usize).is_multiple_of(2));
-    let uw = &mut raw_w[ow..ow + SECTOR * 2];
-    let ur = &mut raw_r[or..or + SECTOR * 2];
-    for (i, b) in uw.iter_mut().enumerate() {
-        *b = (i.wrapping_mul(53).wrapping_add(17)) as u8;
+    let uw = &raw_w[ow..ow + 2 * len];
+    let ur = &mut raw_r[or..or + 2 * len];
+    let pass = dev.write(4096, uw).is_ok() && dev.read(4096, ur).is_ok() && ur == uw;
+    report("hizasiz tampon", pass);
+
+    // Hizasız okuma: 1 MiB'ın ortasından, parça sınırlarını aşarak.
+    let whole = pattern(1 << 20, 131, 0);
+    let mut part = vec![0u8; 301 * SECTOR];
+    let pass = dev.read(16 + 3, &mut part).is_ok() && part == whole[3 * SECTOR..304 * SECTOR];
+    report("hizasiz okuma", pass);
+
+    if n > 1 {
+        let pass = dev.write(1, &zero) == Err(Error::Align) && dev.write(0, &zero) == Err(Error::Align);
+        report("hizasiz yazma reddi", pass);
     }
-    let pass3 = (uw.as_ptr() as usize) % 2 == 1
-        && (ur.as_ptr() as usize) % 2 == 1
-        && dev.write(4096, uw).is_ok()
-        && dev.read(4096, ur).is_ok()
-        && ur == uw;
-    report("hizasiz tampon", pass3);
 
-    // 4. Son sektör
-    let last = TARGET_SECTORS - 1;
-    let mut last_w = [0u8; SECTOR];
-    for (i, b) in last_w.iter_mut().enumerate() {
-        *b = (i.wrapping_mul(71) ^ 0x5C) as u8;
-    }
-    let mut last_r = [0u8; SECTOR];
-    let pass4 = dev.write(last, &last_w).is_ok() && dev.read(last, &mut last_r).is_ok() && last_r == last_w;
-    report("son sektor", pass4);
+    // Sınır dışı hata
+    let mut one = [0u8; SECTOR];
+    let mut two = [0u8; SECTOR * 2];
+    let pass = dev.read(TARGET_SECTORS, &mut one) == Err(Error::Range)
+        && dev.write(TARGET_SECTORS, &zero) == Err(Error::Range)
+        && dev.read(TARGET_SECTORS - 1, &mut two) == Err(Error::Range)
+        && dev.read(u64::MAX, &mut one) == Err(Error::Range)
+        && dev.read(0, &mut two[..3]) == Err(Error::Align);
+    report("sinir disi", pass);
 
-    // 5. Sınır dışı hata
-    let mut b1024 = [0u8; SECTOR * 2];
-    let pass5 = dev.read(TARGET_SECTORS, &mut r512) == Err(Error::Range)
-        && dev.write(TARGET_SECTORS, &pat) == Err(Error::Range)
-        && dev.read(last, &mut b1024) == Err(Error::Range)
-        && dev.read(u64::MAX, &mut r512) == Err(Error::Range);
-    report("sinir disi", pass5);
+    report("flush", dev.flush().is_ok());
 
-    // 6. Flush
-    let pass6 = dev.flush().is_ok();
-    report("flush", pass6);
-
-    if ok {
-        arch::serial("DISK-DENE TAMAM\n");
-    } else {
-        arch::serial("DISK-DENE HATA\n");
-    }
+    arch::serial(if ok { "DISK-DENE TAMAM\n" } else { "DISK-DENE HATA\n" });
 }

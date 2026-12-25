@@ -341,11 +341,11 @@ def icerik(r, part, yol, want):
 
 
 @contextlib.contextmanager
-def makine(r, name, *diskler):
+def makine(r, name, *diskler, ek=()):
     """Grubun içinde bir açılış; hatası gruba yazılır, sonraki senaryo yine çalışır."""
     vm = Vm.__new__(Vm)
     try:
-        vm.__init__(name, diskler)
+        vm.__init__(name, diskler, ek)
         yield vm
     except Exception as e:
         vm.fails += 1
@@ -708,15 +708,54 @@ def editor(vm):
         icerik(vm, part, "dolu.txt", "akaybolmasin")
 
 
+def diskler(r):
+    """/Home AHCI ve NVMe diskte. Başka etiketli ikinci disk aynı kalmalı."""
+    def aygit(tur, img, ad, port):
+        surucu = ["-drive", f"if=none,id={ad},format=raw,file={img}", "-device"]
+        # q35'in yerleşik AHCI denetleyicisinde her porta bir disk.
+        return surucu + [f"ide-hd,drive={ad},bus=ide.{port}" if tur == "ahci" else f"nvme,drive={ad},serial={ad}"]
+
+    with tempfile.TemporaryDirectory(prefix="rt-disk-") as d:
+        d = pathlib.Path(d)
+        for tur in ("ahci", "nvme"):
+            img, baska = d / f"{tur}.img", d / f"{tur}-baska.img"
+            part = yeni_disk(img)
+            c = linux("mlabel", "-i", yeni_disk(baska, "64"), "::BASKA")
+            assert c.returncode == 0, c.stderr
+            once = ozet(baska)
+            # Başka etiketli disk önde: sürücü onu okuyup geçmeli. Açılış diski virtio kalır ve
+            # ilk sıradadır (bootindex=0), yoksa OVMF sınama disklerinden açmaya uğraşabiliyor.
+            ek = aygit(tur, baska, "d0", 0) + aygit(tur, img, "d1", 1)
+            ek += ["-global", "virtio-blk-pci.bootindex=0"]
+            metin = f"{tur} diski: ığüşiöç"
+            yok = ["Yazılamadı", "error"]
+            with makine(r, f"diskler-{tur}-yaz", ek=ek) as vm:
+                vm.case(f"{tur} yazma", f'Write("/Home/d.txt","{metin}");', no=yok)
+                # 200 KB: tek komuta sığmayan aktarım.
+                vm.case(f"{tur} büyük yazma",
+                        'U8 *b=MAlloc(200000); I64 i; for(i=0;i<200000;i++) b[i]=\'a\'+i%23; FileWrite("/Home/b.txt",b,200000);',
+                        no=yok)
+                kapat(vm)
+            fsck(r, f"{tur} fsck", img)
+            icerik(r, part, "d.txt", metin)
+            icerik(r, part, "b.txt", "".join(chr(97 + i % 23) for i in range(200000)))
+            with makine(r, f"diskler-{tur}-oku", ek=ek) as vm:
+                vm.case(f"{tur} yeniden açınca", 'Type("/Home/d.txt");', metin + "\n")
+                kapat(vm)
+            fsck(r, f"{tur} ikinci fsck", img)
+            r.denetle(f"{tur}: başka etiketli disk bayt bayt aynı", ozet(baska) == once, "imaj değişmiş")
+
+
 def acilis(vm):
     pass
 
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    vm = Rapor(name) if fn is kalici else Vm.__new__(Vm)
+    kendi = fn in (kalici, diskler)
+    vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
-        if fn is not kalici:
+        if not kendi:
             vm.__init__(name)
         fn(vm)
     except Exception as e:
@@ -730,6 +769,7 @@ def run(name, fn):
 
 # Her grup ayrı makinede ve aynı anda; "acilis" kopyaları açılışın kararlılığını yoklar.
 jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses), ("kalici", kalici), ("oyun", oyun), ("motor", motor), ("editor", editor)]
+jobs += [("diskler", diskler)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
