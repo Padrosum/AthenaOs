@@ -20,12 +20,11 @@ $HL,1$  U8 *soz = "kedi";
   "%d harf, ilki %c\n", StrLen(soz), soz[0];
   if (!StrCmp(soz, "kedi"))    // 0: iki yazı aynı
     "Miyav\n";$HL,0$
-Yazıları da dizide saklayabilirsin. Kullanmadan önce yazıyı bir değişkene al. Doğrudan $FG,4$ad[1]$FG$ yazdırırsan şimdilik yazı yerine bir sayı görürsün.
+Yazıları da dizide saklayabilirsin:
 $HL,1$  U8 *ad[2];
   ad[0] = "Ada";
   ad[1] = "Deniz";
-  U8 *kim = ad[1];
-  "Merhaba %s\n", kim;$HL,0$
+  "Merhaba %s\n", ad[1];$HL,0$
 $FG,4$StrPrint$FG$ ekrana yazmak yerine yeni bir yazı üretir. İşin bitince $FG,4$Free$FG$ ile geri ver:
 $HL,1$  U8 *s = StrPrint("Puan: %d", 42);
   "%s\n", s;

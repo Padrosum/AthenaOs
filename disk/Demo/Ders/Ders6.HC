@@ -11,8 +11,7 @@ fiyat[2] = 12;
 
 I64 i, toplam = 0;
 for (i = 0; i < 3; i++) {
-  U8 *ad = meyve[i];                  // yazıyı önce bir değişkene al
-  "%s: %d lira\n", ad, fiyat[i];
+  "%s: %d lira\n", meyve[i], fiyat[i];
   toplam += fiyat[i];
 }
 "Toplam: %d lira\n", toplam;
