@@ -14,4 +14,6 @@ bench = false
 [dependencies]
 hstd = { path = "../crates/hstd" }
 holyp = { path = "../crates/holyp" }
+blok = { path = "../crates/blok" }
+fat = { path = "../crates/fat" }
 uefi = "0.35"
