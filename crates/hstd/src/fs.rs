@@ -1,6 +1,7 @@
 //! RAM disk. Yollar `/Klasör/Dosya` biçimindedir; göreli yollar köke göre çözülür.
-//! Değişiklikler yeniden başlatınca kaybolur.
+//! Değişiklikler yeniden başlatınca kaybolur; disk bağlıysa `/Home` kalıcıdır ([`kalici`]).
 use crate::io::{Error, Read, Result, Write};
+use crate::kalici;
 use alloc::collections::BTreeMap;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -18,7 +19,7 @@ unsafe impl Sync for Disk {}
 static DISK: Disk = Disk(UnsafeCell::new(BTreeMap::new()));
 
 fn with<R>(f: impl FnOnce(&mut BTreeMap<String, Node>) -> R) -> R {
-    // Kapanışların hiçbiri `with`'i yeniden çağırmaz.
+    // Kapanışların hiçbiri `with`'i (ve onu kullanan `resolve`'u) yeniden çağırmaz.
     f(unsafe { &mut *DISK.0.get() })
 }
 
@@ -37,6 +38,86 @@ fn norm(path: &str) -> String {
     parts.iter().flat_map(|p| ["/", p]).collect()
 }
 
+/// `norm`, ayrıca diske bağlı alanda harf boyuna bakmadan var olan ada döner: FAT'te
+/// `/Home/A` ile `/Home/a` aynı dosyadır.
+fn resolve(path: &str) -> String {
+    let p = norm(path);
+    if !kalici::covers(&p) {
+        return p;
+    }
+    with(|d| {
+        if d.contains_key(&p) {
+            return p;
+        }
+        let mut out = String::from(kalici::ROOT);
+        for name in p[kalici::ROOT.len() + 1..].split('/') {
+            let pre = alloc::format!("{out}/");
+            let exact = alloc::format!("{pre}{name}");
+            let near = |k: &&String| {
+                let n = &k[pre.len()..];
+                !n.contains('/') && fat::same_name(n, name)
+            };
+            out = if d.contains_key(&exact) {
+                exact
+            } else {
+                let kids = d.range(pre.clone()..).map(|(k, _)| k);
+                kids.take_while(|k| k.starts_with(&pre))
+                    .find(near)
+                    .cloned()
+                    .unwrap_or(exact)
+            };
+        }
+        out
+    })
+}
+
+/// Yeni girdi için: üst klasör var mı, ad diske uyar mı?
+fn check_new(d: &BTreeMap<String, Node>, p: &str) -> Result<()> {
+    check_parent(d, p)?;
+    let name = p.rsplit('/').next().unwrap_or("");
+    if kalici::covers(p) && !d.contains_key(p) && !fat::valid_name(name) {
+        return Err(Error::Invalid);
+    }
+    Ok(())
+}
+
+fn touch(p: &str) {
+    if let Some(s) = kalici::store(p) {
+        s.touch(p);
+    }
+}
+
+/// `kalici` için: çözülmüş yoldaki dosyanın içeriği, kopyalamadan.
+pub(crate) fn peek<R>(p: &str, f: impl FnOnce(&[u8]) -> R) -> Option<R> {
+    with(|d| match d.get(p) {
+        Some(Node::File(b)) => Some(f(b)),
+        _ => None,
+    })
+}
+
+/// `kalici` için: `p` ve altındakiler, üst klasör önce. (yol, klasör mü)
+pub(crate) fn tree(p: &str) -> Vec<(String, bool)> {
+    let pre = alloc::format!("{p}/");
+    with(|d| {
+        d.iter()
+            .filter(|(k, _)| **k == p || k.starts_with(&pre))
+            .map(|(k, n)| (k.clone(), matches!(n, Node::Dir)))
+            .collect()
+    })
+}
+
+/// `kalici` için: diskten okunan girdiler (`None` klasör).
+pub(crate) fn load(items: Vec<(String, Option<Vec<u8>>)>) {
+    with(|d| {
+        d.insert(kalici::ROOT.into(), Node::Dir);
+        d.extend(
+            items
+                .into_iter()
+                .map(|(p, b)| (p, b.map_or(Node::Dir, Node::File))),
+        );
+    })
+}
+
 fn check_parent(d: &BTreeMap<String, Node>, p: &str) -> Result<()> {
     match p.rfind('/') {
         None => Err(Error::IsDir),
@@ -50,7 +131,7 @@ fn check_parent(d: &BTreeMap<String, Node>, p: &str) -> Result<()> {
 }
 
 fn put(d: &mut BTreeMap<String, Node>, p: String, data: Vec<u8>) -> Result<()> {
-    check_parent(d, &p)?;
+    check_new(d, &p)?;
     if matches!(d.get(&p), Some(Node::Dir)) {
         return Err(Error::IsDir);
     }
@@ -60,24 +141,28 @@ fn put(d: &mut BTreeMap<String, Node>, p: String, data: Vec<u8>) -> Result<()> {
 
 fn has_children(d: &BTreeMap<String, Node>, p: &str) -> bool {
     let pre = alloc::format!("{p}/");
-    d.range(pre.clone()..).next().is_some_and(|(k, _)| k.starts_with(&pre))
+    d.range(pre.clone()..)
+        .next()
+        .is_some_and(|(k, _)| k.starts_with(&pre))
 }
 
 pub fn is_dir(path: &str) -> bool {
-    let p = norm(path);
+    let p = resolve(path);
     p.is_empty() || with(|d| matches!(d.get(&p), Some(Node::Dir)))
 }
 
 pub fn is_file(path: &str) -> bool {
-    with(|d| matches!(d.get(&norm(path)), Some(Node::File(_))))
+    let p = resolve(path);
+    with(|d| matches!(d.get(&p), Some(Node::File(_))))
 }
 
 pub fn canonical(path: &str) -> String {
-    norm(path)
+    resolve(path)
 }
 
 pub fn read(path: &str) -> Result<Vec<u8>> {
-    with(|d| match d.get(&norm(path)) {
+    let p = resolve(path);
+    with(|d| match d.get(&p) {
         Some(Node::File(b)) => Ok(b.clone()),
         Some(Node::Dir) => Err(Error::IsDir),
         None => Err(Error::NotFound),
@@ -89,44 +174,59 @@ pub fn read_to_string(path: &str) -> Result<String> {
 }
 
 pub fn write(path: &str, data: Vec<u8>) -> Result<()> {
-    with(|d| put(d, norm(path), data))
+    let p = resolve(path);
+    with(|d| put(d, p.clone(), data))?;
+    touch(&p);
+    Ok(())
 }
 
 pub fn create_dir(path: &str) -> Result<()> {
-    let p = norm(path);
+    let p = resolve(path);
     with(|d| {
-        check_parent(d, &p)?;
+        check_new(d, &p)?;
         if d.contains_key(&p) {
-            return Err(Error::Exists);
+            Err(Error::Exists)
+        } else {
+            Ok(())
         }
-        d.insert(p, Node::Dir);
-        Ok(())
-    })
+    })?;
+    kalici::store(&p).map_or(Ok(()), |s| s.mkdir(&p))?;
+    with(|d| d.insert(p, Node::Dir));
+    Ok(())
 }
 
 pub fn remove_file(path: &str) -> Result<()> {
-    let p = norm(path);
+    let p = resolve(path);
     with(|d| match d.get(&p) {
-        Some(Node::File(_)) => {
-            d.remove(&p);
-            Ok(())
-        }
+        Some(Node::File(_)) => Ok(()),
         Some(Node::Dir) => Err(Error::IsDir),
         None => Err(Error::NotFound),
-    })
+    })?;
+    drop_node(p)
+}
+
+/// Denetlenmiş girdiyi önce diskten, sonra RAM'den siler.
+fn drop_node(p: String) -> Result<()> {
+    kalici::store(&p).map_or(Ok(()), |s| s.remove(&p))?;
+    with(|d| d.remove(&p));
+    Ok(())
+}
+
+/// Diske bağlı kök silinemez, taşınamaz.
+fn fixed(p: &str) -> bool {
+    kalici::mounted() && p == kalici::ROOT
 }
 
 pub fn remove_dir(path: &str) -> Result<()> {
-    let p = norm(path);
+    let p = resolve(path);
     with(|d| match d.get(&p) {
         Some(Node::Dir) if has_children(d, &p) => Err(Error::NotEmpty),
-        Some(Node::Dir) => {
-            d.remove(&p);
-            Ok(())
-        }
+        Some(Node::Dir) if fixed(&p) => Err(Error::Invalid),
+        Some(Node::Dir) => Ok(()),
         Some(_) => Err(Error::NotDir),
         None => Err(Error::NotFound),
-    })
+    })?;
+    drop_node(p)
 }
 
 pub fn copy(src: &str, dst: &str) -> Result<u64> {
@@ -137,8 +237,8 @@ pub fn copy(src: &str, dst: &str) -> Result<u64> {
 }
 
 pub fn rename(src: &str, dst: &str) -> Result<()> {
-    let (s, t) = (norm(src), norm(dst));
-    if s.is_empty() || t.starts_with(&alloc::format!("{s}/")) {
+    let (s, t) = (resolve(src), resolve(dst));
+    if s.is_empty() || fixed(&s) || t.starts_with(&alloc::format!("{s}/")) {
         return Err(Error::Invalid);
     }
     with(|d| {
@@ -148,13 +248,26 @@ pub fn rename(src: &str, dst: &str) -> Result<()> {
         if s == t {
             return Ok(());
         }
-        check_parent(d, &t)?;
+        check_new(d, &t)?;
         if matches!(d.get(&t), Some(Node::Dir)) {
-            return Err(Error::Exists);
+            Err(Error::Exists)
+        } else {
+            Ok(())
         }
+    })?;
+    if s == t {
+        return Ok(());
+    }
+    kalici::store(&s)
+        .or(kalici::store(&t))
+        .map_or(Ok(()), |k| k.rename(&s, &t))?;
+    with(|d| {
         let pre = alloc::format!("{s}/");
-        let keys: Vec<String> =
-            d.keys().filter(|k| **k == s || k.starts_with(&pre)).cloned().collect();
+        let keys: Vec<String> = d
+            .keys()
+            .filter(|k| **k == s || k.starts_with(&pre))
+            .cloned()
+            .collect();
         for k in keys {
             let node = d.remove(&k).unwrap();
             d.insert(alloc::format!("{t}{}", &k[s.len()..]), node);
@@ -164,7 +277,8 @@ pub fn rename(src: &str, dst: &str) -> Result<()> {
 }
 
 pub fn file_size(path: &str) -> Result<u64> {
-    with(|d| match d.get(&norm(path)) {
+    let p = resolve(path);
+    with(|d| match d.get(&p) {
         Some(Node::File(b)) => Ok(b.len() as u64),
         Some(Node::Dir) => Ok(0),
         None => Err(Error::NotFound),
@@ -176,7 +290,7 @@ pub fn read_dir(path: &str) -> Result<Vec<(String, bool)>> {
     if !is_dir(path) {
         return Err(Error::NotFound);
     }
-    let pre = alloc::format!("{}/", norm(path));
+    let pre = alloc::format!("{}/", resolve(path));
     Ok(with(|d| {
         d.range(pre.clone()..)
             .take_while(|(k, _)| k.starts_with(&pre))
@@ -189,7 +303,9 @@ pub fn read_dir(path: &str) -> Result<Vec<(String, bool)>> {
 /// Diskteki toplam dosya baytı.
 pub fn used() -> usize {
     with(|d| {
-        d.values().map(|n| if let Node::File(b) = n { b.len() } else { 0 }).sum()
+        d.values()
+            .map(|n| if let Node::File(b) = n { b.len() } else { 0 })
+            .sum()
     })
 }
 
@@ -227,15 +343,25 @@ impl OpenOptions {
         self
     }
     pub fn open(&self, path: &str) -> Result<File> {
-        let p = norm(path);
-        with(|d| {
+        let p = resolve(path);
+        let fresh = with(|d| {
             match d.get(&p) {
                 Some(Node::Dir) => return Err(Error::IsDir),
-                Some(Node::File(_)) if !self.truncate => {}
+                Some(Node::File(_)) if !self.truncate => return Ok(false),
                 None if !self.create => return Err(Error::NotFound),
                 _ => put(d, p.clone(), Vec::new())?,
             }
-            Ok(File { path: p, pos: 0, read: self.read, write: self.write, append: self.append })
+            Ok(true)
+        })?;
+        if fresh {
+            touch(&p);
+        }
+        Ok(File {
+            path: p,
+            pos: 0,
+            read: self.read,
+            write: self.write,
+            append: self.append,
         })
     }
 }
@@ -285,7 +411,9 @@ impl Write for File {
             b[self.pos..end].copy_from_slice(buf);
             self.pos = end;
             Ok(buf.len())
-        })
+        })?;
+        touch(&self.path);
+        Ok(buf.len())
     }
 }
 
@@ -302,14 +430,22 @@ mod tests {
         create_dir("/A/B").unwrap();
         write("/A/B/y", b"1".to_vec()).unwrap();
         write("/A!", Vec::new()).unwrap();
-        assert_eq!(read_dir("/A").unwrap(), [("B".to_string(), true), ("x.txt".to_string(), false)]);
+        assert_eq!(
+            read_dir("/A").unwrap(),
+            [("B".to_string(), true), ("x.txt".to_string(), false)]
+        );
         assert_eq!(read_dir("/").unwrap().len(), 2);
         assert_eq!(remove_dir("/A"), Err(Error::NotEmpty));
         assert_eq!(rename("/A", "/A/B/C"), Err(Error::Invalid));
         rename("/A", "/Z").unwrap();
         assert_eq!(read("/Z/B/../x.txt").unwrap(), b"abc");
         assert!(!is_dir("/A") && is_file("/A!"));
-        let mut f = OpenOptions::new().write(true).create(true).append(true).open("/Z/x.txt").unwrap();
+        let mut f = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .append(true)
+            .open("/Z/x.txt")
+            .unwrap();
         f.write(b"de").unwrap();
         assert_eq!(read_to_string("/Z/x.txt").unwrap(), "abcde");
         assert!(OpenOptions::new().read(true).open("/hic").is_err());

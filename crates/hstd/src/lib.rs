@@ -16,6 +16,7 @@ pub mod collections {
 pub mod fs;
 pub mod hal;
 pub mod io;
+pub mod kalici;
 
 pub mod thread {
     pub fn sleep(d: core::time::Duration) {
