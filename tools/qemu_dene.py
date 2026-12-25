@@ -1187,6 +1187,88 @@ def hda(vm):
             vm.lines += m.lines
 
 
+def belge(vm):
+    # Biçimin bütün kodları tools/deneme.DD'de; sistemde kalmasın diye her sınamada yazılır.
+    dd = (pathlib.Path(__file__).parent / "deneme.DD").read_text().splitlines()
+    for i, s in enumerate(dd):
+        s = s.replace("\\", "\\\\").replace('"', '\\"')
+        vm.type(f'{"Append" if i else "Write"}("/Doc/Deneme.DD", "{s}\\n");\n')
+    vm.case("deneme belgesi yazıldı", '"%d\\n", FileSize("/Doc/Deneme.DD");', f"{len(chr(10).join(dd).encode()) + 1}\n")
+    # /Doc/Deneme.DD ile belge penceresi: açma, klavye/fare bağlantıları, geri, düğme,
+    # ağaç, arama, boyutlandırma, eksik dosya, yeniden açma, editör F5 ve Help;.
+    adim(vm, "belge açılıyor", lambda: vm.type('DocOpen("/Doc/Deneme.DD");\n'), "[Belge] açıldı: /Doc/Deneme.DD")
+    vm.shot("b1-belge")
+
+    # Klavyeyle bağlantı ve geri (Backspace).
+    adim(vm, "klavyeyle bağlantı", lambda: tus(vm, "tab", "ret"), "[Belge] çapa: alt")
+    adim(vm, "geri (Backspace)", lambda: tus(vm, "backspace"), "[Belge] geri: /Doc/Deneme.DD")
+
+    # Boş alana tıklama bir şey yapmaz; fareyle bağlantı ve Alt+Left ile geri.
+    adim(vm, "boş alana tıklama", lambda: tikla(vm, 400, 28), no=["[Belge]"])
+    adim(vm, "fareyle bağlantı", lambda: tikla(vm, 28, 28), "[Belge] çapa: alt")
+    adim(vm, "geri (Alt+Left)", lambda: tus(vm, "alt-left"), "[Belge] geri: /Doc/Deneme.DD")
+
+    # Olmayan dosya bağlantısı alt satırda ileti verir, paniklemez.
+    adim(vm, "olmayan dosya bağlantısı", lambda: tikla(vm, 164, 28), "[Belge] Dosya yok: /Doc/Yok.DD")
+
+    # Ağaç açma ve kapatma (tıklanan satır yerinde kalır).
+    adim(vm, "ağaç açılıyor", lambda: tikla(vm, 44, 44), "[Belge] ağaç: açıldı")
+    vm.shot("b2-agac")
+    adim(vm, "ağaç kapanıyor", lambda: tikla(vm, 44, 44), "[Belge] ağaç: kapandı")
+
+    # Arama (/ ve Ctrl+F, F3 sonraki, Türkçe harf duyarsız).
+    adim(vm, "arama (/)", lambda: vm.type("/IŞIK\n"), "[Belge] Bulundu: satır ")
+    adim(vm, "F3 sonraki", lambda: tus(vm, "f3"), "[Belge] Baştan sürdü: satır ")
+    adim(vm, "bulunamayan arama", lambda: (tus(vm, "ctrl-f"), vm.type("olmayankelime\n")), "[Belge] Bulunamadı")
+
+    # Düğme kodu yeni uçbirim penceresinde çalıştırır.
+    tus(vm, "home")
+    adim(vm, "düğme yeni pencerede çalıştırır", lambda: tikla(vm, 44, 36),
+         "[Belge] Çalıştırıldı", "belge-sonuc=42\n", "/> ")
+    vm.shot("b3-dugme")
+
+    # Yeniden açma aynı pencereyi öne alır.
+    adim(vm, "yeniden açma öne alır", lambda: vm.type('DocOpen("/Doc/Deneme.DD");\n'),
+         "[Belge] öne alındı: /Doc/Deneme.DD", no=["[Belge] açıldı:"])
+
+    # Boyutlandırma: sol yarıdaki belgenin sağ kenarından daralt.
+    tikla(vm, 316, 200, 180, 200)
+    vm.shot("b4-boyut")
+    adim(vm, "boyutlandırma sonrası arama", lambda: (tus(vm, "home"), vm.type("/ışık\n")), "[Belge] Bulundu: satır ")
+
+    # Esc sormadan kapatır; açılan uçbirimi de kapatıp ilk kabuğa dön.
+    tus(vm, "esc")
+    tus(vm, KAPAT)
+    vm.case("belge kapandı", "2+3", "ans=5")
+    vm.case("olmayan dosya DocOpen", 'DocOpen("/Doc/Yok.DD");', "DocOpen: Dosya yok")
+    vm.case("ikili dosya DocOpen", 'U8 *b=MAlloc(4); b[0]=0xFF; b[1]=0; FileWrite("/Home/ikili.bin",b,4); DocOpen("/Home/ikili.bin");',
+            "Metin dosyası değil")
+    vm.case("Type .DD hâlâ çalışır", 'Type("/Doc/Deneme.DD");', "Alt bölüm: çapa hedefi burada.")
+
+    # Editörde F5 .DD dosyasını belge olarak açar; başka belgeye geçip geri döner, F5 yeniden yükler.
+    vm.case("test belgesi", 'Write("/Home/Test.DD", "$LK,\\"Deneme\\",A=\\"FI:/Doc/Deneme.DD\\"$\\n");', no=["error"])
+    adim(vm, "editör F5 belge açar", lambda: (vm.type('Ed("/Home/Test.DD");\n'), time.sleep(0.3), tus(vm, "f5")),
+         "[Belge] açıldı: /Home/Test.DD")
+    adim(vm, "başka belgeye bağlantı", lambda: tus(vm, "tab", "ret"), "[Belge] açıldı: /Doc/Deneme.DD")
+    adim(vm, "başka belgeden geri", lambda: tus(vm, "backspace"), "[Belge] geri: /Home/Test.DD")
+    tus(vm, SONRA, SONRA)  # [Kabuk, Editör, Belge] -> Editör öne
+    adim(vm, "editör F5 yeniden yükler", lambda: (vm.type("ek satır\n"), tus(vm, "f5")),
+         "[Belge] yeniden yüklendi: /Home/Test.DD")
+    tus(vm, "esc", "esc")
+
+    # HelpText ve Help;.
+    vm.case("HelpText", "HelpText;", "Ctrl+Alt+C")
+    adim(vm, "Help belge açıyor", lambda: vm.type("Help;\n"), "[Belge] açıldı: /Doc/Baslangic.DD")
+    vm.shot("b5-help")
+    # Selam, Ses, Yılan, kodu, Dersler: beşinci öğe ders listesidir.
+    adim(vm, "Help'ten derslere", lambda: tus(vm, *["tab"] * 5, "ret"), "[Belge] açıldı: /Doc/Dersler.DD")
+    adim(vm, "yedinci ders", lambda: tus(vm, *["tab"] * 7, "ret"), "[Belge] açıldı: /Doc/Ders7.DD")
+    vm.shot("b6-ders")
+    adim(vm, "başa dönüş", lambda: tus(vm, "backspace", "backspace"), "[Belge] geri: /Doc/Baslangic.DD")
+    tus(vm, "esc")
+    vm.case("Help sonrası kabuk", "1+1", "ans=2")
+
+
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
     kendi = fn in (kalici, diskler, usb)
@@ -1208,7 +1290,7 @@ def run(name, fn):
 jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses), ("kalici", kalici), ("oyun", oyun), ("motor", motor), ("editor", editor), ("pencere", pencere), ("pencere2", pencere2), ("redsea", redsea)]
 jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
-jobs += [("hda", hda)]
+jobs += [("hda", hda), ("belge", belge)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
 with concurrent.futures.ThreadPoolExecutor(len(jobs)) as ex:

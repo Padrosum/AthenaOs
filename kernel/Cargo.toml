@@ -18,6 +18,7 @@ blok = { path = "../crates/blok" }
 fat = { path = "../crates/fat" }
 redsea = { path = "../crates/redsea" }
 renk = { path = "../crates/renk" }
+doldoc = { path = "../crates/doldoc" }
 acpi-tablo = { path = "../crates/acpi" }
 hda-kodek = { path = "../crates/hda" }
 metin = { path = "../crates/metin" }

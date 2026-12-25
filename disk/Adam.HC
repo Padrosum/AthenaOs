@@ -117,7 +117,7 @@ U0 Hex(U8 *file)
   }
 }
 
-U0 Help()
+U0 HelpText()
 {
   "$FG,4$Kabuk HolyC'dir; yazdığın her satır derlenip çalışır.$FG$\n";
   "Dene: \"Merhaba %%d\\n\", 6*7;    #include \"Sprite.HC\"    #include \"Muzik.HC\"\n\n";
@@ -139,6 +139,14 @@ U0 Help()
   "RUSTTEMPLE etiketli virtio disk varsa /Home kalıcıdır; kalan her şey RAM'de,\n";
   "kapanınca sıfırlanır. Ctrl+Alt+C programı ve müziğini keser, PgUp/PgDn ekranı\n";
   "kaydırır.\n";
+}
+
+U0 Help()
+{
+  if (FileExists("/Doc/Baslangic.DD"))
+    DocOpen("/Doc/Baslangic.DD");
+  else
+    HelpText;
 }
 
 "$FG,4$RustTemple 0.4.0$FG$  Rust çekirdeği, HolyP 1.10 (Veronica)\n";

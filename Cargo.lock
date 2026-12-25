@@ -167,6 +167,7 @@ version = "0.4.0"
 dependencies = [
  "acpi-tablo",
  "blok",
+ "doldoc",
  "fat",
  "hda-kodek",
  "hid",

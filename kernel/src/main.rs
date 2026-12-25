@@ -8,6 +8,7 @@ mod acpi;
 mod ahci;
 mod api;
 mod arch;
+mod belge;
 mod con;
 mod disk;
 mod dma;

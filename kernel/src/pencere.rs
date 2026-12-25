@@ -8,6 +8,7 @@
 //! başlar. Çizim katmanı hep 640x480'dir, küçük pencere sol üstünden sığanı gösterir.
 //!
 //! `Gr*` katmana, ekran ise `front`tan çizilir: `GrFlip` kullanan programın yarım karesi görünmez.
+use crate::belge::{self, Belge};
 use crate::ed::{self, Ed};
 use crate::gfx::{self, COLS, Cell, Layer, NO_LAYER, Placed, ROWS, glyph};
 use crate::global::Global;
@@ -91,6 +92,9 @@ pub struct Win {
     pub blink: u64,
     /// Editörde açık dosya. Editör kapanmadan önce sorar: `ask_close`.
     pub doc: Option<String>,
+    /// Belge penceresinde açık dosya ve dışarıdan gelen (yeniden yükle, çapa) isteği.
+    pub belge: Option<String>,
+    pub belge_req: Option<(bool, Option<String>)>,
     pub ask_close: bool,
     pub resized: bool,
     pub unsaved: bool,
@@ -206,7 +210,7 @@ impl Win {
 
     /// Metnin ve çizimin şimdiki halini ekrana çıkacak kopyaya alır.
     pub fn snapshot(&mut self) {
-        if self.doc.is_some() {
+        if self.doc.is_some() || self.belge.is_some() {
             return;
         }
         self.con.render(&mut self.view);
@@ -365,6 +369,8 @@ fn open(title: &str, place: Place, draws: bool, body: Box<dyn FnOnce()>) -> Resu
         closing: false,
         blink: 0,
         doc: None,
+        belge: None,
+        belge_req: None,
         ask_close: false,
         resized: false,
         unsaved: false,
@@ -418,6 +424,40 @@ pub fn editor(path: &str) -> Result<(), String> {
     w.doc = Some(path);
     w.manual = true;
     Ok(())
+}
+
+/// Belgeyi kendi penceresinde açar; bu yol zaten bir belge penceresinde açıksa öne alır.
+pub fn document(path: &str, anchor: Option<&str>) -> Result<(), String> {
+    let path = belge::full_path(path);
+    if let Some(w) = WINS.get().iter_mut().find(|w| w.belge.as_ref() == Some(&path) && !w.closing) {
+        let id = w.id;
+        if let Some(a) = anchor {
+            let reload = w.belge_req.as_ref().is_some_and(|r| r.0);
+            w.belge_req = Some((reload, Some(a.into())));
+            w.wake();
+        }
+        arch::serial(&format!("[Belge] öne alındı: {path}\n"));
+        raise(id);
+        return Ok(());
+    }
+    let b = Belge::open(&path, anchor)?;
+    let w = open(&path, Place::Full, false, Box::new(move || belge::run(b)))?;
+    w.belge = Some(path);
+    w.manual = true;
+    Ok(())
+}
+
+/// Editörün F5'i: `.DD` dosyası açıksa o belge penceresini yeniden yükleyip öne alır, değilse açar.
+pub fn document_reload(path: &str) -> Result<(), String> {
+    let path = belge::full_path(path);
+    if let Some(w) = WINS.get().iter_mut().find(|w| w.belge.as_ref() == Some(&path) && !w.closing) {
+        let id = w.id;
+        w.belge_req = Some((true, None));
+        w.wake();
+        raise(id);
+        return Ok(());
+    }
+    document(&path, None)
 }
 
 /// F5: editörün çalıştırma penceresinde `path`i çalıştırır; pencere duruyorsa onu yeniden kullanır,

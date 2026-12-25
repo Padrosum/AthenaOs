@@ -450,7 +450,16 @@ pub fn run(mut ed: Ed) {
                 Act::None => {}
                 Act::Exit => return,
                 Act::Run if ed.save() => {
-                    if let Err(e) = pencere::run_program(&ed.path) {
+                    let r = if ed
+                        .path
+                        .rsplit_once('.')
+                        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("dd"))
+                    {
+                        pencere::document_reload(&ed.path)
+                    } else {
+                        pencere::run_program(&ed.path)
+                    };
+                    if let Err(e) = r {
                         ed.warn(&e);
                     }
                 }

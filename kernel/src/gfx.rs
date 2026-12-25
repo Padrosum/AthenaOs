@@ -10,6 +10,8 @@ pub const H: usize = 480;
 pub const COLS: usize = W / 8;
 pub const ROWS: usize = H / 8;
 pub const TRANSPARENT: u8 = 0xFF;
+/// `Cell.fg` içinde altı çizili biti.
+pub const UNDERLINE: u8 = 0x80;
 
 static FONT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/font.bin"));
 
@@ -368,16 +370,18 @@ impl Gfx {
                 let i = base + cx;
                 let mut c = self.cells[i];
                 if blink && self.cursor == Some((cx, cy)) {
-                    (c.fg, c.bg) = (c.bg, c.fg);
+                    (c.fg, c.bg) = (c.bg | (c.fg & UNDERLINE), c.fg & 15);
                 }
                 if self.prev_cells[i] != Some(c) {
                     self.prev_cells[i] = Some(c);
+                    let ul = c.fg & UNDERLINE != 0;
+                    let fg = c.fg & 15;
                     let g = &FONT[c.ch as usize * 8..][..8];
                     for r in 0..8 {
-                        let bits = g[r];
+                        let bits = if r == 7 && ul { 0xFF } else { g[r] };
                         let at = (cy * 8 + r) * W + cx * 8;
                         for (b, px) in self.text_fb[at..at + 8].iter_mut().enumerate() {
-                            *px = if bits >> b & 1 != 0 { c.fg } else { c.bg };
+                            *px = if bits >> b & 1 != 0 { fg } else { c.bg };
                         }
                     }
                 }

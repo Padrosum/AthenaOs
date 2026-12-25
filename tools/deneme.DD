@@ -1,0 +1,20 @@
+$FG,4$$TX+CX,"RustTemple Belge Denemesi"$$FG$
+$LK,"Alt Çapa",A="FI:,alt"$  $LK,"Gizli",A="FI:Deneme.DD,gizli"$  $LK,"Kayıp",A="FI:/Doc/Yok.DD"$  $LK,"Fib.HC",A="FA:/Demo/Fib.HC"$
+$BT,"Hesapla",LM="\"belge-sonuc=%d\\n\", 6*7;"$  $MA,"Makro",LM="\"makro-ok\\n\";"$
+$TR,"Kapalı Ağaç"$
+$ID,2$
+Ağaç içi metin ve $AN,"gizli"$gizli çapa.
+$LK,"İç Bağlantı",A="FI:,alt"$
+$ID,-2$
+$TR+UC,"Açık Ağaç"$
+$ID,2$
+Açık ağaç satırı: $FG,4$kırmızı$FG$, $BG,14$sarı zemin$BG$, $UL,1$altı çizili$UL,0$, fiyat $$5.
+$ID,-2$
+$HL,1$
+I64 Topla(I64 a, I64 b) { return a + b; } // HolyC renklendirme
+$HL,0$
+Uzun satır sarma denemesi: pencere daraltılınca bu cümle birden çok satıra bölünür ve ışık kelimesi Türkçe arama ile bulunur.
+Bozuk kodlar düz kalır: $BILINMEYEN,1$ $FG,99$ $LK,"x",A="HTTP:y"$ yarım $BG,2
+Kaçışlar: $BT,"\"A\"\\$$B",LM="\"kacis=$$1\\n\";"$
+$AN,"alt"$
+Alt bölüm: çapa hedefi burada.

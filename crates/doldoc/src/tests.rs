@@ -288,6 +288,8 @@ fn ic_ice_agaclar_ve_gezinme() {
     assert_eq!(bwd, vec![6, 5, 1, 0]);
 
     // Gizli öğe etkinleştirilemez ve satırı yoktur.
+    assert_eq!(doc.peek(1), Some(Action::Toggled(false)));
+    assert_eq!(doc.peek(2), None);
     assert_eq!(doc.activate(2), None);
     let l0 = doc.layout(80);
     assert_eq!(l0.item_row(0), Some(0));
