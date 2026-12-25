@@ -460,6 +460,72 @@ def oyun(vm):
     vm.case("kaçışlı Türkçe harf", '"\\ş\\n";', "ş")
 
 
+def ppm(vm, name):
+    """Ekranın ham hali: (en, boy, RGB baytları)."""
+    f = vm.tmp / f"{name}.ppm"
+    vm("screendump", filename=str(f))
+    for _ in range(100):
+        time.sleep(0.05)
+        if f.exists() and (b := f.read_bytes()).startswith(b"P6"):
+            _, wh, _, px = b.split(b"\n", 3)
+            w, h = map(int, wh.split())
+            if len(px) == w * h * 3:
+                return w, h, px
+    raise AssertionError("ekran alınamadı")
+
+
+def motor(vm):
+    vm.case("sprite ve ayna", 'U8 s[4]; s[0]=1; s[1]=2; s[2]=255; s[3]=4; GrSprite(10,10,2,2,s,0); GrSprite(20,10,2,2,s,1); GrSprite(30,10,2,2,s,2); '
+            '"%d %d %d %d|%d %d|%d %d\\n", GrPeek(10,10),GrPeek(11,10),GrPeek(10,11),GrPeek(11,11),GrPeek(20,10),GrPeek(21,10),GrPeek(30,10),GrPeek(31,11);',
+            "1 2 -1 4|2 1|-1 2")
+    vm.case("kenarda kırpma", 'GrCls; GrSprite(-1,-1,2,2,s,0); GrSprite(639,479,2,2,s,0); GrSprite(1<<63,5,2,2,s,3); GrSprite((1<<63)-1,5,2,2,s,3); "%d %d %d\\n", GrPeek(0,0),GrPeek(639,479),GrPeek(640,0);', "4 1 -1")
+    vm.case("bozuk gösterici", "GrSprite(0,0,640,480,s,0);", "error")
+    vm.case("NULL gösterici", "GrSprite(0,0,2,2,NULL,0);", "error")
+    vm.case("bozuk boy", "GrSprite(0,0,0,2,s,0);", "genişlik 1-640")
+    vm.case("doldurma", 'GrCls; GrRect(100,100,50,50,3); GrFill(0,0,9); "%d %d %d\\n", GrPeek(639,479),GrPeek(120,120),GrPeek(149,99); GrFill(120,120,5); "%d %d\\n", GrPeek(120,120),GrPeek(1<<62,-9);',
+            "9 3 9\n", "5 -1")
+    vm.case("kaydırma", 'GrCls; GrPlot(5,5,7); GrScroll(3,-2); "%d %d ", GrPeek(8,3),GrPeek(5,5); GrScroll(1<<63,0); "%d\\n", GrPeek(8,3);', "7 -1 -1")
+
+    def tuslar():
+        vm.type('while(KeyEvent); while(KeyScan); Sleep(1500); I64 e; while(e=KeyEvent) "[%d]",e; while(KeyScan);\n')
+        time.sleep(0.4)
+        olay = lambda down: vm("input-send-event", events=[{"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": "up"}}}])
+        for down in (True, True, True, False):  # basılı tutma yinelemesi tek basma sayılır
+            olay(down)
+            time.sleep(0.05)
+        vm.key("a")
+    vm.check("basma ve bırakma olayları", tuslar, "[200][456][30][286]")
+
+    # Parça parça güncellenen ekran, baştan çizilenle aynı olmalı.
+    vm.case("çizim hazırlığı", "U0 Rs(){I64 i; for(i=0;i<400;i++){GrRect(Rand%640,Rand%480,Rand%60,Rand%40,Rand%17); GrLine(Rand%640,Rand%480,Rand%640,Rand%480,Rand%16); if(i%9==0) GrFlip; if(i%50==0) GrScroll(3,-5);} GrFlip;}")
+    vm.case("yedek", "U8 *yd=MAlloc(307200); U0 Yd(){I64 x,y; for(y=0;y<480;y++) for(x=0;x<640;x++) yd[y*640+x]=GrPeek(x,y);}")
+    start = len(vm.out())
+    vm.type('GrCls; Rs; Yd; "HAZIR1\\n"; GrFlip; while(!KeyScan); GrRect(0,0,640,480,0); GrFlip; GrRect(0,0,640,480,15); GrFlip; GrCls; GrFlip; GrSprite(0,0,640,480,yd,0); GrFlip; "HAZIR2\\n"; while(!KeyScan);\n')
+    vm.wait("HAZIR1\n", start, 20)
+    time.sleep(0.3)
+    w, h, a = ppm(vm, "a")
+    vm.key("spc")
+    vm.wait("HAZIR2\n", start, 20)
+    time.sleep(0.3)
+    _, _, b = ppm(vm, "b")
+    vm.key("spc")
+    vm.shot("7-motor")
+    k = min(w // 640, h // 480)
+    ust = (h - 480 * k) // 2 + 8 * k  # durum satırındaki saat değişir
+    fark = [(i // 3 % w, i // 3 // w) for i in range(ust * w * 3, len(a), 3) if a[i:i + 3] != b[i:i + 3]]
+    xs, ys = [x for x, _ in fark] or [0], [y for _, y in fark] or [0]
+    vm.denetle("parçalı çizim tam çizimle aynı", max(xs) - min(xs) < 8 * k and max(ys) - min(ys) < 8 * k,  # yalnız imleç yanıp sönebilir
+               f"{len(fark)} piksel, x {min(xs)}-{max(xs)} y {min(ys)}-{max(ys)}")
+    vm.case("temizlik", "GrCls;")
+
+    def gosteri():
+        vm.type('#include "Sprite.HC"\n')
+        time.sleep(1.5)
+        vm.shot("8-sprite")
+        vm.type(" ")
+    vm.check("sprite gösterisi", gosteri, no=["error"])
+
+
 def acilis(vm):
     pass
 
@@ -481,7 +547,7 @@ def run(name, fn):
 
 
 # Her grup ayrı makinede ve aynı anda; "acilis" kopyaları açılışın kararlılığını yoklar.
-jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses), ("kalici", kalici), ("oyun", oyun)]
+jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses), ("kalici", kalici), ("oyun", oyun), ("motor", motor)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
