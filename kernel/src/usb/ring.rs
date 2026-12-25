@@ -4,7 +4,7 @@ use super::regs::*;
 use crate::dma::DmaBuf;
 use core::sync::atomic::{Ordering, fence};
 
-pub const TX_RING_LEN: usize = 64;
+pub const TX_RING_LEN: usize = 256;
 pub const EVT_RING_LEN: usize = 256;
 
 #[repr(C, align(16))]
@@ -102,18 +102,21 @@ impl TxRing {
             return self.push(phys, 0, (TRB_NORMAL << 10) | TRB_IOC | isp);
         }
         let mps = usize::from(max_pkt.max(1));
+        let total_pkts = len.div_ceil(mps);
         let mut cur = phys;
         let mut rem = len;
+        let mut sent = 0usize;
         let mut last_trb = 0u64;
         while rem > 0 {
-            let boundary = (cur & !0xFFFF) + 0x1_0000;
-            let chunk = rem.min((boundary - cur) as usize).min(0x1_0000);
+            let to_boundary = (0x1_0000 - (cur & 0xFFFF)) as usize;
+            let chunk = rem.min(to_boundary).min(0x1_0000);
             rem -= chunk;
+            sent += chunk;
             let is_last = rem == 0;
             let td_size = if is_last {
                 0u32
             } else {
-                rem.div_ceil(mps).min(31) as u32
+                total_pkts.saturating_sub(sent / mps).min(31) as u32
             };
             let status = (chunk as u32) | (td_size << 17);
             let flags = if is_last {

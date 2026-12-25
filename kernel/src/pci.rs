@@ -11,6 +11,7 @@ const CMD_BUS_MASTER: u16 = 1 << 2;
 const CMD_INTX_DISABLE: u16 = 1 << 10;
 
 const STATUS_CAP_LIST: u16 = 1 << 4;
+const CAP_PM: u8 = 0x01;
 const CAP_MSI: u8 = 0x05;
 const CAP_MSIX: u8 = 0x11;
 
@@ -88,6 +89,21 @@ impl Addr {
     pub fn disable_bus_master(self) {
         let cmd = self.read_u16(0x04);
         self.write_u16(0x04, cmd & !CMD_BUS_MASTER);
+    }
+
+    /// Aygıt uyku durumundaysa (D1-D3) D0 güç durumuna geçirir.
+    pub fn ensure_d0(self) -> bool {
+        for cap in self.caps() {
+            if cap.id == CAP_PM {
+                let pmcsr = self.read_u16(cap.offset + 4);
+                if pmcsr & 3 != 0 {
+                    self.write_u16(cap.offset + 4, pmcsr & !3);
+                    return true;
+                }
+                return false;
+            }
+        }
+        false
     }
 
     /// MSI ve MSI-X yetenekleri açıksa kapatır.

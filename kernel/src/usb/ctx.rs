@@ -214,6 +214,22 @@ impl CtxLayout {
         }
     }
 
+    /// Evaluate Context için EP0 bağlamını aygıt bağlamından kopyalayıp yalnız `max_packet`'i günceller.
+    pub fn copy_ep0_for_eval(self, dev_ctx: &DmaBuf, input: &DmaBuf, max_packet: u16) {
+        let src = self.entry_ptr(dev_ctx, 1);
+        let dst = self.entry_ptr(input, 2);
+        unsafe {
+            let dw0 = src.add(0).read_volatile() & !7; // EP State = 0
+            let mut dw1 = src.add(1).read_volatile();
+            dw1 = (dw1 & 0x0000_FFFF) | (u32::from(max_packet) << 16);
+            dst.add(0).write_volatile(dw0);
+            dst.add(1).write_volatile(dw1);
+            dst.add(2).write_volatile(src.add(2).read_volatile());
+            dst.add(3).write_volatile(src.add(3).read_volatile());
+            dst.add(4).write_volatile(src.add(4).read_volatile());
+        }
+    }
+
     /// Aygıt bağlamındaki bir uç noktanın güncel durumunu okur (0=Disabled, 1=Running, 2=Halted, 3=Stopped).
     pub fn read_ep_state(self, dev_ctx: &DmaBuf, dci: u8) -> u8 {
         if dci == 0 || dci > 31 {

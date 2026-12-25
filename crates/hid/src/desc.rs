@@ -247,7 +247,7 @@ impl ReportMap {
             (0, raw)
         };
         let spec = self.reports[..self.report_len as usize].iter().find(|r| r.id == id)?;
-        let kbd = if spec.has_kbd { Some(decode_kbd(spec, payload)) } else { None };
+        let kbd = if spec.has_kbd { decode_kbd(spec, payload) } else { None };
         let mouse = if spec.has_mouse { decode_mouse(spec, payload) } else { None };
         if kbd.is_none() && mouse.is_none() {
             return None;
@@ -271,14 +271,22 @@ impl ReportMap {
     }
 }
 
-fn decode_kbd(spec: &ReportSpec, payload: &[u8]) -> DecodedKbd {
+fn decode_kbd(spec: &ReportSpec, payload: &[u8]) -> Option<DecodedKbd> {
+    if payload.is_empty() {
+        return None;
+    }
     let mut down = [0u64; 4];
     let mut rollover = false;
+    let mut read_any = false;
 
     for v in &spec.key_vars[..spec.key_var_len as usize] {
         for i in 0..v.count {
             let bit = v.bit_offset.saturating_add(i);
-            if extract_bits(payload, bit, 1, false) == Some(1) {
+            let Some(val) = extract_bits(payload, bit, 1, false) else {
+                break;
+            };
+            read_any = true;
+            if val == 1 {
                 let usage = v.usage_first.saturating_add(i);
                 if let Some(sc) = usage_to_scancode(usage) {
                     set_bit(&mut down, sc);
@@ -293,6 +301,7 @@ fn decode_kbd(spec: &ReportSpec, payload: &[u8]) -> DecodedKbd {
             let Some(raw_val) = extract_bits(payload, bit, a.bit_size, a.logical_min < 0) else {
                 break;
             };
+            read_any = true;
             if raw_val == 0 && a.logical_min == 0 {
                 continue;
             }
@@ -313,7 +322,10 @@ fn decode_kbd(spec: &ReportSpec, payload: &[u8]) -> DecodedKbd {
         }
     }
 
-    DecodedKbd { down, rollover }
+    if !read_any {
+        return None;
+    }
+    Some(DecodedKbd { down, rollover })
 }
 
 fn decode_mouse(spec: &ReportSpec, payload: &[u8]) -> Option<MouseReport> {
@@ -423,30 +435,16 @@ impl LocalState {
     }
 }
 
-#[derive(Clone, Copy, Default)]
+/// Her rapor kimliği (0..=255) için ayrı girdi/çıktı bit imleci; üretici raporları dolup
+/// klavye/fare rapor kimliklerini düşüremez.
 struct BitCursors {
-    ids: [u8; MAX_REPORTS],
-    in_bits: [u32; MAX_REPORTS],
-    out_bits: [u32; MAX_REPORTS],
-    len: usize,
+    in_bits: [u32; 256],
+    out_bits: [u32; 256],
 }
 
 impl BitCursors {
-    fn slot(&mut self, id: u8) -> Option<usize> {
-        for i in 0..self.len {
-            if self.ids[i] == id {
-                return Some(i);
-            }
-        }
-        if self.len >= MAX_REPORTS {
-            return None;
-        }
-        let i = self.len;
-        self.ids[i] = id;
-        self.in_bits[i] = 0;
-        self.out_bits[i] = 0;
-        self.len += 1;
-        Some(i)
+    fn new() -> Self {
+        Self { in_bits: [0; 256], out_bits: [0; 256] }
     }
 }
 
@@ -477,7 +475,7 @@ pub fn parse_report_descriptor(desc: &[u8]) -> ReportMap {
     let mut local = LocalState::empty();
     let mut coll_stack = [(0u16, 0u16); MAX_COLL_STACK];
     let mut csp = 0usize;
-    let mut cursors = BitCursors::default();
+    let mut cursors = BitCursors::new();
 
     let mut pos = 0usize;
     // Sonsuz döngüye karşı üst sınır (her öğe en az 1 bayt ilerler).
@@ -609,10 +607,9 @@ pub fn parse_report_descriptor(desc: &[u8]) -> ReportMap {
 
     // Caps Lock LED çıkış raporunun toplam bayt uzunluğunu kesinleştir.
     if let Some(led) = &mut map.caps_led {
-        if let Some(ci) = (0..cursors.len).find(|&i| cursors.ids[i] == led.report_id) {
-            let bytes = cursors.out_bits[ci].div_ceil(8).clamp(1, 7) as u8;
-            led.byte_len = bytes;
-        }
+        let bits = cursors.out_bits[usize::from(led.report_id)];
+        let bytes = bits.div_ceil(8).clamp(1, 7) as u8;
+        led.byte_len = bytes;
     }
 
     map
@@ -647,9 +644,7 @@ fn handle_input(
         Some(t) if t <= 16_384 => t,
         _ => return,
     };
-    let Some(ci) = cursors.slot(g.report_id) else {
-        return;
-    };
+    let ci = usize::from(g.report_id);
     let base_bit = cursors.in_bits[ci];
     cursors.in_bits[ci] = base_bit.saturating_add(total_bits);
 
@@ -834,9 +829,7 @@ fn handle_output(
     let Some(total_bits) = g.report_size.checked_mul(g.report_count) else {
         return;
     };
-    let Some(ci) = cursors.slot(g.report_id) else {
-        return;
-    };
+    let ci = usize::from(g.report_id);
     let base_bit = cursors.out_bits[ci];
     cursors.out_bits[ci] = base_bit.saturating_add(total_bits);
 
@@ -855,7 +848,7 @@ fn handle_output(
             if bit < 56 {
                 map.caps_led = Some(CapsLedSpec {
                     report_id: g.report_id,
-                    has_report_id: map.has_report_id,
+                    has_report_id: g.report_id != 0,
                     bit_offset: bit as u16,
                     byte_len: 1,
                 });

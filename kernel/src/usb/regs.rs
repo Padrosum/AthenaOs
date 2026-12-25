@@ -64,10 +64,10 @@ pub const PORTSC_CEC: u32 = 1 << 23;
 pub const PORTSC_WPR: u32 = 1 << 31;
 pub const PORTSC_CHANGE_BITS: u32 =
     PORTSC_CSC | PORTSC_PEC | PORTSC_WRC | PORTSC_OCC | PORTSC_PRC | PORTSC_PLC | PORTSC_CEC;
+/// PORTSC yazarken korunması gereken bitler (PP ve PIC); PED ve RW1C bitleri yazılmaz.
+pub const PORTSC_PRESERVE: u32 = PORTSC_PP | (3 << 14);
 
-pub const PLS_U0: u32 = 0;
 pub const PLS_INACTIVE: u32 = 6;
-pub const PLS_POLLING: u32 = 7;
 pub const PLS_COMPLIANCE: u32 = 10;
 
 // ------------------------------------------------------------ Runtime (IR0)
@@ -119,6 +119,13 @@ pub const TRB_IOC: u32 = 1 << 5;
 pub const TRB_IDT: u32 = 1 << 6;
 pub const TRB_BSR: u32 = 1 << 9;
 pub const TRB_DIR_IN: u32 = 1 << 16;
+
+// Uç nokta bağlamı türleri (xHCI 1.2 Tablo 6-9)
+pub const EP_TYPE_BULK_OUT: u8 = 2;
+pub const EP_TYPE_INTR_OUT: u8 = 3;
+pub const EP_TYPE_CTRL: u8 = 4;
+pub const EP_TYPE_BULK_IN: u8 = 6;
+pub const EP_TYPE_INTR_IN: u8 = 7;
 
 // Tamamlanma kodları
 pub const CC_SUCCESS: u8 = 1;
@@ -191,11 +198,4 @@ pub fn wait_ms(ms: u64) {
     while !to.expired() {
         core::hint::spin_loop();
     }
-}
-
-/// İşlemcinin kesme bayrağı (IF) açık mı?
-pub fn interrupts_enabled() -> bool {
-    let flags: u64;
-    unsafe { core::arch::asm!("pushfq; pop {}", out(reg) flags, options(nomem)) }
-    (flags & 0x200) != 0
 }

@@ -283,6 +283,41 @@ mod tests {
     }
 
     #[test]
+    fn nkro_bitmap_keyboard_and_many_vendor_reports() {
+        // 20 üretici raporundan sonra gelen NKRO bit eşlemli klavye ve fare raporları.
+        let mut desc = Vec::new();
+        for rid in 0x10u8..0x24 {
+            desc.extend_from_slice(&[
+                0x06, 0x00, 0xFF, // Usage Page (Vendor)
+                0x09, 0x01, 0xA1, 0x01,
+                0x85, rid,
+                0x75, 0x08, 0x95, 0x04, 0x81, 0x02,
+                0xC0,
+            ]);
+        }
+        // Rapor 0x30: NKRO klavye (8 değiştirici + 0x04..0x1D harfleri bit eşlemli)
+        desc.extend_from_slice(&[
+            0x05, 0x01, 0x09, 0x06, 0xA1, 0x01,
+            0x85, 0x30,
+            0x05, 0x07, 0x19, 0xE0, 0x29, 0xE7, 0x15, 0x00, 0x25, 0x01,
+            0x75, 0x01, 0x95, 0x08, 0x81, 0x02,
+            0x19, 0x04, 0x29, 0x1D, 0x75, 0x01, 0x95, 0x1A, 0x81, 0x02,
+            0x75, 0x06, 0x95, 0x01, 0x81, 0x01,
+            0xC0,
+        ]);
+        let map = parse_report_descriptor(&desc);
+        assert!(map.has_keyboard());
+        // Rapor 0x30: Sol Ctrl (0x01) + 'a' (bit 0) + 'c' (bit 2)
+        let rep = map.decode(&[0x30, 0x01, 0x05, 0, 0, 0]).unwrap().kbd.unwrap();
+        let mut st = KbdState::new();
+        let mut evs = Vec::new();
+        st.apply(&rep, |sc, p| evs.push((sc, p)));
+        assert_eq!(evs, std::vec![(0x1D, true), (0x1E, true), (0x2E, true)]);
+        // Boş rapor verisi None dönmeli (tuşları yanlışlıkla bırakmamalı)
+        assert!(ReportMap::boot_keyboard().decode(&[]).is_none());
+    }
+
+    #[test]
     fn special_keys_mapping() {
         assert_eq!(usage_to_scancode(0x64), Some(0x56)); // ISO
         assert_eq!(usage_to_scancode(0x32), Some(0x2B)); // ISO # ~

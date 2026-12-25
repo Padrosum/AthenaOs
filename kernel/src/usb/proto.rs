@@ -24,6 +24,8 @@ pub const HUB_FEAT_C_PORT_CONNECTION: u16 = 16;
 pub const HUB_FEAT_C_PORT_ENABLE: u16 = 17;
 pub const HUB_FEAT_C_PORT_OVER_CURRENT: u16 = 19;
 pub const HUB_FEAT_C_PORT_RESET: u16 = 20;
+pub const HUB_FEAT_C_PORT_LINK_STATE: u16 = 25;
+pub const HUB_FEAT_C_PORT_CONFIG_ERROR: u16 = 26;
 pub const HUB_FEAT_C_BH_PORT_RESET: u16 = 29;
 
 pub const HUB_PORT_CONNECTION: u16 = 1 << 0;
@@ -37,6 +39,8 @@ pub const HUB_CHG_ENABLE: u16 = 1 << 1;
 pub const HUB_CHG_OVER_CURRENT: u16 = 1 << 3;
 pub const HUB_CHG_RESET: u16 = 1 << 4;
 pub const HUB_CHG_BH_RESET: u16 = 1 << 5;
+pub const HUB_CHG_LINK_STATE: u16 = 1 << 6;
+pub const HUB_CHG_CONFIG_ERROR: u16 = 1 << 7;
 
 #[inline]
 pub const fn setup_pkt(bm_req: u8, b_req: u8, w_val: u16, w_idx: u16, w_len: u16) -> [u8; 8] {
@@ -97,7 +101,6 @@ pub const fn setup_hub_clear_port_feature(port: u8, feat: u16) -> [u8; 8] {
 
 #[derive(Debug, Clone, Copy)]
 pub struct DeviceDesc {
-    pub max_packet0: u8,
     pub class: u8,
     pub subclass: u8,
     pub protocol: u8,
@@ -114,7 +117,6 @@ impl DeviceDesc {
             class: buf[4],
             subclass: buf[5],
             protocol: buf[6],
-            max_packet0: buf[7],
             vendor: u16::from_le_bytes([buf[8], buf[9]]),
             product: u16::from_le_bytes([buf[10], buf[11]]),
         })
@@ -198,6 +200,11 @@ pub fn parse_config(buf: &[u8]) -> Option<ParsedConfig> {
                         2 => EpType::Bulk,
                         _ => EpType::Interrupt,
                     };
+                    let max_burst = if ty == EpType::Interrupt || ty == EpType::Isoch {
+                        hs_mult
+                    } else {
+                        0
+                    };
                     let dci = ep_dci(addr);
                     if (2..=31).contains(&dci) && max_packet > 0 && iface.endpoints.len() < 16 {
                         iface.endpoints.push(EpInfo {
@@ -207,7 +214,7 @@ pub fn parse_config(buf: &[u8]) -> Option<ParsedConfig> {
                             ty,
                             max_packet,
                             interval,
-                            max_burst: hs_mult,
+                            max_burst,
                         });
                     }
                 }
