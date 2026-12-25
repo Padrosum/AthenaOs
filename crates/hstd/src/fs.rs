@@ -1,9 +1,10 @@
 //! RAM disk. Yollar `/Klasör/Dosya` biçimindedir; göreli yollar pencerenin
 //! klasörüne göre çözülür (`cd`), boş yol köktür.
-//! Değişiklikler yeniden başlatınca kaybolur; disk bağlıysa `/Home` kalıcıdır ([`kalici`]).
+//! Açılışta sistemle gelen dosyalarla dolar ([`install`]); disk bağlıysa değişiklikler kalıcıdır
+//! ([`kalici`]).
 use crate::io::{Error, Read, Result, Write};
 use crate::kalici;
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::cell::UnsafeCell;
@@ -19,6 +20,89 @@ struct Disk(UnsafeCell<BTreeMap<String, Node>>);
 // işleyicileri diske dokunmaz.
 unsafe impl Sync for Disk {}
 static DISK: Disk = Disk(UnsafeCell::new(BTreeMap::new()));
+
+/// Sistemle gelen girdiler; `None` klasör.
+pub type Builtin = Option<&'static [u8]>;
+struct Table(UnsafeCell<BTreeMap<&'static str, Builtin>>);
+// Yalnız açılışta, `install` ile dolar.
+unsafe impl Sync for Table {}
+static BUILTIN: Table = Table(UnsafeCell::new(BTreeMap::new()));
+
+fn builtins() -> &'static BTreeMap<&'static str, Builtin> {
+    unsafe { &*BUILTIN.0.get() }
+}
+pub(crate) fn builtin(p: &str) -> Option<Builtin> {
+    builtins().get(p).copied()
+}
+
+/// Sistemle gelen dosyaları RAM diske koyar. Açılışta, disk bağlanmadan bir kez çağrılır.
+pub fn install(items: &[(&'static str, Builtin)]) {
+    unsafe { &mut *BUILTIN.0.get() }.extend(items.iter().copied());
+    with(|d| d.extend(items.iter().map(|(p, b)| (p.to_string(), node(*b)))));
+}
+
+fn node(b: Builtin) -> Node {
+    b.map_or(Node::Dir, |b| Node::File(b.to_vec()))
+}
+
+/// `there` "var" demediği, sistemle gelen yollar.
+pub(crate) fn missing(there: impl Fn(&str) -> bool) -> BTreeSet<String> {
+    let gone = builtins().keys().filter(|p| !there(p));
+    gone.map(|p| p.to_string()).collect()
+}
+
+/// `kalici` için: çözülmüş yol var mı?
+pub(crate) fn exists(p: &str) -> bool {
+    with(|d| d.contains_key(p))
+}
+
+/// `/Home` dışında, sistemle gelenden farklı (değişen, yeni, silinen) dosya sayısı.
+pub fn changed() -> usize {
+    let old = |p: &str| matches!(builtin(p), Some(Some(_)));
+    let gone = missing(exists).iter().filter(|p| old(p)).count();
+    let new = |(p, n): &(&String, &Node)| match n {
+        Node::File(b) => !kalici::home(p) && builtin(p) != Some(Some(b)),
+        Node::Dir => false,
+    };
+    gone + with(|d| d.iter().filter(new).count())
+}
+
+/// Dosyayı ya da klasörü sistemle gelen haline döndürür. Klasördeki kullanıcı dosyalarına dokunmaz.
+pub fn reset(path: &str) -> Result<()> {
+    let p = resolve(path);
+    let same = |b: &str| *b == p || kalici::mounted() && fat::same_name(b, &p);
+    let p = builtins().keys().copied().find(|b| same(b)).unwrap_or(&p);
+    // Üst klasörler de silinmiş olabilir. Sıralı tablo üst klasörü önce verir.
+    let part = |b: &str| kalici::below(b, p) || kalici::below(p, b);
+    let list: Vec<_> = builtins().iter().filter(|(b, _)| part(b)).collect();
+    if !list.iter().any(|(b, _)| kalici::below(b, p)) {
+        return Err(Error::NotFound);
+    }
+    let mut size = 0;
+    for (b, data) in &list {
+        size += data.map_or(0, <[u8]>::len);
+        // Yerine aynı adla başka türden bir şey konmuşsa kullanıcınındır; silinmesi ona kalır.
+        let r = resolve(b);
+        match (with(|d| d.get(&r).map(|n| matches!(n, Node::Dir))), data) {
+            (Some(true), Some(_)) => return Err(Error::IsDir),
+            (Some(false), None) => return Err(Error::NotDir),
+            (Some(true), None) if r != **b => return Err(Error::Exists),
+            _ => {}
+        }
+    }
+    room(size)?;
+    for (b, data) in list {
+        let r = resolve(b);
+        if r != **b && exists(&r) {
+            drop_node(r)?; // yalnız harf boyu farklı dosya
+        }
+        if data.is_some() || !exists(b) {
+            with(|d| d.insert(b.to_string(), node(*data)));
+            touch(b);
+        }
+    }
+    Ok(())
+}
 
 fn with<R>(f: impl FnOnce(&mut BTreeMap<String, Node>) -> R) -> R {
     // Kapanışların hiçbiri `with`'i (ve onu kullanan `resolve`'u) yeniden çağırmaz.
@@ -48,33 +132,32 @@ fn norm(path: &str) -> String {
 /// `/Home/A` ile `/Home/a` aynı dosyadır.
 fn resolve(path: &str) -> String {
     let p = norm(path);
-    if !kalici::covers(&p) {
+    if kalici::covers(&p) { with(|d| near(d, p)) } else { p }
+}
+
+fn near(d: &BTreeMap<String, Node>, p: String) -> String {
+    if d.contains_key(&p) {
         return p;
     }
-    with(|d| {
-        if d.contains_key(&p) {
-            return p;
-        }
-        let mut out = String::from(kalici::ROOT);
-        for name in p[kalici::ROOT.len() + 1..].split('/') {
-            let pre = alloc::format!("{out}/");
-            let exact = alloc::format!("{pre}{name}");
-            let near = |k: &&String| {
-                let n = &k[pre.len()..];
-                !n.contains('/') && fat::same_name(n, name)
-            };
-            out = if d.contains_key(&exact) {
-                exact
-            } else {
-                let kids = d.range(pre.clone()..).map(|(k, _)| k);
-                kids.take_while(|k| k.starts_with(&pre))
-                    .find(near)
-                    .cloned()
-                    .unwrap_or(exact)
-            };
-        }
-        out
-    })
+    let mut out = String::new();
+    for name in p.split('/').skip(1) {
+        let pre = alloc::format!("{out}/");
+        let exact = alloc::format!("{pre}{name}");
+        let near = |k: &&String| {
+            let n = &k[pre.len()..];
+            !n.contains('/') && fat::same_name(n, name)
+        };
+        out = if d.contains_key(&exact) {
+            exact
+        } else {
+            let kids = d.range(pre.clone()..).map(|(k, _)| k);
+            kids.take_while(|k| k.starts_with(&pre))
+                .find(near)
+                .cloned()
+                .unwrap_or(exact)
+        };
+    }
+    out
 }
 
 /// En uzun yol, bayt. Klasörleri özyinelemeyle gezen kod görev yığınını taşırmasın.
@@ -92,7 +175,8 @@ fn check_new(d: &BTreeMap<String, Node>, p: &str) -> Result<()> {
     room(0)?;
     check_parent(d, p)?;
     let name = p.rsplit('/').next().unwrap_or("");
-    if kalici::covers(p) && !d.contains_key(p) && !fat::valid_name(name) {
+    let bad = || !fat::valid_name(name) || kalici::reserved(p);
+    if kalici::covers(p) && !d.contains_key(p) && bad() {
         return Err(Error::Invalid);
     }
     Ok(())
@@ -123,15 +207,32 @@ pub(crate) fn tree(p: &str) -> Vec<(String, bool)> {
     })
 }
 
-/// `kalici` için: diskten okunan girdiler (`None` klasör).
-pub(crate) fn load(items: Vec<(String, Option<Vec<u8>>)>) {
+/// `kalici` için: sistemle gelenlerden `gone`dakileri siler, diskten okunanları (`None` klasör, üst
+/// klasör önce) ekler. Eklenenlerin yollarını RAM'deki harf boyuyla döndürür.
+pub(crate) fn load(
+    gone: &BTreeSet<String>,
+    items: Vec<(String, Option<Vec<u8>>)>,
+) -> Vec<(String, bool)> {
     with(|d| {
+        // Tersten: klasör içindekilerden sonra gelir. Yeni sürümün içine dosya koyduğu klasör kalır.
+        for p in gone.iter().rev() {
+            if builtin(p).is_some() && p != kalici::ROOT && !has_children(d, p) {
+                d.remove(p);
+            }
+        }
         d.insert(kalici::ROOT.into(), Node::Dir);
-        d.extend(
-            items
-                .into_iter()
-                .map(|(p, b)| (p, b.map_or(Node::Dir, Node::File))),
-        );
+        let add = |(p, data): (String, Option<Vec<u8>>)| {
+            let p = near(d, p);
+            let is_dir = data.is_none();
+            if !is_dir && has_children(d, &p) {
+                // Yeni sürümde klasör olan yolda kullanıcının dosyası var.
+                let pre = alloc::format!("{p}/");
+                d.retain(|k, _| !k.starts_with(&pre));
+            }
+            d.insert(p.clone(), data.map_or(Node::Dir, Node::File));
+            (p, is_dir)
+        };
+        items.into_iter().map(add).collect()
     })
 }
 

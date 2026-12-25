@@ -1,84 +1,16 @@
 //! `/Home`'un diske yansıması, mkfs.fat ile üretilen bellekteki bir birimde.
-use blok::{BlockDev, MemDisk};
+mod ortak;
 use fat::Fat;
 use hstd::io::{Error, Write};
 use hstd::{fs, kalici};
-use std::cell::RefCell;
-use std::process::Command;
-
-#[derive(Default)]
-struct State {
-    img: Vec<u8>,
-    writes: usize,
-    broken: bool,
-    said: Vec<String>,
-}
-thread_local!(static S: RefCell<State> = RefCell::default());
-
-struct Dev;
-impl BlockDev for Dev {
-    fn sectors(&self) -> u64 {
-        S.with_borrow(|s| s.img.len() as u64 / 512)
-    }
-    fn read(&mut self, lba: u64, buf: &mut [u8]) -> blok::Result<()> {
-        S.with_borrow(|s| {
-            blok::check(s.img.len() as u64 / 512, lba, buf.len())?;
-            buf.copy_from_slice(&s.img[lba as usize * 512..][..buf.len()]);
-            Ok(())
-        })
-    }
-    fn write(&mut self, lba: u64, buf: &[u8]) -> blok::Result<()> {
-        S.with_borrow_mut(|s| {
-            if s.broken {
-                return Err(blok::Error::Io);
-            }
-            blok::check(s.img.len() as u64 / 512, lba, buf.len())?;
-            s.writes += 1;
-            s.img[lba as usize * 512..][..buf.len()].copy_from_slice(buf);
-            Ok(())
-        })
-    }
-    fn flush(&mut self) -> blok::Result<()> {
-        Ok(())
-    }
-}
-
-fn said() -> Vec<String> {
-    S.with_borrow_mut(|s| std::mem::take(&mut s.said))
-}
-/// Elektrik şimdi kesilse diskte bulunacak olan.
-fn on_disk(path: &str) -> Option<Vec<u8>> {
-    let img = S.with_borrow(|s| s.img.clone());
-    Fat::mount(MemDisk(img)).unwrap().read(path).ok()
-}
-fn fsck() {
-    let p = concat!(env!("CARGO_TARGET_TMPDIR"), "/kalici-fsck");
-    std::fs::write(p, S.with_borrow(|s| s.img.clone())).unwrap();
-    if let Ok(o) = Command::new("fsck.fat").args(["-n", p]).output() {
-        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stdout));
-    }
-    std::fs::remove_file(p).unwrap();
-}
-fn mount(limit: usize) -> fat::Result<()> {
-    let report = |s: &str| S.with_borrow_mut(|st| st.said.push(s.into()));
-    kalici::mount(Fat::mount(Dev).unwrap(), limit, report)
-}
+use ortak::*;
 
 // RAM disk tek ve paylaşımlı olduğu için tek sınamada toplandı.
 #[test]
 fn kalici_home() {
-    let p = concat!(env!("CARGO_TARGET_TMPDIR"), "/kalici");
-    std::fs::write(p, vec![0; 34 << 20]).unwrap();
-    let mk = Command::new("mkfs.fat")
-        .args(["-F", "32", "-s", "1", "-n", "ATHENAOS", p])
-        .output();
-    let Ok(o) = mk else {
-        eprintln!("ATLANDI: mkfs.fat yok");
+    if !format() {
         return;
-    };
-    assert!(o.status.success());
-    S.with_borrow_mut(|s| s.img = std::fs::read(p).unwrap());
-    std::fs::remove_file(p).unwrap();
+    }
     fs::create_dir("/Home").unwrap();
 
     // Disk yokken: eski davranış, harf boyu ayrı, hiçbir şey yazılmaz.
@@ -105,9 +37,7 @@ fn kalici_home() {
     assert_eq!(S.with_borrow(|s| s.writes), 0);
     assert_eq!(fs::read("/Home/Eski/ğ.HC").unwrap(), b"eski");
 
-    // Yazma komut sonunda, klasör hemen iner; dışarısı diske gitmez.
-    fs::write("/disari", vec![1]).unwrap();
-    assert_eq!((kalici::sync(false), S.with_borrow(|s| s.writes)), (0, 0));
+    // Yazma komut sonunda, klasör hemen iner.
     fs::create_dir("/Home/Yeni").unwrap();
     fs::write("/Home/Yeni/a.txt", b"bir".to_vec()).unwrap();
     assert_eq!(on_disk("/Yeni/a.txt"), None);
@@ -153,13 +83,6 @@ fn kalici_home() {
     assert_eq!(on_disk("/g.HC").unwrap(), b"eski");
     assert_eq!(fs::remove_dir("/Home"), Err(Error::NotEmpty));
     assert_eq!(fs::rename("/Home", "/Ev"), Err(Error::Invalid));
-    // Dışarıda ayrı, FAT'te aynı olan iki ad: hiçbiri taşınmaz.
-    fs::create_dir("/D").unwrap();
-    fs::write("/D/a", vec![1]).unwrap();
-    fs::write("/D/A", vec![2]).unwrap();
-    assert_eq!(fs::rename("/D", "/Home/D"), Err(Error::Disk));
-    assert!(fs::is_file("/D/a") && !fs::is_dir("/Home/D"));
-    assert_eq!(said().len(), 1);
     assert_eq!(kalici::sync(false), 0);
     fsck();
 

@@ -65,7 +65,7 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 
 ### 0.9 USB'den çalışan sistem
 - `tools/kurulum.rb` USB belleğe kurar, günceller, yedekler.
-- Sistemdeki bütün değişiklikler (yalnız `/Home` değil) bellekte kalır; yeni sürüm onları silmez.
+- Sistemdeki bütün değişiklikler (yalnız `/Home` değil) USB'de kalır; yeni sürüm onları silmez, `FileReset` ilk hâline döndürür.
 - `pvim`: vim benzeri editör, HolyP ile.
 - **Bitti:** Gerçek bir bilgisayarda USB'den açılıp değiştirilen bir dosya yeniden açılışta duruyor.
 

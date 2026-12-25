@@ -58,10 +58,13 @@ U0 AySistemCiz()
   GrPrint(16, AY_SATIR_Y + 16, s, AY_YAZI);
   Free(s);
   if (HomeDsk)
-    GrPrint(16, AY_SATIR_Y + 32, "/Home     kalıcı diskte", AY_YAZI);
+    GrPrint(16, AY_SATIR_Y + 32, "Tüm değişiklikler diskte kalır", AY_YAZI);
   else
-    GrPrint(16, AY_SATIR_Y + 32, "/Home     bellekte, geçici", AY_VURGU);
-  GrPrint(16, AY_SATIR_Y + 56, "AthenaOs - Alihan (Padros)", AY_BASLIK);
+    GrPrint(16, AY_SATIR_Y + 32, "Disk yok: değişiklikler geçici", AY_VURGU);
+  s = StrPrint("Değişen sistem dosyası: %d", SysDiff);
+  GrPrint(16, AY_SATIR_Y + 48, s, AY_YAZI);
+  Free(s);
+  GrPrint(16, AY_SATIR_Y + 72, "AthenaOs - Alihan (Padros)", AY_BASLIK);
 }
 
 U0 AySecenekCiz()

@@ -40,7 +40,7 @@ use uefi::runtime::ResetType;
 /// Açılışın ve zamanlayıcının yığını; pencerelerinki `gorev`dedir.
 const STACK: usize = 1 << 20;
 
-static DISK: &[(&str, Option<&[u8]>)] = include!(concat!(env!("OUT_DIR"), "/disk.rs"));
+static DISK: &[(&str, hstd::fs::Builtin)] = include!(concat!(env!("OUT_DIR"), "/disk.rs"));
 
 static HAL: Hal = Hal {
     write: |mut s| {
@@ -88,6 +88,7 @@ fn main() -> Status {
         return Status::UNSUPPORTED;
     };
     acpi::init();
+    disk::find_boot();
     let mut size = 512usize << 20;
     let base = loop {
         match boot::allocate_pages(AllocateType::AnyPages, MemoryType::LOADER_DATA, size >> 12) {
@@ -129,13 +130,7 @@ extern "win64" fn kernel() -> ! {
     net::ag_dene();
     hstd::hal::set(&HAL);
     holyp::host::register(api::FNS);
-    for (path, data) in DISK {
-        let r = match data {
-            Some(d) => hstd::fs::write(path, d.to_vec()),
-            None => hstd::fs::create_dir(path),
-        };
-        r.expect("RAM disk doldurulamadı");
-    }
+    hstd::fs::install(DISK);
     hda::init();
     xhci::init();
     disk::init();
@@ -192,10 +187,14 @@ pub fn shell(first: String) {
     let mut s = holyp::ReplSession::new_stdout();
     // Karşılama yazısı yalnız ilk pencerede çıkar.
     pencere::cur().con.muted = pencere::cur().id != 1;
-    run(&mut s, "#include \"/Adam.HC\"", false);
+    let adam = eval(&mut s, "#include \"/Adam.HC\"");
     pencere::cur().con.muted = false;
+    if let Err(e) = adam {
+        print_error(&e);
+        rescue();
+    }
     if !first.is_empty() {
-        run(&mut s, &first, true);
+        run(&mut s, &first);
     }
     let mut buf = String::new();
     while !pencere::cur().closing() {
@@ -218,20 +217,31 @@ pub fn shell(first: String) {
             let src = core::mem::take(&mut buf);
             match shell_word(&src).as_deref() {
                 Some("exit") => _ = pencere::close(pencere::cur().id),
-                Some(cmd) => run(&mut s, cmd, true),
+                Some(cmd) => run(&mut s, cmd),
                 None if src.trim().is_empty() => {}
-                None => run(&mut s, &src, true),
+                None => run(&mut s, &src),
             }
         }
     }
 }
 
-fn run(s: &mut holyp::ReplSession, src: &str, show: bool) {
+/// Kullanıcı sistem dosyalarını bozmuş ya da silmiş olabilir; kilitli kalmasın.
+fn rescue() {
+    con::set_fg(4);
+    con::print_raw(
+        "Bir sistem dosyası yüklenemedi; bazı komutlar eksik olabilir.\n\
+         Kabukta şunu yazarak dosyayı ilk hâline döndürün, sonra yeniden başlatın:\n  \
+         FileReset(\"/Adam.HC\");   (hata başka dosyadaysa onun adıyla: /Lib/Ses.HC, /Ayarlar.HC)\n",
+    );
+    con::reset_color();
+}
+
+fn run(s: &mut holyp::ReplSession, src: &str) {
     let t0 = arch::tsc();
     let r = eval(s, src);
     let us = arch::tsc_us(arch::tsc() - t0);
     match r {
-        Ok(ans) if show && !ans.is_empty() && ans != "NULL" => {
+        Ok(ans) if !ans.is_empty() && ans != "NULL" => {
             con::print(&alloc::format!("$FG,2${}.{:06}s ans=", us / 1_000_000, us % 1_000_000));
             con::print_raw(&ans);
             con::print("$FG$\n");
@@ -284,7 +294,11 @@ fn run_file(path: &str) -> holyp::Result<()> {
     pencere::cur().con.muted = true;
     let adam = eval(&mut s, "#include \"/Adam.HC\";");
     pencere::cur().con.muted = false;
-    let r = adam.and_then(|_| eval(&mut s, &alloc::format!("#include {};", quote(path))));
+    if let Err(e) = adam {
+        print_error(&e);
+        rescue();
+    }
+    let r = eval(&mut s, &alloc::format!("#include {};", quote(path)));
     if let Err(e) = &r {
         print_error(e);
     }
@@ -317,6 +331,7 @@ pub fn runner() {
 /// Ayarlar penceresinin görevi; program bitince pencere kapanır.
 pub fn settings() {
     if run_file("/Ayarlar.HC").is_err() && !pencere::cur().closing() {
+        rescue();
         con::wait_key();
     }
 }

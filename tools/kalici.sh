@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AthenaOs'ı kalıcı diskle açar: /Home'a yazdıkların kapanınca silinmez.
+# AthenaOs'ı kalıcı diskle açar: sistemdeki değişiklikler kapanınca silinmez.
 # Disk imajı kalici/home.img'dir (FAT32, ATHENAOS); yoksa yaratılır, varsa olduğu gibi kullanılır.
 #
 #   tools/kalici.sh [virtio|sata|nvme|usb]   aç (varsayılan virtio); ek seçenekler QEMU'ya geçer

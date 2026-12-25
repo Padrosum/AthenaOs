@@ -146,7 +146,7 @@ impl Ed {
             fs::read(&path).map_err(|e| format!("{path}: {e}"))?
         } else if !fs::is_dir(dir) {
             return Err(format!("Klasör yok: {dir}"));
-        } else if kalici::mounted() && path.starts_with("/Home/") && !fat::valid_name(name) {
+        } else if kalici::mounted() && !fat::valid_name(name) {
             return Err(format!("Diske bu adla kaydedilemez: {name}"));
         } else {
             Vec::new()

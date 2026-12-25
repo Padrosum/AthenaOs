@@ -15,10 +15,10 @@ $FG,18$3. adım: yakalamak, puan, can, ses$FG$
 $BT,"Oyunu oyna",LM="#include \"/Demo/Ders/Oyun3.HC\";"$  $LK,"Kodu aç",A="FA:/Demo/Ders/Oyun3.HC"$
 
 $FG,18$Kendi kopyanı al$FG$
-/Demo'daki değişiklikler kapanınca silinir. Oyunu /Home klasörüne kopyala ve orada değiştir:
+Asıl oyun bozulmasın: oyunu /Home klasörüne kopyala ve orada değiştir:
 $HL,1$  Cp("/Demo/Ders/Oyun3.HC", "/Home/Oyunum.HC");
   Ed("/Home/Oyunum.HC");$HL,0$
-Editörde F5 oyunu çalıştırır. /Home'un ne zaman kalıcı olduğunu $LK,"burada",A="FI:/Doc/Home.DD"$ okuyabilirsin.
+Editörde F5 oyunu çalıştırır. Dosyaların ne zaman kalıcı olduğunu $LK,"burada",A="FI:/Doc/Home.DD"$ okuyabilirsin.
 
 $FG,18$Alıştırma$FG$
 1. Sepeti küçült ya da büyüt. İpucu: 48 sayısı sepetin enidir, 256 = 304 - 48; 304 oyun alanının eni.
