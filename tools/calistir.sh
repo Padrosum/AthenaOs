@@ -25,10 +25,15 @@ case ${EV_TURU:-virtio} in
   usb) aygit=(-device qemu-xhci,id=evusb -device usb-storage,drive=ev,bus=evusb.0) ;;
   *) echo "EV_TURU virtio, sata, nvme ya da usb olmalı" >&2; exit 1 ;;
 esac
+# İnternet QEMU'nun kendi ağından gelir, yönetici izni gerekmez. AG_KARTI=yok kartsız açar.
+case ${AG_KARTI:-virtio-net-pci} in
+  yok) ag=(-net none) ;;
+  *) ag=(-nic "user,model=${AG_KARTI:-virtio-net-pci}") ;;
+esac
 hiz=(); [ -w /dev/kvm ] && hiz=(-enable-kvm -cpu host)
 exec qemu-system-x86_64 -M q35 -nodefaults -vga std -m 1G -rtc base=localtime "${hiz[@]}" \
   -drive if=pflash,format=raw,readonly=on,file="$kod" \
   -drive if=pflash,format=raw,file=target/vars.fd \
   -drive if=none,id=acilis,format=raw,file=fat:rw:$d -device virtio-blk-pci,drive=acilis,bootindex=0 \
-  -drive if=none,id=ev,format=raw,file="$ev" "${aygit[@]}" -nic user,model=virtio-net-pci -serial stdio \
+  -drive if=none,id=ev,format=raw,file="$ev" "${aygit[@]}" "${ag[@]}" -serial stdio \
   -audiodev pipewire,id=ses -machine pcspk-audiodev=ses "$@"

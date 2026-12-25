@@ -142,6 +142,50 @@ U0 Hex(U8 *file)
   }
 }
 
+// ---- Ağ
+
+U0 NetRep()
+{
+  U8 *s = NetInfo;
+  "%s", s;
+  Free(s);
+}
+
+// Adresi dosyaya indirir. Ctrl+Alt+C keser.
+U0 Wget(U8 *url, U8 *file)
+{
+  U8 *s;
+  I64 n, h = HttpOpen(url, "", ""), t = Ticks, son = 0;
+  if (h < 0) {
+    "En çok 8 istek açık olabilir; birinin bitmesini bekle.\n";
+    return;
+  }
+  while (!HttpState(h)) {
+    Sleep(20);
+    if (Ticks - son >= 250) {
+      son = Ticks;
+      "\r%d KB ", HttpGot(h) / 1024;
+    }
+  }
+  n = HttpLen(h);
+  t = Ticks - t;
+  if (HttpState(h) < 0) {
+    s = HttpErr(h);
+    "\rİndirilemedi: %s\n", s;
+  } else if (HttpStatus(h) != 200) {
+    s = HttpUrl(h);
+    "\rSunucu %d yanıtını verdi: %s\n", HttpStatus(h), s;
+  } else {
+    s = HttpBody(h);
+    if (FileWrite(file, s, n) < 0)
+      "\rYazılamadı: %s\n", file;
+    else
+      "\r%s: %d bayt, %d ms\n", file, n, t;
+  }
+  Free(s);
+  HttpClose(h);
+}
+
 U0 HelpText()
 {
   "$FG,18$Kısa komutlar$FG$  tırnaksız ve noktalı virgülsüz yazılır\n";
@@ -160,7 +204,8 @@ U0 HelpText()
   "$FG,19$Efekt$FG$    Beep;  Coin;  Jump;  Laser;  Boom;  Error;  Sweep(hz1,hz2,ms);  Snd(hz);\n";
   "$FG,19$Çizim$FG$    GrPlot GrLine GrRect GrCircle GrPrint GrSprite GrFill GrScroll\n";
   "         GrPeek GrCls GrFlip\n";
-  "$FG,19$Girdi$FG$    KeyGet KeyScan KeyDown KeyEvent MsX MsY MsBtn\n\n";
+  "$FG,19$Girdi$FG$    KeyGet KeyScan KeyDown KeyEvent MsX MsY MsBtn\n";
+  "$FG,19$Ağ$FG$       Web(adres);  Wget(adres,dosya);  NetRep;\n\n";
   "$FG,18$Tuşlar$FG$   Ctrl+Alt+T yeni pencere   Ctrl+Alt+X kapat   Ctrl+Alt+F tam pencere\n";
   "         Alt+Tab sonraki pencere   Ctrl+Alt+C programı kes   PgUp/PgDn kaydır\n\n";
   "Ayrıntı ve dersler: $FG,18$help$FG$ yaz ya da üstteki Yardım düğmesine tıkla.\n";

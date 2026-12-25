@@ -1,11 +1,14 @@
 //! HolyC'den çağrılabilen çekirdek işlevleri.
 use crate::gfx::{self, TRANSPARENT};
 use crate::pencere::{self, cur};
-use crate::{arch, ayar, con, disk, gorev, heap, kbd, ses};
+use crate::{arch, ayar, con, disk, gorev, heap, kbd, net, ses};
 use alloc::format;
 use alloc::string::String;
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use alloc::vec::Vec;
 use holyp::host::HostFn;
+use net::istemci::{self, Istek};
+use net::yigin;
 use holyp::{Error, Result, Value, Vm};
 use Value::{Bool, I64, Nil};
 
@@ -34,6 +37,12 @@ fn before_off() -> Result<()> {
         return Err(Error::msg("Editörde kaydedilmemiş metin var; kaybolmasını göze alıyorsan komutu yinele"));
     }
     disk::before_off()
+}
+
+/// Açık isteği bulur; olmayan numara programın yanlışıdır.
+fn istek(a: &[Value]) -> Result<&'static mut Istek> {
+    let id = int(a, 0);
+    istemci::bul(id).ok_or_else(|| Error::msg(format!("Http: açık istek yok: {id}")))
 }
 
 macro_rules! host {
@@ -182,6 +191,47 @@ host! {
     "RsCopy", 1, |vm: &mut Vm, a: &[Value]| {
         let to = a.first().map_or_else(alloc::string::String::new, |v| vm.stringify(v));
         disk::copy_redsea(&to).map(I64)
+    };
+    // Ağ. Hiçbiri beklemez; sözleşme: Doc/Ag.DD.
+    "NetUp", 0, |_, _| Ok(I64(yigin::hazir() as i64));
+    "NetInfo", 0, |vm: &mut Vm, _: &[Value]| {
+        yigin::baslat();
+        let mut s = yigin::bilgi();
+        if yigin::var() {
+            s += &istemci::bilgi();
+        }
+        vm.intern_str(&s)
+    };
+    "HttpOpen", 3, |vm: &mut Vm, a: &[Value]| {
+        Ok(I64(istemci::ac(cur().id, &text(vm, a, 0), text(vm, a, 1), text(vm, a, 2))))
+    };
+    "HttpState", 1, |_, a| Ok(I64(istek(a)?.durum));
+    "HttpGot", 1, |_, a| Ok(I64(istek(a)?.alinan as i64));
+    "HttpStatus", 1, |_, a| Ok(I64(istek(a)?.bas.durum as i64));
+    "HttpUrl", 1, |vm: &mut Vm, a: &[Value]| vm.intern_str(&istek(a)?.url);
+    "HttpHead", 2, |vm: &mut Vm, a: &[Value]| {
+        let ad = text(vm, a, 1);
+        vm.intern_str(&istek(a)?.bas.alan(&ad))
+    };
+    "HttpBody", 1, |vm: &mut Vm, a: &[Value]| {
+        let g = &istek(a)?.govde;
+        // Aynı boyda yer olduğu önce denenir: VM'in ayırması başarısız olursa çekirdek durur.
+        if Vec::<u8>::new().try_reserve_exact(g.len()).is_err() {
+            return Err(Error::msg("HttpBody: bellek yetmiyor"));
+        }
+        vm.alloc_bytes(g)
+    };
+    "HttpLen", 1, |_, a| Ok(I64(istek(a)?.govde.len().saturating_sub(1) as i64));
+    "HttpErr", 1, |vm: &mut Vm, a: &[Value]| vm.intern_str(&istek(a)?.hata);
+    "HttpClose", 1, |_, a| { istemci::kapat(int(a, 0)); Ok(Nil) };
+    "UrlJoin", 2, |vm: &mut Vm, a: &[Value]| {
+        let (taban, goreli) = (text(vm, a, 0), text(vm, a, 1));
+        let r = http::Adres::coz(&taban).map_or_else(|_| http::Adres::coz(&goreli).ok(), |t| t.birlestir(&goreli));
+        vm.intern_str(&r.map_or(String::new(), |u| format!("{u}")))
+    };
+    "UrlEnc", 1, |vm: &mut Vm, a: &[Value]| {
+        let s = text(vm, a, 0);
+        vm.intern_str(&http::form_kodla(&s))
     };
     "Reboot", 0, |_, _| -> R { before_off()?; crate::reset(false) };
     "ShutDown", 0, |_, _| -> R { before_off()?; crate::reset(true) };

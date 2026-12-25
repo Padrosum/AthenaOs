@@ -125,6 +125,8 @@ extern "win64" fn kernel() -> ! {
     dma::write_combine(fb.base as u64, (fb.stride * fb.h * 4) as u64);
     #[cfg(feature = "disk-dene")]
     virtio::disk_dene();
+    #[cfg(feature = "ag-dene")]
+    net::ag_dene();
     hstd::hal::set(&HAL);
     holyp::host::register(api::FNS);
     for (path, data) in DISK {
@@ -240,6 +242,7 @@ fn run(s: &mut holyp::ReplSession, src: &str, show: bool) {
 
 /// Çalıştırır ve programın bıraktığını toparlar: ton, renk, elle yenileme, bekleyen kesme.
 fn eval(s: &mut holyp::ReplSession, src: &str) -> holyp::Result<String> {
+    let http = net::istemci::isaret();
     let r = s.eval(src);
     let w = pencere::cur();
     ses::tone_off_of(w.id);
@@ -252,6 +255,8 @@ fn eval(s: &mut holyp::ReplSession, src: &str) -> holyp::Result<String> {
         Ok(o) => Ok(o.ans),
         Err(e) if e.message == holyp::EXIT_MSG => Ok(String::new()),
         Err(mut e) => {
+            // Yarıda kalan program açtığı istekleri artık kapatamaz.
+            net::istemci::kapat_pencerenin(w.id, http);
             if e.message.starts_with("interrupted") {
                 ses::stop_of(w.id);
                 w.layer.clear();
@@ -282,6 +287,7 @@ fn run_file(path: &str) -> holyp::Result<()> {
     if let Err(e) = &r {
         print_error(e);
     }
+    net::istemci::kapat_pencerenin(pencere::cur().id, 0);
     r.map(|_| ())
 }
 
@@ -316,6 +322,7 @@ pub fn settings() {
 
 /// Önce UEFI, olmazsa ACPI; kapatma hiç olmazsa kullanıcıya bırakılır.
 pub fn reset(off: bool) -> ! {
+    net::yigin::kapat();
     uefi_reset(off);
     unsafe { asm!("cli") };
     ses::speaker(0);
@@ -362,6 +369,7 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
     if AGAIN.swap(true, Ordering::Relaxed) {
         arch::halt();
     }
+    net::yigin::kapat();
     let _ = writeln!(Serial, "\nÇEKİRDEK PANİĞİ: {info}");
     if gfx::ready() {
         // Yığın bellek bitmiş olabilir; ekrana ayırma yapmadan yazılır.

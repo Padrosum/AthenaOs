@@ -14,7 +14,7 @@ use crate::gfx::{self, BAR, BAR_TEXT, COLS, Cell, GROUND, Layer, NO_LAYER, Place
 use crate::global::Global;
 use crate::gorev::{self, Task};
 use crate::kbd::{self, Input};
-use crate::{arch, con, heap, ses};
+use crate::{arch, con, heap, net, ses};
 use alloc::boxed::Box;
 use alloc::collections::VecDeque;
 use alloc::format;
@@ -933,6 +933,13 @@ fn pick(now: u64, last: u32) -> Option<&'static mut Win> {
     Some(w)
 }
 
+/// Zamanlayıcının sırayı geri istediği en yakın an: uyanacak pencere ya da ekran karesi.
+fn next(now: u64) -> u64 {
+    let wait = if FLIP.load(Relaxed) { FLIP_MS } else { FRAME_MS };
+    let sleeping = WINS.get().iter().map(|w| w.task.wake).filter(|t| *t > now);
+    sleeping.min().unwrap_or(u64::MAX).min(LAST_DRAW.load(Relaxed) + wait)
+}
+
 /// Çekirdeğin ana döngüsü; görevler sırayı hep buraya bırakır.
 pub fn run() -> ! {
     let mut last = 0;
@@ -946,14 +953,18 @@ pub fn run() -> ! {
         if since >= FRAME_MS || flip && since >= FLIP_MS {
             draw();
         }
+        // Ağ görevleri bir vuruşluk dilim alır: arkada inen dosya oyunu yavaşlatmasın.
+        let now = arch::ticks();
+        let busy = net::istemci::tur(now, next(now).min(now + 1));
         let now = arch::ticks();
         let Some(w) = pick(now, last) else {
-            arch::idle();
+            net::yigin::baslat();
+            if !busy {
+                arch::idle();
+            }
             continue;
         };
-        let wait = if FLIP.load(Relaxed) { FLIP_MS } else { FRAME_MS };
-        let sleeping = WINS.get().iter().map(|w| w.task.wake).filter(|t| *t > now);
-        let next = sleeping.min().unwrap_or(u64::MAX).min(LAST_DRAW.load(Relaxed) + wait);
+        let next = next(now);
         last = w.id;
         *CUR.get() = w;
         gorev::resume(&raw mut w.task, next);
@@ -966,6 +977,7 @@ pub fn run() -> ! {
 
 fn remove(id: u32) {
     ses::stop_of(id);
+    net::istemci::kapat_pencerenin(id, 0);
     let wins = WINS.get();
     wins.retain(|w| w.id != id);
     if let [w] = &mut wins[..]

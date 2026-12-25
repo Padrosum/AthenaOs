@@ -1,2 +1,15 @@
 [alias]
 cekirdek = "build --release -p athenaos --target x86_64-unknown-uefi"
+
+# getrandom: rastgele sayılar kernel/src/net/rastgele.rs'den gelir. Ötekiler: bu hedefte SSE/AVX
+# açık olmadığı için yalnız düz kod derlenir.
+[target.x86_64-unknown-uefi]
+rustflags = [
+    '--cfg=getrandom_backend="custom"',
+    '--cfg=aes_backend="soft"',
+    '--cfg=chacha20_backend="soft"',
+    '--cfg=curve25519_dalek_backend="serial"',
+    '--cfg=poly1305_backend="soft"',
+    '--cfg=polyval_backend="soft"',
+    '--cfg=sha2_backend="soft"',
+]

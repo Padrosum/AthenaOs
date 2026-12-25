@@ -2,8 +2,9 @@
 """Çekirdeği QEMU'da açar, klavyeden yazar, seri çıktıyı ve ekranı denetler.
 
 Kullanım: tools/qemu_dene.py [ekran görüntüsü klasörü] [--iso dosya]
+QEMU_EK: her makineye eklenecek seçenekler, ör. "-netdev user,id=a -device e1000e,netdev=a".
 """
-import concurrent.futures, contextlib, hashlib, json, os, pathlib, re, shutil, socket, subprocess, sys, struct, tempfile, time, array
+import concurrent.futures, contextlib, gzip, hashlib, json, os, pathlib, re, shutil, socket, ssl, subprocess, sys, struct, tempfile, threading, time, array
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 args = sys.argv[1:]
@@ -71,7 +72,7 @@ class Vm(Rapor):
             ["qemu-system-x86_64", "-M", "q35,pcspk-audiodev=ses", "-audiodev", f"wav,id=ses,path={tmp}/ses.wav", "-nodefaults", *kart, "-m", bellek, *KVM, "-display", "none", "-net", "none",
              "-drive", f"if=pflash,format=raw,readonly=on,file={FW}",
              "-drive", f"if=pflash,format=raw,file={tmp}/vars.fd", *disk,
-             "-serial", f"file:{self.log}", *ek, "-qmp", f"unix:{tmp}/qmp,server=on,wait=off"])
+             "-serial", f"file:{self.log}", *ek, *os.environ.get("QEMU_EK", "").split(), "-qmp", f"unix:{tmp}/qmp,server=on,wait=off"])
         for _ in range(100):
             try:
                 self.s = socket.socket(socket.AF_UNIX)
@@ -1779,9 +1780,272 @@ def ders_parca(r, d, kodlar, oyun_da):
         vm.check("oyun bitiyor", oyna, "Puanın: ", t=20, no=["error: "])
 
 
+class AgSunucu:
+    """Yerel sınama sunucusu; konuk ona 10.0.2.2'den ulaşır. Düz HTTP ve üç bozuk sertifikalı https."""
+
+    BUYUK = b"".join(hashlib.sha256(i.to_bytes(4)).digest() for i in range(5 * 32768))
+
+    def __init__(self, d):
+        self.istekler, self.kesilen, self.sir = [], 0, 0
+        self.kapi = self.ac(self.duz)
+        self.tls = {}
+        for ad, san, tarih in (("kendi", "IP:10.0.2.2", ("20250101", "20450101")),
+                               ("baska", "DNS:baska.test", ("20250101", "20450101")),
+                               ("eski", "IP:10.0.2.2", ("20200101", "20210101"))):
+            c = linux("openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes",
+                      "-keyout", f"{d}/{ad}.key", "-out", f"{d}/{ad}.pem", "-subj", "/CN=10.0.2.2",
+                      "-not_before", f"{tarih[0]}000000Z", "-not_after", f"{tarih[1]}000000Z",
+                      "-addext", f"subjectAltName={san}", "-addext", "basicConstraints=critical,CA:FALSE")
+            assert c.returncode == 0, c.stderr
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            ctx.load_cert_chain(f"{d}/{ad}.pem", f"{d}/{ad}.key")
+            self.tls[ad] = self.ac(lambda s, ctx=ctx: self.gizli(s, ctx))
+
+    def ac(self, isle):
+        dinle = socket.create_server(("127.0.0.1", 0), backlog=32)
+
+        def bekle():
+            while True:
+                s, _ = dinle.accept()
+                threading.Thread(target=self.koru, args=(isle, s), daemon=True).start()
+        threading.Thread(target=bekle, daemon=True).start()
+        return dinle.getsockname()[1]
+
+    @staticmethod
+    def koru(isle, s):
+        with contextlib.suppress(OSError), s:
+            s.settimeout(60)
+            isle(s)
+
+    def gizli(self, s, ctx):
+        with ctx.wrap_socket(s, server_side=True) as t:
+            self.sir += len(t.recv(1000))  # istemci sertifikaya güvenmemeli, buraya bayt gelmemeli
+
+    def duz(self, s):
+        f = s.makefile("rb")
+        ilk = f.readline().decode(errors="replace").split()
+        if len(ilk) != 3 or ilk[2] != "HTTP/1.1":
+            return s.sendall(b"HTTP/1.1 400 X\r\n\r\n")
+        yontem, yol, _ = ilk
+        alan = {}
+        while (h := f.readline().decode().strip()):
+            k, _, v = h.partition(":")
+            alan[k.lower()] = v.strip()
+        govde = f.read(int(alan.get("content-length", 0)))
+        self.istekler.append((yontem, yol, alan, govde))
+
+        def yaz(durum, tur, veri, *ek):
+            bas = [f"HTTP/1.1 {durum} X", f"Content-Type: {tur}", f"Content-Length: {len(veri)}", *ek, "", ""]
+            s.sendall("\r\n".join(bas).encode() + veri)
+        parca = lambda b: s.sendall(b"%x\r\n%s\r\n" % (len(b), b))
+        metin = "text/plain"
+        if yol == "/latin5":
+            yaz(200, "text/html; charset=iso-8859-9", "ışık ĞÜŞİÖÇ\0.".encode("iso-8859-9"), "X-Ek: evet")
+        elif yol == "/meta":
+            yaz(200, "text/html", '<meta charset="windows-1254">ağaç €'.encode("cp1254"))
+        elif yol == "/latin1":
+            yaz(200, "text/plain; charset=ISO-8859-1", "café Þ".encode("latin1"))
+        elif yol == "/parca":
+            s.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nTransfer-Encoding: chunked\r\n\r\n")
+            for b in "parça parça geldi".encode():
+                parca(bytes([b]))
+            s.sendall(b"0\r\nSon: 1\r\n\r\n")
+        elif yol == "/gzip":
+            yaz(200, metin, gzip.compress("sıkışık ".encode() * 9000), "Content-Encoding: gzip")
+        elif yol == "/bomba":
+            yaz(200, metin, gzip.compress(bytes(200 << 20), 9), "Content-Encoding: gzip")
+        elif yol == "/dongu":
+            yaz(302, metin, b"", "Location: dongu")
+        elif yol == "/git":
+            yaz(302, metin, b"git", "Location: /form?son")
+        elif yol == "/koru":
+            yaz(307, metin, b"", "Location: /form")
+        elif yol.startswith("/form"):
+            yaz(200, metin, f"{yontem} {yol} {alan.get('content-type')} {govde.decode()}".encode())
+        elif yol == "/yok":
+            yaz(404, metin, b"burada yok")
+        elif yol == "/yavas":
+            s.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n")
+            for i in range(5):
+                s.sendall(b"%d " % i)
+                time.sleep(0.4)
+        elif yol == "/kes":
+            s.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nyarim")
+        elif yol == "/rst":
+            s.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nyarim")
+            time.sleep(0.2)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        elif yol == "/uzunbas":
+            s.sendall(b"HTTP/1.1 200 OK\r\nX: " + b"a" * 100_000 + b"\r\n\r\n")
+        elif yol == "/cop":
+            s.sendall(os.urandom(5000))
+        elif yol == "/cokbuyuk":
+            s.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 999999999999\r\n\r\n")
+            f.read(1)
+        elif yol == "/sonsuz":
+            s.sendall(b"HTTP/1.1 200 OK\r\n\r\n")
+            while True:
+                s.sendall(bytes(65536))
+        elif yol == "/5mb":
+            yaz(200, "application/octet-stream", self.BUYUK)
+        elif yol == "/bekle":  # iptal: karşı taraf kesince sayılır
+            s.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\n" + bytes(3000))
+            with contextlib.suppress(ConnectionError):
+                f.read(1)
+            self.kesilen += 1
+
+
+AG_YARDIM = """
+U0 G(U8 *u, U8 *b = "", U8 *t = "")
+{
+  I64 h = HttpOpen(u, b, t);
+  while (!HttpState(h)) Sleep(5);
+  U8 *g = HttpBody(h);
+  if (HttpLen(h) > 300) g[300] = 0;
+  "[%d %d %d] <%s> {%s} (%s)\\n", HttpState(h), HttpStatus(h), HttpLen(h), g, HttpErr(h), HttpUrl(h);
+  HttpClose(h);
+}
+// Beklerken başka pencerenin en uzun durduğu süre.
+U0 Durak(U8 *u)
+{
+  I64 h = HttpOpen(u, "", ""), t = Ticks, m = 0, n;
+  while (!HttpState(h)) { n = Ticks; if (n - t > m) m = n - t; t = n; }
+  "durak %d ms, durum %d, kod %d, boy %d, hata <%s>\\n", m, HttpState(h), HttpStatus(h), HttpLen(h), HttpErr(h);
+  HttpClose(h);
+}
+U0 Bek(I64 n) { I64 i; for (i = 0; i < 600 && !NetUp; i++) Sleep(10); "NetUp %d\\n", NetUp; }
+"""
+
+
+def ag(r):
+    """Ağ: iki kartla yerel sunucuya karşı; internet varsa example.com ve tr.wikipedia.org."""
+    with tempfile.TemporaryDirectory(prefix="rt-ag-") as d:
+        d = pathlib.Path(d)
+        net = True
+        try:
+            socket.create_connection(("example.com", 443), 5).close()
+        except OSError:
+            net = False
+            r.say("ATLANDI example.com ve tr.wikipedia.org: bu makinede internet yok")
+        parcalar = [Rapor(k) for k in ("virtio-net-pci", "e1000e")]
+        with concurrent.futures.ThreadPoolExecutor(3) as ex:
+            isler = [ex.submit(ag_kart, p, d, net) for p in parcalar] + [ex.submit(ag_yok, r)]
+            for i in isler:
+                i.result()
+        for p in parcalar:
+            r.fails += p.fails
+            r.lines += p.lines
+
+
+def ag_yok(r):
+    with makine(r, "ag-yok") as vm:
+        vm.case("kartsız NetRep", "NetRep;", "Ağ kartı yok")
+        vm.case("kartsız Wget", 'Wget("http://10.0.2.2/", "/Home/a");', "İndirilemedi: Ağ kartı yok")
+        vm.case("kartsız NetUp", '"<%d>\\n", NetUp;', "<0>")
+    ek = ("-cpu", "host,rdrand=off,rdseed=off" if KVM else "qemu64", "-nic", "user,model=virtio-net-pci")
+    with makine(r, "ag-rastgelesiz", ek=ek) as vm:
+        vm.case("üreteçsiz NetRep", "Sleep(1500); NetRep;", "Adres   10.0.2.15", "HTTPS   kapalı", t=15)
+        vm.case("üreteçsiz https", 'Wget("https://10.0.2.2:1/", "/Home/a");', "İndirilemedi: HTTPS kapalı: işlemcide", t=15)
+
+
+def ag_kart(r, d, net):
+    kart, ad = r.name, r.name.split("-")[0]
+    sn = AgSunucu(d if ad == "virtio" else pathlib.Path(tempfile.mkdtemp(dir=d)))
+    u = f"http://10.0.2.2:{sn.kapi}"
+    img = d / f"{ad}.img"
+    part = yeni_disk(img, "64")
+    c = linux("mcopy", "-i", part, "-", "::y.HC", girdi=AG_YARDIM)
+    assert c.returncode == 0, c.stderr
+    with makine(r, f"ag-{ad}", img, ek=("-netdev", "user,id=ag", "-device", f"{kart},netdev=ag,romfile=")) as vm:
+        vm.case("yardımcılar", '#include "/Home/y.HC"', no=["error"])
+        vm.case("adres geliyor", "Bek(1);", "NetUp 1", t=12)
+        vm.case("NetRep", "NetRep;", "Adres   10.0.2.15/24", "Geçit   10.0.2.2", "DNS     10.0.2.3", "HTTPS   hazır")
+        vm.type(f'U8 *u="{u}";\n')
+        yol = lambda y, ek="": f'G(StrPrint("%s{y}",u){ek});'
+        for ad_, satir, *want in (
+            ("latin-5", yol("/latin5"), "[1 200 22] <ışık ĞÜŞİÖÇ .>"),
+            ("meta ile windows-1254", yol("/meta"), "ağaç €> {}"),
+            ("latin-1", yol("/latin1"), "<café Þ>"),
+            ("parçalı", yol("/parca"), "[1 200 19] <parça parça geldi> {}"),
+            ("gzip", yol("/gzip"), "[1 200 108000] <sıkışık sıkışık"),
+            ("404", yol("/yok"), "[1 404 10] <burada yok>"),
+            ("yavaş gövde", yol("/yavas"), "<0 1 2 3 4 >"),
+            ("yönlendirme döngüsü", yol("/dongu"), "[-1 0 0] <> {Çok fazla yönlendirme"),
+            ("POST", yol("/form", ',"q=1&r=%C4%9F"'), "<POST /form application/x-www-form-urlencoded q=1&r=%C4%9F>"),
+            ("POST türü", yol("/form", ',"{}","application/json"'), "<POST /form application/json {}>"),
+            ("302 sonrası GET", yol("/git", ',"q=1"'), "<GET /form?son None >", f"({u}/form?son)"),
+            ("307 POST'u korur", yol("/koru", ',"q=1"'), "<POST /form "),
+            ("yarıda kapanan", yol("/kes"), "[-1 200 0] <> {Bağlantı yarıda kesildi}"),
+            ("RST", yol("/rst"), "{Bağlantı koptu}"),
+            ("dev başlık", yol("/uzunbas"), "{Yanıt başlığı çok büyük}"),
+            ("çöp yanıt", yol("/cop"), "{Sunucu HTTP konuşmuyor}"),
+            ("çok büyük boy", yol("/cokbuyuk"), "{Yanıt çok büyük"),
+            ("sonsuz gövde", yol("/sonsuz"), "{Yanıt çok büyük"),
+            ("gzip bombası", yol("/bomba"), "{Yanıt çok büyük"),
+            ("kapalı kapı", 'G("http://10.0.2.2:1/");', "{Sunucu bağlantıyı kabul etmedi"),
+            ("bozuk adres", 'G("ftp://a/");', "[-1 0 0] <> {Yalnız http ve https"),
+            ("https olmayan kapıya https", f'G("https://10.0.2.2:{sn.kapi}/");', "[-1 0 0] <> {", "TLS konuşmuyor"),
+            ("kendi imzalı sertifika", f'G("https://10.0.2.2:{sn.tls["kendi"]}/");', "[-1 0 0] <> {Güvenli bağlantı reddedildi: sertifikayı tanınan"),
+            ("başka sunucunun sertifikası", f'G("https://10.0.2.2:{sn.tls["baska"]}/");', "[-1 0 0] <> {Güvenli bağlantı reddedildi"),
+            ("süresi dolmuş sertifika", f'G("https://10.0.2.2:{sn.tls["eski"]}/");', "[-1 0 0] <> {Güvenli bağlantı reddedildi: sertifikanın süresi"),
+        ):
+            vm.case(ad_, satir, *want, t=20)
+        vm.denetle("reddedilen https'e istek gitmedi", sn.sir == 0, sn.sir)
+        ajan = {i[2].get("user-agent") for i in sn.istekler}
+        vm.denetle("User-Agent", ajan == {"AthenaOs/0.6"}, ajan)
+
+        vm.case("HttpHead", 'I64 h=HttpOpen(StrPrint("%s/latin5",u),0,0); while(!HttpState(h)) Sleep(5); "<%s|%s>\\n", HttpHead(h,"x-ek"), HttpHead(h,"yok");', "<evet|>")
+        vm.case("HttpClose", 'HttpClose(h); HttpClose(h); HttpState(h);', "açık istek yok")
+        vm.case("UrlJoin ve UrlEnc", '"%s %s <%s> %s\\n", UrlJoin("http://a/b/c?d","../x y"), UrlJoin("https://a","//ç/"), UrlJoin("http://a","mailto:b"), UrlEnc("ağ 1&2");',
+                "http://a/x%20y ", "<> a%C4%9F+1%262")
+        vm.case("5 MB indirme", 'Wget(StrPrint("%s/5mb",u),"/Home/b.bin");', "/Home/b.bin: 5242880 bayt", t=30)
+        ms = re.findall(r"5242880 bayt, (\d+) ms", vm.out())
+        vm.say(f"ölçüm  5 MB {ms} ms: {5242.88 / max(1, int(ms[-1])) if ms else 0:.1f} MB/sn")
+
+        # Sekiz istek sınırı, kesilen program, kapanan pencere: hiçbiri açık bağlantı bırakmaz.
+        vm.case("sekiz istek", 'I64 i; for(i=0;i<9;i++) "%d ", HttpOpen(StrPrint("%s/bekle",u),0,0)>0; "\\n"; Sleep(500); 1/(i-9);', "1 1 1 1 1 1 1 1 0", "division by zero")
+        vm.case("hata açık istekleri kapattı", 'Sleep(300); NetRep;', "İstek   0/8")
+
+        def kes():
+            vm.type('Wget(StrPrint("%s/bekle",u),"/Home/yok.bin");\n')
+            vm.wait("2 KB", len(vm.out()) - 60)
+            vm.key("ctrl", "alt", "c")
+        vm.check("Ctrl+Alt+C Wget'i keser", kes, "interrupted")
+        vm.case("kesilen istek kapandı", "Sleep(200); NetRep;", "İstek   0/8")
+        vm.case("öteki pencere", f'I64 p=Spawn("HttpOpen(\\"{u}/bekle\\",0,0);"); Sleep(700); NetRep;', "İstek   1/8", t=12)
+        vm.key("alt", "tab")
+        vm.case("kapanan pencere", "Kill(p); Sleep(500); NetRep;", "İstek   0/8", t=12)
+        son = time.time() + 5
+        while sn.kesilen < 10 and time.time() < son:
+            time.sleep(0.05)
+        vm.denetle("sunucu on bağlantının kesildiğini gördü", sn.kesilen == 10, sn.kesilen)
+        vm.case("dosya yazılmadı", 'Type("/Home/yok.bin");', "Dosya yok")
+
+        if net:
+            vm.case("https example.com", 'G("https://example.com/");', "[1 200 ", "Example Domain", t=40)
+            vm.case("el sıkışmada en uzun durak", 'Durak("https://example.com/");', "durum 1, kod 200", t=40)
+            vm.case("https tr.wikipedia.org", 'Durak("https://tr.wikipedia.org/wiki/Türkiye");', "durum 1, kod 200", t=60)
+            for s in re.findall(r"durak \d.*", vm.out()):
+                vm.say(f"ölçüm  {s}")
+        # Kablo çekilir, geri takılır: adres yeniden alınır.
+        vm("set_link", name="ag", up=False)
+        vm.case("kablo çekildi", "Sleep(800); NetRep;", "takılı değil", "bekleniyor", t=10)
+        vm.case("kablosuz istek", yol("/yok"), "{Ağ kablosu takılı değil}", t=20)
+        vm("set_link", name="ag", up=True)
+        vm.case("kablo takıldı", "Sleep(1500); Bek(1);", "NetUp 1", t=20)
+        vm.case("yeniden bağlandı", yol("/yok"), "[1 404 10]", t=20)
+        vm.case("en uzun dilim", "NetRep;", "en uzun dilim")
+        for s in re.findall(r"en uzun dilim [\d.]+ ms", vm.out())[-1:]:
+            vm.say(f"ölçüm  {s}")
+        vm.shot(f"ag-{ad}")
+        kapat(vm)
+    c = subprocess.run(["mcopy", "-i", part, "::b.bin", "-"], capture_output=True)
+    r.denetle("5 MB bayt bayt aynı", c.stdout == AgSunucu.BUYUK, f"{len(c.stdout)} bayt {c.stderr}")
+
+
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, diskler, usb, ders, ekran, bellek, ayarlar)
+    kendi = fn in (kalici, diskler, usb, ders, ekran, bellek, ayarlar, ag)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -1802,7 +2066,7 @@ jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("bellek", bellek)]
 jobs += [("ders", ders)]
-jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor)]
+jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
 with concurrent.futures.ThreadPoolExecutor(len(jobs)) as ex:
