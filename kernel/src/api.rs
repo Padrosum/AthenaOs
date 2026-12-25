@@ -40,10 +40,36 @@ host! {
         Ok(Nil)
     };
     "GrPrint", 4, |vm: &mut Vm, a: &[Value]| {
-        let s = vm.stringify(&a[2]);
+        let s = a.get(2).map_or_else(alloc::string::String::new, |v| vm.stringify(v));
         gfx::get().print(int(a, 0), int(a, 1), &s, color(a, 3));
         Ok(Nil)
     };
+    "GrSprite", 6, |vm: &mut Vm, a: &[Value]| {
+        let (w, h) = (int(a, 2), int(a, 3));
+        if !(1..=gfx::W as i64).contains(&w) {
+            return Err(Error::msg("GrSprite: genişlik 1-640 olmalı"));
+        }
+        if !(1..=gfx::H as i64).contains(&h) {
+            return Err(Error::msg("GrSprite: yükseklik 1-480 olmalı"));
+        }
+        let ptr = a.get(4).ok_or_else(|| Error::msg("GrSprite: piksel göstericisi yok"))?;
+        let (w, h) = (w as usize, h as usize);
+        let pix = vm.copy_from(ptr, w * h)?;
+        if pix.len() < w * h {
+            return Err(Error::msg("GrSprite: piksel verisi eksik"));
+        }
+        gfx::get().sprite(int(a, 0), int(a, 1), w, h, &pix, int(a, 5));
+        Ok(Nil)
+    };
+    "GrFill", 3, |_, a| {
+        gfx::get().fill(int(a, 0), int(a, 1), color(a, 2));
+        Ok(Nil)
+    };
+    "GrScroll", 2, |_, a| {
+        gfx::get().scroll(int(a, 0), int(a, 1));
+        Ok(Nil)
+    };
+    "GrPeek", 2, |_, a| Ok(I64(gfx::get().peek(int(a, 0), int(a, 1))));
     "GrFlip", 0, |_, _| { con::flip(); Ok(Nil) };
     // Klavye ve fare
     "KeyGet", 0, |_, _| match con::wait_key() {
@@ -51,6 +77,7 @@ host! {
         None => Err(Error::msg("interrupted (Ctrl+Alt+C)")),
     };
     "KeyScan", 0, |_, _| Ok(I64(kbd::pop().unwrap_or(0) as i64));
+    "KeyEvent", 0, |_, _| Ok(I64(kbd::pop_event() as i64));
     "KeyDown", 1, |_, a| Ok(Bool(kbd::is_down(int(a, 0) as usize)));
     "KbdUS", 1, |_, a| { kbd::LAYOUT_US.store(int(a, 0) != 0, Relaxed); Ok(Nil) };
     "MsX", 0, |_, _| Ok(I64(kbd::MOUSE_X.load(Relaxed) as i64));
