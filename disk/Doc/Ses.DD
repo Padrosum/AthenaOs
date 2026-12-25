@@ -1,0 +1,51 @@
+$TX+CX,"Ses ve müzik"$
+
+Ses PC hoparlöründen ya da ses kartından çıkar. Aynı anda tek nota duyulur. Öncelik sırası: $FG,4$Snd$FG$, sonra efekt, sonra müzik.
+
+$FG,5$Hazır efektler$FG$
+Parametre almazlar ve programı bekletmezler.
+$HL,1$  Beep;   Sleep(300);
+  Coin;   Sleep(400);
+  Jump;   Sleep(300);
+  Laser;  Sleep(300);
+  Error;  Sleep(400);
+  Boom;$HL,0$
+
+$FG,5$Kendi sesin$FG$
+$FG,4$Sweep(hz1, hz2, ms)$FG$: ms milisaniye boyunca hz1'den hz2'ye kayan efekt. En çok 10000 ms.
+$HL,1$  Sweep(200, 900, 150);$HL,0$
+$FG,4$Snd(hz)$FG$: sürekli ton. $FG,4$Snd(0)$FG$ susturur. Komut bitince de susar.
+$HL,1$  Snd(440);
+  Sleep(500);
+  Snd(0);$HL,0$
+
+$FG,5$Müzik$FG$
+$FG,4$Play(yazı)$FG$ notaları sıraya koyar ve hemen döner. Müzik arkada çalar.
+$HL,1$  Tempo(150);             // dakikada dörtlük sayısı, 20-600
+  Play("4qCDEFGAB5C");
+  PlayWait;               // bitene kadar bekle$HL,0$
+$FG,4$PlayStop$FG$ müziği ve efektleri keser. $FG,4$Playing$FG$ müzik sürüyor mu diye sorar. $FG,4$Mute(1)$FG$ sesi kapatır, $FG,4$Mute(0)$FG$ açar.
+$HL,1$  Play("4wCCCC");
+  "%d\n", Playing;        // 1: çalıyor
+  PlayStop;
+  Mute(1);
+  Mute(0);$HL,0$
+
+$FG,5$Nota yazımı$FG$
+  A-G        nota (la si do re mi fa sol: A B C D E F G)
+  R          es (sessizlik)
+  # ve b     diyez ve bemol, notadan sonra
+  0-9        oktav; 4A = 440 Hz
+  w h q e s  birlik, ikilik, dörtlük, sekizlik, onaltılık
+  .          noktalı (süre bir buçuk katı)
+  t          üçleme
+  (          sonraki notaya bağlı, araya boşluk girmez
+  M3/4       ölçü yazısı; okunur, bir şey yapmaz
+
+Oktav ve süre, sen değiştirene kadar aynı kalır. Başta oktav 4 ve dörtlüktür.
+$HL,1$  Play("4qE#Fq.GeA(qAhRw5C");
+  PlayWait;$HL,0$
+
+Örnek bir eser: $BT,"Neşeye Övgü",LM="#include \"/Demo/Muzik.HC\";"$  $LK,"kodu",A="FA:/Demo/Muzik.HC"$
+
+$LK,"Başlangıç",A="FI:/Doc/Baslangic.DD"$

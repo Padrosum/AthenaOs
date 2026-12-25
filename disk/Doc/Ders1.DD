@@ -1,0 +1,28 @@
+$TX+CX,"Ders 1: Yazdırma ve hesap"$
+
+Bilgisayar, verdiğin buyrukları sırayla yapar. İlk buyruğumuz ekrana yazı yazmak. Yazıyı çift tırnak içine koy ve satırı noktalı virgülle bitir:
+$HL,1$  "Merhaba!\n";$HL,0$
+$FG,4$\n$FG$ "alt satıra geç" demektir. Unutursan sonraki yazı yanına yapışır.
+
+Bilgisayar hesap da yapar. Sayının geleceği yere $FG,4$%d$FG$ koy, sayıyı virgülden sonra ver:
+$HL,1$  "6 kere 7 = %d\n", 6 * 7;$HL,0$
+İşlemler: $FG,4$+$FG$ topla, $FG,4$-$FG$ çıkar, $FG,4$*$FG$ çarp, $FG,4$/$FG$ böl, $FG,4$%$FG$ kalan.
+
+Tam sayılarla bölme küsuratı atar. Küsurat için sayıya nokta koy ve $FG,4$%.2f$FG$ kullan. İki, virgülden sonraki basamak sayısıdır.
+$HL,1$  "%d\n", 7 / 2;
+  "%.2f\n", 7.0 / 2;$HL,0$
+Kabukta yalnız bir işlem yazarsan sonucu "ans=" diye gösterir:
+$HL,1$  (2 + 3) * 4;$HL,0$
+
+$BT,"Çalıştır",LM="#include \"/Demo/Ders/Ders1.HC\";"$  $LK,"Kodu aç",A="FA:/Demo/Ders/Ders1.HC"$
+
+$FG,5$Alıştırma$FG$
+1. Kendi adını ekrana yazdır.
+2. Bir haftada kaç saat olduğunu bilgisayara hesaplat.
+$TR,"Bir çözüm"$
+$ID,2$
+$HL,1$"Ben Deniz.\n";
+"Bir hafta %d saat.\n", 7 * 24;$HL,0$
+$ID,-2$
+
+$LK,"Sonraki: Değişkenler",A="FI:/Doc/Ders2.DD"$  $LK,"Ders listesi",A="FI:/Doc/Dersler.DD"$

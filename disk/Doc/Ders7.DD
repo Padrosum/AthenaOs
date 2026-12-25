@@ -1,0 +1,43 @@
+$TX+CX,"Ders 7: Çizim"$
+
+Ekran 640 nokta eninde, 480 nokta boyundadır. Bir noktayı iki sayı anlatır: $FG,4$x$FG$ soldan uzaklık, $FG,4$y$FG$ yukarıdan uzaklık. (0,0) sol üst köşedir. y aşağı doğru büyür.
+
+Renkler 0 ile 15 arasında sayıdır:
+  0 siyah      1 mavi        2 yeşil       3 camgöbeği
+  4 kırmızı    5 mor         6 kahverengi  7 açık gri
+  8 koyu gri   9 açık mavi  10 açık yeşil 11 açık camgöbeği
+ 12 açık kırmızı  13 pembe  14 sarı       15 beyaz
+
+Dikdörtgen çizmek için sol üst köşesini, enini, boyunu ve rengini ver:
+$HL,1$  GrRect(40, 60, 100, 50, 4);
+  Sleep(1500);
+  GrCls;              // çizimleri sil$HL,0$
+Öteki araçlar:
+$HL,1$  GrLine(0, 100, 200, 160, 2);     // çizgi: baş, son, renk
+  GrCircle(100, 200, 40, 5);      // çember: merkez, yarıçap
+  GrFill(100, 200, 13);           // içini boya
+  GrPrint(60, 260, "Çizim!", 1);  // yazı
+  Sleep(1500);
+  GrCls;$HL,0$
+Çizim, yazıların üstünde durur. Silmek için $FG,4$GrCls$FG$ yaz.
+
+Aşağıdaki program bir ev çizer. $FG,4$KeyGet$FG$ bir tuşa basılmasını bekler.
+
+$BT,"Çalıştır",LM="#include \"/Demo/Ders/Ders7.HC\";"$  $LK,"Kodu aç",A="FA:/Demo/Ders/Ders7.HC"$
+
+$FG,5$Alıştırma$FG$
+1. Eve bir pencere ekle.
+2. Döngüyle yan yana beş ağaç çiz.
+$TR,"Ağaçlar için bir çözüm"$
+$ID,2$
+$HL,1$I64 i;
+for (i = 0; i < 5; i++) {
+  GrRect(30 + i * 60, 200, 10, 40, 6);
+  GrCircle(35 + i * 60, 185, 20, 2);
+  GrFill(35 + i * 60, 185, 2);
+}
+Sleep(2000);
+GrCls;$HL,0$
+$ID,-2$
+
+$LK,"Sonraki: Klavye ve hareket",A="FI:/Doc/Ders8.DD"$  $LK,"Önceki",A="FI:/Doc/Ders6.DD"$

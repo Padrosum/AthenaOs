@@ -1,0 +1,21 @@
+$TX+CX,"HolyC dersleri"$
+
+Bu dersler hiç program yazmamış biri içindir. Sırayla oku. Her derste kodu çalıştır, sonra bir yerini değiştirip yeniden çalıştır. En iyi öğrenme yolu budur.
+
+  $LK,"1. Yazdırma ve hesap",A="FI:/Doc/Ders1.DD"$
+  $LK,"2. Değişkenler",A="FI:/Doc/Ders2.DD"$
+  $LK,"3. Koşullar",A="FI:/Doc/Ders3.DD"$
+  $LK,"4. Döngüler",A="FI:/Doc/Ders4.DD"$
+  $LK,"5. İşlevler",A="FI:/Doc/Ders5.DD"$
+  $LK,"6. Diziler ve yazılar",A="FI:/Doc/Ders6.DD"$
+  $LK,"7. Çizim",A="FI:/Doc/Ders7.DD"$
+  $LK,"8. Klavye ve hareket",A="FI:/Doc/Ders8.DD"$
+  $LK,"9. Ses",A="FI:/Doc/Ders9.DD"$
+  $LK,"10. Oyun: Yıldız Sepeti",A="FI:/Doc/Ders10.DD"$
+
+$FG,5$Kodu nereye yazacağım?$FG$
+Kısa denemeleri doğrudan kabuğa yaz. Uzun programlar için editörü aç:
+$HL,1$  Ed("/Home/Deneme.HC");$HL,0$
+Editörde F5 programı kaydeder ve çalıştırır. Esc kabuğa döner.
+
+$LK,"Başlangıç sayfası",A="FI:/Doc/Baslangic.DD"$

@@ -1,0 +1,25 @@
+$TX+CX,"Kalıcı klasör: /Home"$
+
+RustTemple açılınca dosyalar bellekte durur. Kapatınca eski hâline döner. Tek istisna $FG,4$/Home$FG$ klasörüdür.
+
+$FG,5$Ne zaman kalıcı?$FG$
+Bilgisayarda etiketi tam olarak $FG,4$RUSTTEMPLE$FG$ olan bir FAT32 birim varsa o birim /Home olur. virtio, SATA ve NVMe diskler olur. USB bellek henüz olmaz. Böyle bir disk yoksa /Home da bellektedir ve kapanınca silinir.
+
+Durumu öğrenmek için:
+$HL,1$  DskInfo;$HL,0$
+
+$FG,5$Ne zaman yazılır?$FG$
+Komut bitip istem geri geldiğinde değişen dosyalar diske yazılmıştır. Uzun süren bir programda hemen yazdırmak için:
+$HL,1$  Write("/Home/kayit.txt", "önemli");
+  Sync;$HL,0$
+Elektrik yazma sırasında kesilirse dosyanın ya eski ya yeni hâli kalır.
+
+$FG,5$Sınırlar$FG$
+- Öteki birimlere hiç yazılmaz.
+- /Home açılışta belleğe yüklenir. Belleğin yarısına sığmazsa bağlanmaz ve kırmızı uyarı çıkar. Dosyalara dokunulmaz.
+- RustTemple kapalıyken Linux aynı bölümü okuyup yazabilir. Disk imajını $FG,4$tools/disk.sh$FG$ oluşturur.
+
+$FG,5$TempleOS diski$FG$
+$FG,4$RedSea;$FG$ takılı bir TempleOS diskindeki dosyaları bellekteki /TempleOS klasörüne kopyalar. Başka klasör için $FG,4$RedSea("/Home/T");$FG$ yaz. O diske yazılmaz. Aynı işi $FG,4$RsCopy(klasör)$FG$ yapar ve kopyalanan dosya sayısını geri verir.
+
+$LK,"Kabuk ve dosyalar",A="FI:/Doc/Kabuk.DD,dosya"$  $LK,"Başlangıç",A="FI:/Doc/Baslangic.DD"$

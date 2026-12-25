@@ -1,0 +1,85 @@
+$TX+CX,"Kabuk ve dosyalar"$
+
+Kabuk, komut yazdığın yerdir. Komutlar HolyC işlevleridir: her satır derlenip çalışır. Parametresi olmayan ya da hepsi isteğe bağlı olan işlev parantezsiz çağrılır. Tanımladığın değişken ve işlevler kabukta kalır.
+
+Parantez ya da süslü parantez açık kalırsa $FG,4$..$FG$ istemi çıkar; yazmayı sürdür.
+
+$FG,5$Tuşlar$FG$
+  Yukarı, aşağı ok   önceki komutlar
+  Sol, sağ, Home, End, Delete   satırı düzenle
+  Esc                satırı sil
+  PgUp, PgDn         ekranı kaydır
+  Ctrl+Alt+C         çalışan programı ve sesi kes
+
+$FG,5$Pencereler$FG$
+  Ctrl+Alt+T         yeni pencere
+  Ctrl+Alt+Tab       sonraki pencere
+  Ctrl+Alt+X         pencereyi kapat
+  Ctrl+Alt+C         yalnız seçili penceredeki programı kes
+
+$FG,5$Ekran ve sistem$FG$
+$FG,4$Help;$FG$ kısa yardımı gösterir. $FG,4$Ver;$FG$ sürümü yazar.
+$HL,1$  Help;
+  Ver;$HL,0$
+$FG,4$Clear;$FG$ ya da $FG,4$Cls;$FG$ ekranı ve çizimleri siler.
+$HL,1$  Clear;
+  Cls;$HL,0$
+$FG,4$Color(yazı, zemin)$FG$ iki farklı renk ister (0-15).
+$HL,1$  Color(14, 1);      // lacivert üstüne sarı
+  Color(1, 15);      // eski hâli$HL,0$
+$FG,4$History;$FG$ yazdığın komutları listeler.
+$HL,1$  History;$HL,0$
+$FG,4$KbdUS(1);$FG$ ABD klavyesine, $FG,4$KbdUS(0);$FG$ Türkçe Q'ya geçer.
+$HL,1$  KbdUS(1);
+  KbdUS(0);$HL,0$
+$FG,4$Date;$FG$ tarihi ve saati yazar. $FG,4$Uptime;$FG$ açık kalma süresini. $FG,4$Ticks$FG$ açılıştan beri geçen milisaniyedir.
+$HL,1$  Date;
+  Uptime;
+  I64 basi = Ticks;
+  Sleep(100);
+  "%d ms geçti\n", Ticks - basi;$HL,0$
+$FG,4$Mem;$FG$ bellek durumunu gösterir. $FG,4$MemUsed$FG$, $FG,4$MemTotal$FG$ ve $FG,4$DskUsed$FG$ aynı sayıları bayt olarak verir.
+$HL,1$  Mem;
+  "%d / %d bayt, RAM disk %d\n", MemUsed, MemTotal, DskUsed;$HL,0$
+$FG,4$Reboot;$FG$ yeniden başlatır. $FG,4$ShutDown;$FG$ kapatır. İkisi de önce /Home'u diske yazar.
+
+$FG,5$Dosyalar$FG$ $AN,"dosya"$
+Yollar $FG,4$/$FG$ ile başlar. Açılışta her şey bellektedir. Yalnız $LK,"/Home",A="FI:/Doc/Home.DD"$ kalıcı olabilir.
+
+$FG,4$Ls(yol)$FG$ klasörü, $FG,4$Tree(yol)$FG$ alt klasörlerle birlikte listeler. Yol verilmezse "/" alınır.
+$HL,1$  Ls("/Demo");
+  Tree("/Demo");$HL,0$
+$FG,4$Find(kalıp)$FG$ her klasörde arar. $FG,4$*$FG$ "herhangi bir şey" demektir.
+$HL,1$  Find("*.DD");$HL,0$
+$FG,4$Type(dosya)$FG$ içeriği yazar. $FG,4$Hex(dosya)$FG$ ilk 256 baytı onaltılık gösterir.
+$HL,1$  Type("/Demo/Fib.HC");
+  Hex("/Demo/Fib.HC");$HL,0$
+$FG,4$Write(dosya, yazı)$FG$ dosyayı baştan yazar. $FG,4$Append$FG$ sonuna ekler.
+$HL,1$  Write("/Home/not.txt", "bir\n");
+  Append("/Home/not.txt", "iki\n");
+  Type("/Home/not.txt");$HL,0$
+$FG,4$Cp(kaynak, hedef)$FG$ kopyalar, $FG,4$Mv$FG$ taşır ya da adını değiştirir, $FG,4$Rm(dosya)$FG$ siler. Silinen dosya geri gelmez.
+$HL,1$  Write("/Home/a.txt", "deneme");
+  Cp("/Home/a.txt", "/Home/b.txt");
+  Mv("/Home/b.txt", "/Home/c.txt");
+  Rm("/Home/a.txt");
+  Rm("/Home/c.txt");$HL,0$
+Bir programı çalıştırmak için $FG,4$#include$FG$ yaz:
+$HL,1$  #include "/Demo/Fib.HC"$HL,0$
+
+$TR,"Programların içinden dosya işlemleri"$
+$ID,2$
+$FG,4$MkDir$FG$ klasör açar, $FG,4$IsDir$FG$ klasör mü diye sorar, $FG,4$RmDir$FG$ boş klasörü siler. $FG,4$FileWrite(dosya, veri, bayt)$FG$, $FG,4$FileRead(dosya)$FG$, $FG,4$FileSize(dosya)$FG$ ve $FG,4$FileExists(dosya)$FG$ dosyayla çalışır.
+$HL,1$MkDir("/Home/Deneme");
+"%d\n", IsDir("/Home/Deneme");
+FileWrite("/Home/Deneme/x.txt", "selam", 5);
+if (FileExists("/Home/Deneme/x.txt")) {
+  U8 *s = FileRead("/Home/Deneme/x.txt");
+  "%s (%d bayt)\n", s, FileSize("/Home/Deneme/x.txt");
+  Free(s);
+}
+Rm("/Home/Deneme/x.txt");
+RmDir("/Home/Deneme");$HL,0$
+$ID,-2$
+
+$LK,"Editör",A="FI:/Doc/Editor.DD"$  $LK,"Başlangıç",A="FI:/Doc/Baslangic.DD"$
