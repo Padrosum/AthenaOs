@@ -7,11 +7,14 @@ extern crate alloc;
 mod api;
 mod arch;
 mod con;
+mod disk;
 mod gfx;
 mod global;
 mod heap;
 mod kbd;
+mod pci;
 mod ses;
+mod virtio;
 
 use alloc::string::String;
 use core::arch::asm;
