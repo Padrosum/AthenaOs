@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# RustTemple'ı virt-manager'a makine olarak ekler: internet, kalıcı /Home diski ve ses hazır gelir.
+# AthenaOs'ı virt-manager'a makine olarak ekler: internet, kalıcı /Home diski ve ses hazır gelir.
 # Kök yetkisi istemez; makine kullanıcı oturumundadır (virt-manager'da "QEMU/KVM Kullanıcı oturumu").
 #
 #   tools/virt-manager.sh           ISO'yu üretir, makine yoksa ekler, penceresini açar
 #   tools/virt-manager.sh kaldir    makineyi listeden siler; /Home diski ve ISO kalır
 #
-# Makinenin adı RustTemple'dır; başka ad: AD=Deneme tools/virt-manager.sh
+# Makinenin adı AthenaOs'dır; başka ad: AD=Deneme tools/virt-manager.sh
 set -euo pipefail
 dur() { echo "virt-manager.sh: $*" >&2; exit 1; }
 cd "$(dirname "$0")/.."
-ad=${AD:-RustTemple}
+ad=${AD:-AthenaOs}
 v=(virsh -q -c qemu:///session)
 command -v virsh virt-install >/dev/null || dur "libvirt ve virt-install gerekir"
 durum=$("${v[@]}" domstate "$ad" 2>/dev/null || true)
@@ -33,7 +33,7 @@ if ! "${v[@]}" list --name | grep -qFx -- "$ad"; then
     virt-install --connect qemu:///session --name "$ad" --osinfo generic --memory 1024 --vcpus 1 \
       --machine q35 --cpu host-passthrough --import --noautoconsole --noreboot \
       --boot uefi,firmware.feature0.name=secure-boot,firmware.feature0.enabled=no \
-      --disk "path=$PWD/dist/RustTemple.iso,device=disk,bus=virtio,format=raw,readonly=on,boot.order=1" \
+      --disk "path=$PWD/dist/AthenaOs.iso,device=disk,bus=virtio,format=raw,readonly=on,boot.order=1" \
       --disk "path=$ev,bus=virtio,format=raw" \
       --network user,model=virtio --video vga --graphics spice --sound ich9 --clock offset=localtime
   fi

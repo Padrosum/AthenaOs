@@ -126,6 +126,19 @@ host! {
         (fg, bg) if fg != TRANSPARENT && bg != TRANSPARENT && fg != bg => { con::set_theme(fg, bg); Ok(Nil) }
         _ => Err(Error::msg("Color: iki farklı renk ister, 0-15")),
     };
+    // Boş dizgi köktür, kabuk onu "/" gösterir. Yol yoksa FALSE.
+    "DirSet", 1, |vm: &mut Vm, a: &[Value]| {
+        let to = hstd::fs::canonical(&text(vm, a, 0));
+        let ok = hstd::fs::is_dir(&to);
+        if ok {
+            cur().cwd = to;
+        }
+        Ok(Bool(ok))
+    };
+    "DirGet", 0, |vm: &mut Vm, _| {
+        let c = &cur().cwd;
+        vm.alloc_bytes(if c.is_empty() { "/" } else { c }.as_bytes())
+    };
     "CfgGet", 1, |vm: &mut Vm, a: &[Value]| ayar::get(&text(vm, a, 0)).map(I64).map_err(Error::msg);
     "CfgSet", 2, |vm: &mut Vm, a: &[Value]| {
         ayar::set(&text(vm, a, 0), int(a, 1)).map(|_| Nil).map_err(Error::msg)

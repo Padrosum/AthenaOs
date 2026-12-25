@@ -1,6 +1,6 @@
 //! Kalıcı disk: FAT32 birimini bulur ve `/Home` olarak bağlar (bkz. `hstd::kalici`).
 //!
-//! Yalnız etiketi tam olarak `RUSTTEMPLE` olan birime yazılır; ötekiler yalnız okunur, çünkü
+//! Yalnız etiketi tam olarak `ATHENAOS` (ya da eski `RUSTTEMPLE`) olan birime yazılır; ötekiler yalnız okunur, çünkü
 //! kullanıcının gerçek diskleri takılı olabilir.
 use crate::global::Global;
 use crate::{ahci, con, gorev, heap, nvme, pencere, usbdisk, virtio};
@@ -15,7 +15,8 @@ use holyp::{Error, Result};
 use hstd::{fs, kalici};
 use redsea::RedSea;
 
-const LABEL: &str = "RUSTTEMPLE";
+/// İkincisi projenin eski adı; o adla kurulan diskler de açılır.
+const LABELS: [&str; 2] = ["ATHENAOS", "RUSTTEMPLE"];
 
 /// Etiketi okurken aygıtı ödünç almak için. Yazmaz: tanınmayan birim güvende kalsın.
 struct ReadOnly<'a>(&'a mut Box<dyn BlockDev>);
@@ -55,7 +56,7 @@ fn all() -> impl Iterator<Item = Box<dyn BlockDev>> {
     v.chain(ahci::find()).chain(nvme::find()).chain(usbdisk::find())
 }
 
-/// İlk `RUSTTEMPLE` birimini bağlar. Disk yoksa sessizdir.
+/// İlk `ATHENAOS` birimini bağlar. Disk yoksa sessizdir.
 pub fn init() {
     let mut devs = all();
     while let Some(mut dev) = devs.next() {
@@ -65,7 +66,7 @@ pub fn init() {
                 start: r.start,
                 len: r.len,
             }) {
-                Ok(f) if f.label() == LABEL => {}
+                Ok(f) if LABELS.contains(&f.label()) => {}
                 Err(fat::Error::Corrupt) => {
                     red("Bozuk bir FAT32 birimi atlandı.");
                     continue;
@@ -82,7 +83,7 @@ pub fn init() {
             match done {
                 Ok(()) => print_info(),
                 Err(e) => red(&format!(
-                    "{LABEL} bağlanmadı: {e}. Dosyalar RAM'de kalacak."
+                    "/Home diski bağlanmadı: {e}. Dosyalar RAM'de kalacak."
                 )),
             }
             REST.get().extend(devs);

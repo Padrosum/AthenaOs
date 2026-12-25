@@ -118,11 +118,12 @@ fn bar(row: &mut [Cell], s: &str, fg: u8, bg: u8) {
     }
 }
 
-/// Adsız çağrı `/Home/Adsiz.HC`, klasörsüz ad `/Home` demektir.
+/// Adsız çağrı `/Home/Adsiz.HC` demektir. Göreli ad pencerenin klasöründe, orası kökse ve
+/// kökte öyle bir dosya yoksa `/Home`'dadır.
 pub fn full_path(path: &str) -> String {
     match path {
         "" => "/Home/Adsiz.HC".into(),
-        p if p.starts_with('/') || p.starts_with("::") => fs::canonical(p),
+        p if p.starts_with('/') || p.starts_with("::") || !pencere::cur().cwd.is_empty() || fs::is_file(p) => fs::canonical(p),
         p => fs::canonical(&format!("/Home/{p}")),
     }
 }

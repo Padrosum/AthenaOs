@@ -12,6 +12,8 @@ pub struct Hal {
     /// Kullanıcı çalışan programı kesmek istediyse `true`.
     pub interrupted: fn() -> bool,
     pub mem: fn() -> Mem,
+    /// Göreli yolların çözüldüğü klasör; kök için boş.
+    pub cwd: fn() -> String,
 }
 
 /// Belleğin durumu, bayt.
@@ -60,6 +62,7 @@ static NULL_HAL: Hal = Hal {
     now_ms: || 0,
     interrupted: || false,
     mem: || Mem { free: 1 << 30, largest: 1 << 30, total: 1 << 30 },
+    cwd: String::new,
 };
 static HAL: AtomicPtr<Hal> = AtomicPtr::new(core::ptr::null_mut());
 

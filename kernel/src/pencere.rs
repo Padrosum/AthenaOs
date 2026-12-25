@@ -27,9 +27,13 @@ use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 pub const MAX: usize = 8;
 const MIN_W: usize = 16;
 const MIN_H: usize = 6;
-/// Durum çubuğundaki düğme ve sütunu.
+/// Durum çubuğundaki düğmeler ve sütunları.
 const SETTINGS: &str = " Ayarlar ";
-const SETTINGS_AT: usize = COLS - 12 - SETTINGS.len();
+const SETTINGS_AT: usize = NAME_AT - 10;
+const HELP: &str = " Yardım ";
+const HELP_AT: usize = SETTINGS_AT - 9;
+const NAME: &str = " AthenaOs ";
+const NAME_AT: usize = COLS - NAME.len();
 /// Yeni pencereden sonra boş kalması gereken bellek.
 const SPARE: usize = 8 << 20;
 /// Okunmamış tuş ve olay sınırı.
@@ -78,6 +82,8 @@ pub struct Win {
     pub title: String,
     rect: Rect,
     full: bool,
+    /// Yanına pencere açılsın diye yarıya çekildi; tek kalınca yeniden büyür.
+    shrunk: bool,
     pub con: con::Con,
     pub view: View,
     pub layer: Layer,
@@ -111,6 +117,8 @@ pub struct Win {
     /// F5 penceresinde: hangi editörün ve sıradaki iş.
     runner_of: Option<u32>,
     pub job: Option<String>,
+    /// `cd` ile seçilen klasör; kök için boş. Yeni pencere açanınkini alır.
+    pub cwd: String,
     task: Task,
 }
 
@@ -388,6 +396,7 @@ fn open(title: &str, place: Place, draws: bool, body: Box<dyn FnOnce()>) -> Resu
         title: title.into(),
         rect: LEFT,
         full: true,
+        shrunk: false,
         con: con::Con::new((TEXT, GROUND)),
         view: View { cells: vec![Cell { ch: b' ', fg: TEXT, bg: GROUND }; COLS * ROWS], cursor: None },
         layer,
@@ -412,16 +421,18 @@ fn open(title: &str, place: Place, draws: bool, body: Box<dyn FnOnce()>) -> Resu
         report: None,
         runner_of: None,
         job: None,
+        cwd: String::new(),
         task,
     };
     let mut at = 0;
     if !WINS.get().is_empty() {
         let me = cur();
         if me.full && place == Place::Beside {
-            (me.full, me.rect) = (false, LEFT);
+            (me.full, me.rect, me.shrunk) = (false, LEFT, true);
             me.layout();
         }
         w.con = con::Con::new(me.con.theme);
+        w.cwd = me.cwd.clone();
         w.full = me.full;
         w.rect = beside(me.rect);
         // Arkadaki programın açtığı pencere odağı kapmaz.
@@ -669,8 +680,14 @@ fn mouse_buttons(px: usize, py: usize, b: u8) {
         let (x, y) = (px / 8, py / 8);
         // Tam ekran çizen programın altında çubuk görünmez.
         let bar = y == 0 && !(top().full && top().front.used);
-        if bar && (SETTINGS_AT..COLS - 12).contains(&x) {
+        if bar && (SETTINGS_AT..NAME_AT - 1).contains(&x) {
             settings();
+            return;
+        }
+        if bar && (HELP_AT..SETTINGS_AT - 1).contains(&x) {
+            if let Err(e) = document("/Doc/Baslangic.DD", None) {
+                notice(&e);
+            }
             return;
         }
         let hit = |w: &&Box<Win>| w.frame().has(x, y) || w.full && w.front.used;
@@ -828,7 +845,7 @@ fn status(now: u64) -> String {
         return format!(" {s}");
     }
     format!(
-        " {}  Bellek {}/{} MB  Klavye {}{}",
+        " {}  Bellek {}/{} MB  {}{}",
         con::clock(),
         heap::HEAP.used() >> 20,
         heap::HEAP.total() >> 20,
@@ -847,8 +864,9 @@ pub fn draw() {
     g.owner.fill(NO_LAYER);
     g.cells.fill(Cell { ch: glyph('░'), fg: TEXT, bg: GROUND });
     g.text(0, 0, &format!("{:<COLS$}", status(now)), BAR_TEXT, BAR);
+    g.text(HELP_AT, 0, HELP, BAR, BAR_TEXT);
     g.text(SETTINGS_AT, 0, SETTINGS, BAR, BAR_TEXT);
-    g.text(COLS - 12, 0, " RustTemple ", BAR_TEXT, BAR);
+    g.text(NAME_AT, 0, NAME, BAR_TEXT, BAR);
     // En üstteki tam pencerenin altındakiler görünmez.
     let base = wins.iter().rposition(|w| w.full).unwrap_or(0);
     for (i, w) in wins.iter_mut().enumerate().skip(base) {
@@ -950,6 +968,12 @@ fn remove(id: u32) {
     ses::stop_of(id);
     let wins = WINS.get();
     wins.retain(|w| w.id != id);
+    if let [w] = &mut wins[..]
+        && w.shrunk
+        && w.rect == LEFT
+    {
+        set_full(w, true);
+    }
     if wins.is_empty() {
         *CUR.get() = null_mut();
         first_terminal();

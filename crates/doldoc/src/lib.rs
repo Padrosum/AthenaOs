@@ -1,4 +1,4 @@
-//! RustTemple belge biçimi (`.DD`) ayrıştırıcı, yerleşim ve gezinme.
+//! AthenaOs belge biçimi (`.DD`) ayrıştırıcı, yerleşim ve gezinme.
 //! Ekranı ve dosya sistemini bilmez; pencere/çizim katmanı bunun üstüne kurulur.
 #![no_std]
 extern crate alloc;

@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "acpi-tablo"
-version = "0.4.0"
+version = "0.6.0"
 
 [[package]]
 name = "allocator-api2"
@@ -13,8 +13,28 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
+name = "athenaos"
+version = "0.6.0"
+dependencies = [
+ "acpi-tablo",
+ "ayirici",
+ "blok",
+ "doldoc",
+ "fat",
+ "hda-kodek",
+ "hid",
+ "holyp",
+ "hstd",
+ "metin",
+ "redsea",
+ "renk",
+ "uefi",
+ "usbbellek",
+]
+
+[[package]]
 name = "ayirici"
-version = "0.4.0"
+version = "0.6.0"
 
 [[package]]
 name = "bit_field"
@@ -30,7 +50,7 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
 name = "blok"
-version = "0.4.0"
+version = "0.6.0"
 
 [[package]]
 name = "cfg-if"
@@ -40,7 +60,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "doldoc"
-version = "0.4.0"
+version = "0.6.0"
 dependencies = [
  "renk",
 ]
@@ -53,7 +73,7 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
 name = "fat"
-version = "0.4.0"
+version = "0.6.0"
 dependencies = [
  "blok",
 ]
@@ -77,11 +97,11 @@ dependencies = [
 
 [[package]]
 name = "hda-kodek"
-version = "0.4.0"
+version = "0.6.0"
 
 [[package]]
 name = "hid"
-version = "0.4.0"
+version = "0.6.0"
 
 [[package]]
 name = "holyp"
@@ -92,7 +112,7 @@ dependencies = [
 
 [[package]]
 name = "hstd"
-version = "0.4.0"
+version = "0.6.0"
 dependencies = [
  "blok",
  "fat",
@@ -114,7 +134,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "metin"
-version = "0.4.0"
+version = "0.6.0"
 
 [[package]]
 name = "proc-macro2"
@@ -156,34 +176,14 @@ dependencies = [
 
 [[package]]
 name = "redsea"
-version = "0.4.0"
+version = "0.6.0"
 dependencies = [
  "blok",
 ]
 
 [[package]]
 name = "renk"
-version = "0.4.0"
-
-[[package]]
-name = "rusttemple"
-version = "0.4.0"
-dependencies = [
- "acpi-tablo",
- "ayirici",
- "blok",
- "doldoc",
- "fat",
- "hda-kodek",
- "hid",
- "holyp",
- "hstd",
- "metin",
- "redsea",
- "renk",
- "uefi",
- "usbbellek",
-]
+version = "0.6.0"
 
 [[package]]
 name = "syn"
@@ -267,7 +267,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "usbbellek"
-version = "0.4.0"
+version = "0.6.0"
 dependencies = [
  "blok",
 ]

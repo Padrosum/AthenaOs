@@ -121,7 +121,7 @@ fn image(name: &str, mb: usize, extra: &[&str]) -> Option<Vec<u8>> {
     let p = tmp(name);
     std::fs::write(&p, vec![0; mb << 20]).unwrap();
     let path = p.to_str().unwrap();
-    let args = [&["-F", "32", "-s", "1", "-n", "RUSTTEMPLE"], extra, &[path]].concat();
+    let args = [&["-F", "32", "-s", "1", "-n", "ATHENAOS"], extra, &[path]].concat();
     let (ok, out) = run("mkfs.fat", &args)?;
     assert!(ok, "{out}");
     let v = std::fs::read(&p).unwrap();
@@ -156,7 +156,7 @@ fn gunluk_kullanim() {
     };
     let mut dev = Rec::new(&img);
     let mut f = Fat::mount(&mut dev).unwrap();
-    assert_eq!(f.label(), "RUSTTEMPLE");
+    assert_eq!(f.label(), "ATHENAOS");
     f.set_clock(1_798_226_712_000); // 25.12.2026 19:25:12
     let free = f.free_bytes().unwrap();
     assert!(names(&mut f, "/").is_empty());
@@ -339,7 +339,7 @@ fn taninmayan_bicimler() {
         std::fs::write(&p, vec![0; mb << 20]).unwrap();
         run(
             "mkfs.fat",
-            &["-F", bits, "-n", "RUSTTEMPLE", p.to_str().unwrap()],
+            &["-F", bits, "-n", "ATHENAOS", p.to_str().unwrap()],
         )
         .unwrap();
         assert_eq!(mount(&std::fs::read(&p).unwrap()), Some(Error::NotFat32));
@@ -354,7 +354,7 @@ fn taninmayan_bicimler() {
     run("mkfs.fat", &["-F", "32", p.to_str().unwrap()]).unwrap();
     let mut v = std::fs::read(&p).unwrap();
     std::fs::remove_file(p).unwrap();
-    v[71..82].copy_from_slice(b"RUSTTEMPLE ");
+    v[71..82].copy_from_slice(b"ATHENAOS   ");
     assert_eq!(Fat::mount(MemDisk(v)).unwrap().label(), "");
 }
 

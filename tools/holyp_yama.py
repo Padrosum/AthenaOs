@@ -58,7 +58,7 @@ cut("runtime", "        NativeId::Now => {", "        NativeId::StrPrint =>",
 i = src["runtime"].index("fn dir_listing(")
 src["runtime"] = src["runtime"][:i] + '''fn dir_listing(path: &str, recurse: bool) -> Option<String> {
     let (root, pat) = if has_glob(path) {
-        let (d, p) = path.rsplit_once('/').unwrap_or(("", path));
+        let (d, p) = path.rsplit_once('/').unwrap_or((".", path));
         (d, Some(p))
     } else {
         (path, None)
