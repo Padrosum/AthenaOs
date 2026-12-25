@@ -65,6 +65,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "hda-kodek"
+version = "0.4.0"
+
+[[package]]
 name = "holyp"
 version = "1.10.0"
 dependencies = [
@@ -136,6 +140,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "redsea"
+version = "0.4.0"
+dependencies = [
+ "blok",
+]
+
+[[package]]
 name = "renk"
 version = "0.4.0"
 
@@ -146,9 +157,11 @@ dependencies = [
  "acpi-tablo",
  "blok",
  "fat",
+ "hda-kodek",
  "holyp",
  "hstd",
  "metin",
+ "redsea",
  "renk",
  "uefi",
 ]

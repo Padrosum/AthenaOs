@@ -35,6 +35,7 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 - `/Demo/Yilan.HC`: 60 kare/sn yılan. `/Demo/Sprite.HC`: aynalanan sprite'lar.
 - holyp: yazı sabitleri ve yinelenen tanımlar bellekte birikmez, sınıflar kabukta satırlar arası tanınır.
 - ACPI ile kapatma ve yeniden başlatma yedeği (0.7'den öne alındı).
+- `RedSea;` TempleOS diskindeki dosyaları okur, diske yazmaz (0.7'den öne alındı).
 
 ## Sıradakiler
 
@@ -53,7 +54,6 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 - HD Audio: yeni bilgisayarlarda PC hoparlörü yok; `ses.rs` arkasına takılır.
 - Farklı ekran kipleri.
 - Gerçek diskler: AHCI, NVMe ve USB bellek; 0.2'de yalnız virtio-blk var.
-- RedSea dosya sistemi; 0.2'de yalnız FAT32 var.
 - **Bitti:** ISO USB bellekten en az iki farklı bilgisayarda açılıyor, yazılıyor ve kapanıyor.
 
 ### 1.0

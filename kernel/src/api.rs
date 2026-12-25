@@ -124,6 +124,10 @@ host! {
         });
         Ok(Nil)
     };
+    "RsCopy", 1, |vm: &mut Vm, a: &[Value]| {
+        let to = a.first().map_or_else(alloc::string::String::new, |v| vm.stringify(v));
+        disk::copy_redsea(&to).map(I64)
+    };
     "Reboot", 0, |_, _| -> R { disk::before_off()?; crate::reset(false) };
     "ShutDown", 0, |_, _| -> R { disk::before_off()?; crate::reset(true) };
 }
