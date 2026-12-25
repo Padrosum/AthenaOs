@@ -6,7 +6,7 @@
 extern crate alloc;
 
 pub use alloc::{borrow, boxed, rc, string, vec};
-pub use core::{cmp, error, fmt, iter, mem, result, time};
+pub use core::{cell, cmp, error, fmt, iter, mem, result, sync, time};
 
 pub mod collections {
     pub use alloc::collections::*;

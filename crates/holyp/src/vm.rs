@@ -8,8 +8,13 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Write};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 use std::time::Duration;
+
+/// Distinct for every program load in the process, so a slot cached by one
+/// load (or one VM) is never used by another.
+static NEXT_EPOCH: AtomicU64 = AtomicU64::new(1);
 
 pub struct Vm {
     pub stack: Vec<Value>,
@@ -17,6 +22,9 @@ pub struct Vm {
     pub globals: HashMap<String, Value>,
     global_mem: Vec<u8>,
     global_slots: HashMap<String, SlotInfo>,
+    slot_epoch: u64,
+    /// Memory of returned frames, reused by later calls.
+    spare_mem: Vec<Vec<u8>>,
     heap: Heap,
     next_frame: u32,
     rng: u64,
@@ -56,6 +64,97 @@ fn unpack_handle(n: i64) -> Option<usize> {
     }
 }
 
+/// Read a scalar slot. `None` leaves the case to the general path.
+#[inline(always)]
+fn fast_load(mem: &[u8], off: usize, width: u8, signed: bool, float: bool) -> Option<Value> {
+    let bits = match width {
+        8 => u64::from_le_bytes(mem.get(off..off + 8)?.try_into().ok()?),
+        4 => u32::from_le_bytes(mem.get(off..off + 4)?.try_into().ok()?) as u64,
+        2 => u16::from_le_bytes(mem.get(off..off + 2)?.try_into().ok()?) as u64,
+        1 => *mem.get(off)? as u64,
+        _ => return None,
+    };
+    if float {
+        return (width == 8).then(|| Value::F64(f64::from_bits(bits)));
+    }
+    let v = memory::value_from_bits(bits, width, signed);
+    // Function handles are resolved by the general path.
+    if let Value::I64(n) = v
+        && unpack_handle(n).is_some()
+    {
+        return None;
+    }
+    Some(v)
+}
+
+/// Write a plain number. `None` (nothing written) leaves it to the general path.
+#[inline(always)]
+fn fast_store(mem: &mut [u8], off: usize, width: u8, v: &Value) -> Option<()> {
+    if !matches!(
+        v,
+        Value::I64(_) | Value::U64(_) | Value::F64(_) | Value::Bool(_)
+    ) {
+        return None;
+    }
+    let bits = memory::bits_from_value(v, width).ok()?;
+    match width {
+        8 => mem
+            .get_mut(off..off + 8)?
+            .copy_from_slice(&bits.to_le_bytes()),
+        4 => mem
+            .get_mut(off..off + 4)?
+            .copy_from_slice(&(bits as u32).to_le_bytes()),
+        2 => mem
+            .get_mut(off..off + 2)?
+            .copy_from_slice(&(bits as u16).to_le_bytes()),
+        1 => *mem.get_mut(off)? = bits as u8,
+        _ => return None,
+    }
+    Some(())
+}
+
+#[inline(always)]
+fn fast_binary(op: Op, a: &Value, b: &Value) -> Option<Value> {
+    use std::cmp::Ordering::{Greater, Less};
+    Some(match (a, b) {
+        (&Value::I64(a), &Value::I64(b)) => match op {
+            Op::Add => Value::I64(a.wrapping_add(b)),
+            Op::Sub => Value::I64(a.wrapping_sub(b)),
+            Op::Mul => Value::I64(a.wrapping_mul(b)),
+            Op::Div if b != 0 => Value::I64(a.wrapping_div(b)),
+            Op::Mod if b != 0 => Value::I64(a.wrapping_rem(b)),
+            Op::BitAnd => Value::I64(a & b),
+            Op::BitOr => Value::I64(a | b),
+            Op::BitXor => Value::I64(a ^ b),
+            Op::Shl => Value::I64(a.wrapping_shl(b as u32)),
+            Op::Shr => Value::I64(a.wrapping_shr(b as u32)),
+            Op::Eq => Value::Bool(a == b),
+            Op::Ne => Value::Bool(a != b),
+            Op::Lt => Value::Bool(a < b),
+            Op::Le => Value::Bool(a <= b),
+            Op::Gt => Value::Bool(a > b),
+            Op::Ge => Value::Bool(a >= b),
+            _ => return None,
+        },
+        (Value::F64(_), Value::F64(_) | Value::I64(_)) | (Value::I64(_), Value::F64(_)) => {
+            let (a, b) = (a.as_f64(), b.as_f64());
+            match op {
+                Op::Add => Value::F64(a + b),
+                Op::Sub => Value::F64(a - b),
+                Op::Mul => Value::F64(a * b),
+                Op::Div if b != 0.0 => Value::F64(a / b),
+                // NaN compares as equal, like the general path.
+                Op::Lt => Value::Bool(a.partial_cmp(&b) == Some(Less)),
+                Op::Le => Value::Bool(a.partial_cmp(&b) != Some(Greater)),
+                Op::Gt => Value::Bool(a.partial_cmp(&b) == Some(Greater)),
+                Op::Ge => Value::Bool(a.partial_cmp(&b) != Some(Less)),
+                _ => return None,
+            }
+        }
+        _ => return None,
+    })
+}
+
 struct CallFrame {
     func: Rc<Function>,
     ip: usize,
@@ -81,6 +180,8 @@ impl Vm {
             globals: HashMap::new(),
             global_mem: Vec::new(),
             global_slots: HashMap::new(),
+            slot_epoch: 0,
+            spare_mem: Vec::new(),
             heap: Heap::new(),
             next_frame: 1,
             rng: 0x00C0_FFEE_5EED_u64,
@@ -128,6 +229,7 @@ impl Vm {
         };
         self.global_mem = vec![0u8; compiled.global_size as usize];
         self.global_slots = compiled.global_slots.clone();
+        self.slot_epoch = NEXT_EPOCH.fetch_add(1, Ordering::Relaxed);
         if let Some((old_mem, old_slots)) = old {
             for (name, old_slot) in old_slots {
                 let Some(new_slot) = self.global_slots.get(&name).cloned() else {
@@ -217,18 +319,217 @@ impl Vm {
             .collect()
     }
 
+    /// Run the simple ops of the current frame without the per-op cost of
+    /// `exec_current_op`. Stops, with nothing of that op done, at the first one
+    /// it does not handle: calls, errors and unusual operands all go through
+    /// the general path, so behavior and messages have a single source.
+    fn run_fast(&mut self) {
+        let Some(CallFrame {
+            func,
+            ip: frame_ip,
+            mem,
+            frame_id,
+            ..
+        }) = self.frames.last_mut()
+        else {
+            return;
+        };
+        let stack = &mut self.stack;
+        let global_mem = &mut self.global_mem;
+        let heap = &mut self.heap;
+        let epoch = self.slot_epoch;
+        let chunk = &func.chunk;
+        let mut ip = *frame_ip;
+        // Bounded so the caller's loop keeps turning even in `while (1);`.
+        for _ in 0..1024 {
+            let Some(&op) = chunk.ops.get(ip) else { break };
+            let mut next = ip + 1;
+            let done = (|| {
+                match op {
+                    Op::Const(i) => {
+                        let v = match chunk.constants.get(i as usize)? {
+                            Value::I64(n) => Value::I64(*n),
+                            Value::F64(n) => Value::F64(*n),
+                            Value::U64(n) => Value::U64(*n),
+                            Value::Bool(b) => Value::Bool(*b),
+                            _ => return None,
+                        };
+                        stack.push(v);
+                    }
+                    Op::Nil => stack.push(Value::Nil),
+                    Op::True => stack.push(Value::Bool(true)),
+                    Op::False => stack.push(Value::Bool(false)),
+                    Op::Pop => {
+                        stack.pop()?;
+                    }
+                    Op::Dup => {
+                        let v = stack.last()?.clone();
+                        stack.push(v);
+                    }
+                    Op::Swap => {
+                        let n = stack.len();
+                        if n < 2 {
+                            return None;
+                        }
+                        stack.swap(n - 1, n - 2);
+                    }
+                    Op::GetLocal(i) => {
+                        let s = func.slots.get(i as usize)?;
+                        let v = match s.form {
+                            SlotForm::Scalar => fast_load(
+                                mem,
+                                s.offset as usize,
+                                s.size as u8,
+                                s.signed,
+                                s.tag == TypeTag::F64,
+                            )?,
+                            SlotForm::Array | SlotForm::Aggr => Value::Ptr(Ptr {
+                                loc: Loc::Frame {
+                                    frame_id: *frame_id,
+                                    offset: s.offset,
+                                },
+                                width: s.stride.max(1) as u8,
+                                signed: s.signed,
+                                packed: false,
+                            }),
+                            SlotForm::Ptr => return None,
+                        };
+                        stack.push(v);
+                    }
+                    Op::SetLocal(i) => {
+                        let s = func.slots.get(i as usize)?;
+                        if s.form != SlotForm::Scalar {
+                            return None;
+                        }
+                        fast_store(mem, s.offset as usize, s.size as u8, stack.last()?)?;
+                    }
+                    Op::GetGlobal(i) => {
+                        let (e, s) = chunk.slot_cache.get(i as usize)?.get()?;
+                        if e != epoch || s.form != SlotForm::Scalar {
+                            return None;
+                        }
+                        stack.push(fast_load(
+                            global_mem,
+                            s.offset as usize,
+                            s.size as u8,
+                            s.signed,
+                            s.tag == TypeTag::F64,
+                        )?);
+                    }
+                    Op::SetGlobal(i) => {
+                        let (e, s) = chunk.slot_cache.get(i as usize)?.get()?;
+                        if e != epoch || s.form != SlotForm::Scalar {
+                            return None;
+                        }
+                        fast_store(global_mem, s.offset as usize, s.size as u8, stack.last()?)?;
+                    }
+                    Op::Truncate(tag) => {
+                        let top = stack.last_mut()?;
+                        if !matches!((tag, &*top), (TypeTag::I64, Value::I64(_))) {
+                            *top = top.truncate(tag);
+                        }
+                    }
+                    Op::Jump(t) => next = t as usize,
+                    Op::JumpIfFalse(t) => {
+                        if !stack.last()?.is_truthy() {
+                            next = t as usize;
+                        }
+                    }
+                    Op::JumpIfTrue(t) => {
+                        if stack.last()?.is_truthy() {
+                            next = t as usize;
+                        }
+                    }
+                    Op::PtrIdx => {
+                        let [.., p, n] = stack.as_mut_slice() else {
+                            return None;
+                        };
+                        let (Value::Ptr(p), Value::I64(n)) = (p, n) else {
+                            return None;
+                        };
+                        *p = p.add_index(*n);
+                        stack.pop();
+                    }
+                    Op::PtrOff(off) => {
+                        let Value::Ptr(p) = stack.last_mut()? else {
+                            return None;
+                        };
+                        *p = p.add_bytes(off as i64);
+                    }
+                    Op::SetWidth {
+                        width,
+                        signed,
+                        packed,
+                    } => {
+                        let Value::Ptr(p) = stack.last_mut()? else {
+                            return None;
+                        };
+                        *p = p.with_meta(width, signed, packed);
+                    }
+                    Op::Load => {
+                        let top = stack.last_mut()?;
+                        let Value::Ptr(p) = *top else { return None };
+                        if p.packed {
+                            return None;
+                        }
+                        let (m, off): (&[u8], u32) = match p.loc {
+                            Loc::Frame {
+                                frame_id: id,
+                                offset,
+                            } if id == *frame_id => (mem, offset),
+                            Loc::Global { offset } => (global_mem, offset),
+                            Loc::Heap { block, offset } => (heap.get(block).ok()?, offset),
+                            _ => return None,
+                        };
+                        *top = fast_load(m, off as usize, p.width, p.signed, false)?;
+                    }
+                    Op::Store => {
+                        let [.., p, v] = stack.as_mut_slice() else {
+                            return None;
+                        };
+                        let Value::Ptr(q) = *p else { return None };
+                        if q.packed {
+                            return None;
+                        }
+                        let (m, off): (&mut [u8], u32) = match q.loc {
+                            Loc::Frame {
+                                frame_id: id,
+                                offset,
+                            } if id == *frame_id => (mem, offset),
+                            Loc::Global { offset } => (global_mem, offset),
+                            Loc::Heap { block, offset } => (heap.get_mut(block).ok()?, offset),
+                            _ => return None,
+                        };
+                        fast_store(m, off as usize, q.width, v)?;
+                        std::mem::swap(p, v);
+                        stack.pop();
+                    }
+                    _ => {
+                        let [.., a, b] = stack.as_mut_slice() else {
+                            return None;
+                        };
+                        *a = fast_binary(op, a, b)?;
+                        stack.pop();
+                    }
+                }
+                Some(())
+            })();
+            if done.is_none() {
+                break;
+            }
+            ip = next;
+        }
+        *frame_ip = ip;
+    }
+
     fn run(&mut self) -> Result<Value> {
         let mut n = 0u32;
         loop {
             n = n.wrapping_add(1);
-            if n & 0x3FF == 0 {
-                if (std::hal::get().interrupted)() {
-                    return Err(self.err("interrupted (Ctrl+Alt+C)"));
-                }
-                if self.frames.len() > 20_000 {
-                    return Err(self.err("stack overflow"));
-                }
+            if n & 0x1F == 0 && (std::hal::get().interrupted)() {
+                return Err(self.err("interrupted (Ctrl+Alt+C)"));
             }
+            self.run_fast();
             if let Some(v) = self.exec_current_op()? {
                 return Ok(v);
             }
@@ -281,6 +582,7 @@ impl Vm {
         }
     }
 
+    #[inline]
     pub fn exec_current_op(&mut self) -> Result<Option<Value>> {
         let Some(frame_i) = self.frames.len().checked_sub(1) else {
             return Ok(Some(Value::Nil));
@@ -323,14 +625,35 @@ impl Vm {
                 self.set_upvalue(depth, slot, &v)?;
             }
             Op::GetGlobal(i) => {
-                let name = self.name_at(i)?;
-                let v = self.get_global(&name)?;
+                let v = match self.global_slot(i) {
+                    Some(slot) => self.load_slot(
+                        Loc::Global {
+                            offset: slot.offset,
+                        },
+                        &slot,
+                    )?,
+                    None => {
+                        let name = self.name_at(i)?;
+                        self.get_global(&name)?
+                    }
+                };
                 self.push(v);
             }
             Op::SetGlobal(i) => {
-                let name = self.name_at(i)?;
                 let v = self.peek()?.clone();
-                self.set_global(&name, &v)?;
+                match self.global_slot(i) {
+                    Some(slot) => self.store_slot(
+                        Loc::Global {
+                            offset: slot.offset,
+                        },
+                        &slot,
+                        &v,
+                    )?,
+                    None => {
+                        let name = self.name_at(i)?;
+                        self.set_global(&name, &v)?;
+                    }
+                }
             }
             Op::DefineGlobal(i) => {
                 let name = self.name_at(i)?;
@@ -494,6 +817,9 @@ impl Vm {
                 let result = self.pop().unwrap_or(Value::Nil);
                 let frame = self.frames.pop().unwrap();
                 self.stack.truncate(frame.base);
+                if self.spare_mem.len() < 64 {
+                    self.spare_mem.push(frame.mem);
+                }
                 if self.frames.is_empty() {
                     return Ok(Some(result));
                 }
@@ -522,6 +848,9 @@ impl Vm {
                 self.write_str(&put_chars(v.as_i64()));
             }
             Op::Truncate(tag) => {
+                if tag == TypeTag::I64 && matches!(self.stack.last(), Some(Value::I64(_))) {
+                    return Ok(None);
+                }
                 let v = self.pop()?.truncate(tag);
                 self.push(v);
             }
@@ -665,7 +994,17 @@ impl Vm {
         Ok(())
     }
 
+    #[inline]
     fn cmp(&mut self, want: std::cmp::Ordering, invert: bool) -> Result<()> {
+        let n = self.stack.len();
+        if n >= 2
+            && let (Value::I64(a), Value::I64(b)) = (&self.stack[n - 2], &self.stack[n - 1])
+        {
+            let ok = (a.cmp(b) == want) != invert;
+            self.stack.pop();
+            self.stack[n - 2] = Value::Bool(ok);
+            return Ok(());
+        }
         let b = self.pop()?;
         let a = self.pop()?;
         let ord = cmp_ord(&a, &b).unwrap_or(std::cmp::Ordering::Equal);
@@ -713,27 +1052,14 @@ impl Vm {
                     return Err(self.err("call stack overflow"));
                 }
                 let argc = argc as usize;
-                if self.stack.len() < argc {
+                // The callee value, when present, sits right below the arguments.
+                let below = argc + usize::from(fun_on_stack);
+                if self.stack.len() < below {
                     return Err(self.err("not enough arguments on stack"));
                 }
-                let arg_start = self.stack.len() - argc;
-                let mut named: Vec<Value> = self.stack.drain(arg_start..).collect();
-                if fun_on_stack {
-                    let _ = self.pop()?;
-                }
+                let base = self.stack.len() - below;
+                let args = self.stack.len() - argc;
                 let arity = func.arity as usize;
-                if named.len() < arity {
-                    named.resize(arity, Value::Nil);
-                }
-                let extras: Vec<Value> = if func.variadic && named.len() > arity {
-                    named.split_off(arity)
-                } else {
-                    if !func.variadic && named.len() > arity {
-                        named.truncate(arity);
-                    }
-                    Vec::new()
-                };
-                let base = self.stack.len();
                 let frame_id = self.next_frame;
                 self.next_frame = self.next_frame.wrapping_add(1);
                 let parent_frame_id = match &func.enclosing {
@@ -753,25 +1079,30 @@ impl Vm {
                     }
                     None => None,
                 };
-                let mem = vec![0u8; func.frame_size as usize];
+                let mut mem = self.spare_mem.pop().unwrap_or_default();
+                mem.clear();
+                mem.resize(func.frame_size as usize, 0);
+                let variadic = func.variadic;
                 self.frames.push(CallFrame {
-                    func: Rc::clone(&func),
+                    func,
                     ip: 0,
                     base,
                     mem,
                     frame_id,
                     parent_frame_id,
                 });
-                for (i, arg) in named.into_iter().enumerate() {
+                // Missing arguments stay zero, which is how NULL is stored.
+                for i in 0..argc.min(arity) {
+                    let arg = std::mem::replace(&mut self.stack[args + i], Value::Nil);
                     self.set_local(i as u16, &arg)?;
                 }
-                if func.variadic {
-                    let argc_slot = arity as u16;
-                    let argv_slot = arity as u16 + 1;
-                    self.set_local(argc_slot, &Value::I64(extras.len() as i64))?;
+                if variadic {
+                    let extras = self.stack.split_off(args + argc.min(arity));
+                    self.set_local(arity as u16, &Value::I64(extras.len() as i64))?;
                     let argv = self.pack_argv(&extras)?;
-                    self.set_local(argv_slot, &argv)?;
+                    self.set_local(arity as u16 + 1, &argv)?;
                 }
+                self.stack.truncate(base);
                 Ok(())
             }
             other => Err(self.err(format!("cannot call {other}"))),
@@ -1093,7 +1424,7 @@ impl Vm {
             .func
             .slots
             .get(i as usize)
-            .cloned()
+            .copied()
             .ok_or_else(|| self.err("bad local slot"))?;
         Ok((slot, f.frame_id))
     }
@@ -1187,6 +1518,24 @@ impl Vm {
             &slot,
             v,
         )
+    }
+
+    /// Slot of the global named by constant `i`, if it lives in global memory.
+    #[inline]
+    fn global_slot(&self, i: u16) -> Option<SlotInfo> {
+        let chunk = &self.frames.last()?.func.chunk;
+        let cache = chunk.slot_cache.get(i as usize)?;
+        if let Some((epoch, slot)) = cache.get()
+            && epoch == self.slot_epoch
+        {
+            return Some(slot);
+        }
+        let Some(Value::Str(name)) = chunk.constants.get(i as usize) else {
+            return None;
+        };
+        let slot = *self.global_slots.get(name.as_ref())?;
+        cache.set(Some((self.slot_epoch, slot)));
+        Some(slot)
     }
 
     fn get_global(&self, name: &str) -> Result<Value> {
@@ -1331,9 +1680,30 @@ impl Vm {
         }
     }
 
+    #[inline]
     fn read_u64(&self, loc: Loc) -> Result<u64> {
-        let b = self.read_bytes(loc, loc, 8)?;
-        Ok(u64::from_le_bytes(b.try_into().unwrap()))
+        self.read_bits(loc, 8)
+    }
+
+    /// Zero-extended little-endian load of `n` bytes (1 to 8).
+    #[inline]
+    fn read_bits(&self, loc: Loc, n: usize) -> Result<u64> {
+        let (slice, off) = self.region(loc)?;
+        let start = off as usize;
+        if let Some(b) = slice.get(start..start + 8) {
+            let bits = u64::from_le_bytes(b.try_into().unwrap());
+            return Ok(if n == 8 {
+                bits
+            } else {
+                bits & ((1 << (n * 8)) - 1)
+            });
+        }
+        let Some(b) = slice.get(start..start + n) else {
+            return Err(self.err("pointer load out of bounds"));
+        };
+        let mut tmp = [0u8; 8];
+        tmp[..n].copy_from_slice(b);
+        Ok(u64::from_le_bytes(tmp))
     }
 
     fn write_u64(&mut self, loc: Loc, v: u64) -> Result<()> {
@@ -1349,6 +1719,7 @@ impl Vm {
                 let mem = self
                     .frames
                     .iter()
+                    .rev()
                     .find(|f| f.frame_id == frame_id)
                     .map(|f| f.mem.as_slice())
                     .ok_or_else(|| self.err("dangling stack pointer"))?;
@@ -1393,7 +1764,7 @@ impl Vm {
                 let idx = self
                     .frames
                     .iter()
-                    .position(|f| f.frame_id == frame_id)
+                    .rposition(|f| f.frame_id == frame_id)
                     .ok_or_else(|| Error::msg("dangling stack pointer"))?;
                 let buf = self.frames[idx].mem.as_mut_slice();
                 let start = offset as usize;
@@ -1412,10 +1783,7 @@ impl Vm {
             return Err(self.err("null pointer dereference"));
         }
         if p.packed {
-            let bytes = self.read_bytes(p.loc, p.loc, 8)?;
-            let mut tmp = [0u8; 8];
-            tmp.copy_from_slice(&bytes[..8]);
-            let bits = u64::from_le_bytes(tmp);
+            let bits = self.read_u64(p.loc)?;
             if bits == 0 {
                 return Ok(Value::Nil);
             }
@@ -1429,9 +1797,11 @@ impl Vm {
                 Value::Ptr(q)
             });
         }
-        let n = p.width.max(1) as usize;
-        let bytes = self.read_bytes(p.loc, p.loc, n)?;
-        let v = memory::load_from_bytes(&bytes, p.width, p.signed)?;
+        let width = p.width.max(1);
+        if width > 8 {
+            return Err(self.err("invalid load width"));
+        }
+        let v = memory::value_from_bits(self.read_bits(p.loc, width as usize)?, width, p.signed);
         if let Value::I64(n) = v
             && let Some(fun) = self.resolve_handle(n)
         {
@@ -1444,12 +1814,16 @@ impl Vm {
         if p.is_null() {
             return Err(self.err("null pointer dereference"));
         }
+        let handle;
         let stored = match v {
-            Value::Fun(_) | Value::Native(_) => Value::I64(self.intern_fun(v)),
-            _ => v.clone(),
+            Value::Fun(_) | Value::Native(_) => {
+                handle = Value::I64(self.intern_fun(v));
+                &handle
+            }
+            _ => v,
         };
         if p.packed {
-            let bits = match &stored {
+            let bits = match stored {
                 Value::Ptr(q) => {
                     let mut q = *q;
                     q.width = p.width;
@@ -1471,10 +1845,9 @@ impl Vm {
             };
             return self.write_bytes(p.loc, &bits.to_le_bytes());
         }
-        let n = p.width.max(1) as usize;
-        let mut buf = vec![0u8; n.max(8)];
-        memory::store_to_bytes(&mut buf[..n.max(8)], p.width, &stored)?;
-        self.write_bytes(p.loc, &buf[..n])
+        let width = p.width.max(1);
+        let bits = memory::bits_from_value(stored, width)?;
+        self.write_bytes(p.loc, &bits.to_le_bytes()[..width as usize])
     }
 
     pub fn stringify(&self, v: &Value) -> String {

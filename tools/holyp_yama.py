@@ -84,26 +84,17 @@ fn collect_dir(dir: &str, recurse: bool, pat: Option<&str>, prefix: &str, out: &
 }
 '''
 
-# --- Ctrl+Alt+C ve sınırsız özyineleme
-sub("vm", '''        loop {
-            if let Some(v) = self.exec_current_op()? {
-                return Ok(v);
-            }
-        }''', '''        let mut n = 0u32;
+# --- Ctrl+Alt+C. run_fast her turda en çok 1024 işlem yapar.
+sub("vm", """        loop {
+            self.run_fast();
+""", """        let mut n = 0u32;
         loop {
             n = n.wrapping_add(1);
-            if n & 0x3FF == 0 {
-                if (std::hal::get().interrupted)() {
-                    return Err(self.err("interrupted (Ctrl+Alt+C)"));
-                }
-                if self.frames.len() > 20_000 {
-                    return Err(self.err("stack overflow"));
-                }
+            if n & 0x1F == 0 && (std::hal::get().interrupted)() {
+                return Err(self.err("interrupted (Ctrl+Alt+C)"));
             }
-            if let Some(v) = self.exec_current_op()? {
-                return Ok(v);
-            }
-        }''')
+            self.run_fast();
+""")
 
 # --- REPL: #include ayrıştırıcıda çözülüyor, döngü çekirdekte
 cut("repl", "                    let Some(src) =\n", "                    for it in inc.items {",

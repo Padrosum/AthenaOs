@@ -1,5 +1,6 @@
 #[allow(unused_imports)]
 use std::prelude::*;
+use std::cell::Cell;
 use std::fmt;
 use std::rc::Rc;
 
@@ -20,7 +21,7 @@ pub enum Value {
     Ptr(Ptr),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct SlotInfo {
     pub offset: u32,
     pub size: u32,
@@ -109,6 +110,9 @@ pub struct Chunk {
     pub ops: Vec<Op>,
     pub constants: Vec<Value>,
     pub spans: Vec<Span>,
+    /// Global slot last resolved for the name in `constants[i]`, tagged with
+    /// the load epoch it is valid for (see `Vm::global_slot`).
+    pub slot_cache: Vec<Cell<Option<(u64, SlotInfo)>>>,
 }
 
 impl Chunk {
@@ -117,6 +121,7 @@ impl Chunk {
             ops: Vec::new(),
             constants: Vec::new(),
             spans: Vec::new(),
+            slot_cache: Vec::new(),
         }
     }
 
@@ -133,6 +138,7 @@ impl Chunk {
         }
         let i = self.constants.len();
         self.constants.push(v);
+        self.slot_cache.push(Cell::new(None));
         i as u16
     }
 

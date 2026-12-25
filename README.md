@@ -41,6 +41,8 @@ Yeni holyp sürümü: `tools/holyp_yama.py ~/Projects/holyp`.
 - Bellek koruması yoktur (TempleOS gibi), ama HolyC işaretçileri VM içinde denetlenir.
 - QEMU 11 + OVMF, ATA/SATA diskte çekirdeğe gelmeden takılabiliyor; betikler bu yüzden virtio kullanır.
 
+Sıradaki işler: [ROADMAP.md](ROADMAP.md).
+
 ## Lisans
 
 GPL-3.0-or-later (HolyP ile aynı). Yazı tipi TempleOS'un `FontStd.HC` dosyasındandır, kamu malıdır.

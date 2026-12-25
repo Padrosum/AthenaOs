@@ -102,47 +102,26 @@ impl Ptr {
     }
 }
 
-pub fn load_from_bytes(buf: &[u8], width: u8, signed: bool) -> Result<Value> {
-    let w = width.max(1) as usize;
-    if buf.len() < w {
-        return Err(Error::msg("pointer load out of bounds"));
-    }
-    let mut tmp = [0u8; 8];
-    tmp[..w].copy_from_slice(&buf[..w]);
-    let bits = u64::from_le_bytes(tmp);
-    Ok(match (w, signed) {
-        (1, true) => Value::I64(buf[0] as i8 as i64),
-        (1, false) => Value::I64(buf[0] as i64),
-        (2, true) => Value::I64(i16::from_le_bytes([buf[0], buf[1]]) as i64),
-        (2, false) => Value::I64(u16::from_le_bytes([buf[0], buf[1]]) as i64),
-        (4, true) => Value::I64(i32::from_le_bytes(buf[..4].try_into().unwrap()) as i64),
-        (4, false) => Value::I64(u32::from_le_bytes(buf[..4].try_into().unwrap()) as i64),
+/// Decode a `width`-byte little-endian load (`bits` is zero-extended).
+#[inline]
+pub fn value_from_bits(bits: u64, width: u8, signed: bool) -> Value {
+    match (width, signed) {
+        (1, true) => Value::I64(bits as i8 as i64),
+        (2, true) => Value::I64(bits as i16 as i64),
+        (4, true) => Value::I64(bits as i32 as i64),
         (8, false) => Value::U64(bits),
         _ => Value::I64(bits as i64),
-    })
+    }
 }
 
-pub fn store_to_bytes(buf: &mut [u8], width: u8, val: &Value) -> Result<()> {
-    let w = width.max(1) as usize;
-    if buf.len() < w {
-        return Err(Error::msg("pointer store out of bounds"));
+/// Bits to store for `val`; the caller writes the low `width` bytes.
+#[inline]
+pub fn bits_from_value(val: &Value, width: u8) -> Result<u64> {
+    match (width, val) {
+        (8, Value::F64(f)) => Ok(f.to_bits()),
+        (1 | 2 | 4 | 8, _) => Ok(val.as_i64() as u64),
+        _ => Err(Error::msg("invalid store width")),
     }
-    match w {
-        1 => buf[0] = val.as_i64() as u8,
-        2 => buf[..2].copy_from_slice(&(val.as_i64() as u16).to_le_bytes()),
-        4 => buf[..4].copy_from_slice(&(val.as_i64() as u32).to_le_bytes()),
-        8 => {
-            if val.is_float() {
-                buf[..8].copy_from_slice(&val.as_f64().to_le_bytes());
-            } else if let Value::Ptr(p) = val {
-                buf[..8].copy_from_slice(&p.pack().to_le_bytes());
-            } else {
-                buf[..8].copy_from_slice(&val.as_i64().to_le_bytes());
-            }
-        }
-        _ => return Err(Error::msg("invalid store width")),
-    }
-    Ok(())
 }
 
 #[derive(Debug)]
