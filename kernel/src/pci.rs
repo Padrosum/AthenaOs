@@ -11,6 +11,7 @@ const CMD_BUS_MASTER: u16 = 1 << 2;
 const CMD_INTX_DISABLE: u16 = 1 << 10;
 
 const STATUS_CAP_LIST: u16 = 1 << 4;
+const CAP_PM: u8 = 0x01;
 const CAP_MSI: u8 = 0x05;
 const CAP_MSIX: u8 = 0x11;
 
@@ -72,16 +73,60 @@ impl Addr {
         (self.read_u32(offset) >> ((offset & 3) * 8)) as u8
     }
 
+    /// (sınıf, alt sınıf, arayüz) üçlüsü.
+    pub fn class_code(self) -> (u8, u8, u8) {
+        let v = self.read_u32(0x08);
+        ((v >> 24) as u8, (v >> 16) as u8, (v >> 8) as u8)
+    }
+
+    /// Sınıf, alt sınıf ve programlama arayüzü: 0x010601 = AHCI, 0x010802 = NVMe.
+    pub fn class(self) -> u32 {
+        self.read_u32(0x08) >> 8
+    }
+
+    /// DMA açık mı; zaman aşımında `disable_bus_master` ile kapatılır.
+    pub fn bus_master(self) -> bool {
+        let cmd = self.read_u16(0x04);
+        cmd != u16::MAX && cmd & CMD_BUS_MASTER != 0
+    }
+
+    /// Yalnız bellek erişimini açar, eski INTx kesmesini kapatır; DMA'ya dokunmaz.
+    pub fn enable_mmio(self) {
+        let cmd = self.read_u16(0x04);
+        if cmd != u16::MAX {
+            self.write_u16(0x04, cmd | CMD_MEM | CMD_INTX_DISABLE);
+        }
+    }
+
     /// Bellek erişimi ve DMA'yı açar; eski INTx kesmesini kapatır.
     pub fn enable_mmio_dma(self) {
         let cmd = self.read_u16(0x04);
-        self.write_u16(0x04, cmd | CMD_MEM | CMD_BUS_MASTER | CMD_INTX_DISABLE);
+        if cmd != u16::MAX {
+            self.write_u16(0x04, cmd | CMD_MEM | CMD_BUS_MASTER | CMD_INTX_DISABLE);
+        }
     }
 
     /// Aygıtın DMA yapmasını engeller (zaman aşımı veya kapatma).
     pub fn disable_bus_master(self) {
         let cmd = self.read_u16(0x04);
-        self.write_u16(0x04, cmd & !CMD_BUS_MASTER);
+        if cmd != u16::MAX {
+            self.write_u16(0x04, cmd & !CMD_BUS_MASTER);
+        }
+    }
+
+    /// Aygıt uyku durumundaysa (D1-D3) D0 güç durumuna geçirir.
+    pub fn ensure_d0(self) -> bool {
+        for cap in self.caps() {
+            if cap.id == CAP_PM {
+                let pmcsr = self.read_u16(cap.offset + 4);
+                if pmcsr & 3 != 0 {
+                    self.write_u16(cap.offset + 4, pmcsr & !3);
+                    return true;
+                }
+                return false;
+            }
+        }
+        false
     }
 
     /// MSI ve MSI-X yetenekleri açıksa kapatır.
@@ -216,6 +261,11 @@ pub struct Device {
 }
 
 impl Device {
+    /// (sınıf, alt sınıf, arayüz) üçlüsü.
+    pub fn class_code(self) -> (u8, u8, u8) {
+        self.addr.class_code()
+    }
+
     /// PCI-to-PCI köprüsüyse (ikincil, alt) veri yolu aralığını döner.
     pub fn bridge_buses(self) -> Option<(u8, u8)> {
         if self.header_type != 1 {

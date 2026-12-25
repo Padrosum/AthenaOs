@@ -50,10 +50,10 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 - **Bitti:** `Help;` tıklanabilir bir belge açıyor.
 
 ### 0.7 Gerçek bilgisayar
-- USB klavye ve fare (xHCI + HID). Yeni makinelerde bunsuz yazı yazılamaz.
-- HD Audio: yeni bilgisayarlarda PC hoparlörü yok; `ses.rs` arkasına takılır.
+- USB klavye ve fare (xHCI + HID) yazıldı, QEMU'da hub ve tak-çıkar ile sınandı.
+- HD Audio yazıldı, QEMU'da sınandı; gerçek ses kartında denenmedi.
 - Farklı ekran kipleri.
-- Gerçek diskler: AHCI, NVMe ve USB bellek; 0.2'de yalnız virtio-blk var.
+- Gerçek diskler: AHCI, NVMe ve USB bellek yazıldı, QEMU'da sınandı.
 - **Bitti:** ISO USB bellekten en az iki farklı bilgisayarda açılıyor, yazılıyor ve kapanıyor.
 
 ### 1.0

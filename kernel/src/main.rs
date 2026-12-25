@@ -23,6 +23,7 @@ mod pci;
 mod pencere;
 mod ses;
 mod virtio;
+mod usbdisk;
 mod xhci;
 
 use alloc::string::String;

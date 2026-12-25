@@ -77,6 +77,10 @@ fn reply() -> Option<u8> {
 }
 
 pub fn init() {
+    // PS/2 denetleyicisi olmayan bilgisayar: yanıt beklemek açılışı 10 sn geciktirir.
+    if inb(0x64) == 0xFF {
+        return;
+    }
     cmd(0xAD);
     cmd(0xA7);
     while inb(0x64) & 1 != 0 && inb(0x64) != 0xFF {

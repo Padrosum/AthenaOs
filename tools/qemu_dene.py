@@ -341,11 +341,11 @@ def icerik(r, part, yol, want):
 
 
 @contextlib.contextmanager
-def makine(r, name, *diskler):
+def makine(r, name, *diskler, ek=()):
     """Grubun içinde bir açılış; hatası gruba yazılır, sonraki senaryo yine çalışır."""
     vm = Vm.__new__(Vm)
     try:
-        vm.__init__(name, diskler)
+        vm.__init__(name, diskler, ek)
         yield vm
     except Exception as e:
         vm.fails += 1
@@ -980,6 +980,68 @@ def pencere2(vm):
     yaz("takılan program da varken", n)
 
 
+def diskler(r):
+    """/Home AHCI, NVMe ve USB diskte. Başka etiketli ikinci disk aynı kalmalı."""
+    def aygit(tur, img, ad, port):
+        surucu = ["-drive", f"if=none,id={ad},format=raw,file={img}", "-device"]
+        # q35'in yerleşik AHCI denetleyicisinde her porta bir disk.
+        return surucu + [{"ahci": f"ide-hd,drive={ad},bus=ide.{port}", "nvme": f"nvme,drive={ad},serial={ad}",
+                          "usb": f"usb-storage,drive={ad},id=u{ad},bus=x.0,port={port + 1}"}[tur]]
+
+    def dene(tur, d):
+        img, baska = d / f"{tur}.img", d / f"{tur}-baska.img"
+        part = yeni_disk(img)
+        c = linux("mlabel", "-i", yeni_disk(baska, "64"), "::BASKA")
+        assert c.returncode == 0, c.stderr
+        once = ozet(baska)
+        # Başka etiketli disk önde: sürücü onu okuyup geçmeli. Açılış diski virtio kalır ve
+        # ilk sıradadır (bootindex=0), yoksa OVMF sınama disklerinden açmaya uğraşabiliyor.
+        ek = ["-device", "qemu-xhci,id=x"] if tur == "usb" else []
+        ek += aygit(tur, baska, "d0", 0) + aygit(tur, img, "d1", 1)
+        ek += ["-global", "virtio-blk-pci.bootindex=0"]
+        metin = f"{tur} diski: ığüşiöç"
+        yok = ["Yazılamadı", "error"]
+        with makine(r, f"diskler-{tur}-yaz", ek=ek) as vm:
+            vm.case(f"{tur} yazma", f'Write("/Home/d.txt","{metin}");', no=yok)
+            # 200 KB: tek komuta sığmayan aktarım.
+            vm.case(f"{tur} büyük yazma",
+                    'U8 *b=MAlloc(200000); I64 i; for(i=0;i<200000;i++) b[i]=\'a\'+i%23; FileWrite("/Home/b.txt",b,200000);',
+                    no=yok)
+            kapat(vm)
+        fsck(r, f"{tur} fsck", img)
+        icerik(r, part, "d.txt", metin)
+        icerik(r, part, "b.txt", "".join(chr(97 + i % 23) for i in range(200000)))
+        with makine(r, f"diskler-{tur}-oku", ek=ek) as vm:
+            vm.case(f"{tur} yeniden açınca", 'Type("/Home/d.txt");', metin + "\n")
+            kapat(vm)
+        fsck(r, f"{tur} ikinci fsck", img)
+        r.denetle(f"{tur}: başka etiketli disk bayt bayt aynı", ozet(baska) == once, "imaj değişmiş")
+
+    def degisen_bellek(d):
+        """Açıkken çıkarılan belleğin yerine takılana, etiketi aynı olsa da, yazılmamalı."""
+        img, yeni = d / "ilk.img", d / "yeni.img"
+        part = yeni_disk(img)
+        yeni_disk(yeni)
+        once = ozet(yeni)
+        ek = ["-device", "qemu-xhci,id=x", *aygit("usb", img, "d0", 0), "-global", "virtio-blk-pci.bootindex=0",
+              "-drive", f"if=none,id=d9,format=raw,file={yeni}"]
+        with makine(r, "diskler-usb-degisen", ek=ek) as vm:
+            vm.case("ilk belleğe yazma", 'Write("/Home/a.txt","bir");', no=["Yazılamadı", "yazılamadı", "error"])
+            vm("device_del", id="ud0")
+            time.sleep(1)
+            vm("device_add", driver="usb-storage", id="u9", drive="d9", bus="x.0", port="1")
+            time.sleep(1.5)
+            vm.case("çıkarılan belleğe yazma hata verir", 'Write("/Home/b.txt","iki");', "yazılamadı", t=20)
+            vm.case("sistem çalışmayı sürdürür", '"%d\\n", 6*7;', "42\n")
+        r.denetle("yeni bellek bayt bayt aynı", ozet(yeni) == once, "imaj değişmiş")
+        icerik(r, part, "a.txt", "bir")
+
+    with tempfile.TemporaryDirectory(prefix="rt-disk-") as d, concurrent.futures.ThreadPoolExecutor(4) as ex:
+        isler = [ex.submit(dene, tur, pathlib.Path(d)) for tur in ("ahci", "nvme", "usb")]
+        for i in [*isler, ex.submit(degisen_bellek, pathlib.Path(d))]:
+            i.result()
+
+
 def redsea(r):
     """Gerçek TempleOS diskini okur: TEMPLEOS_ISO=dosya GRUP=redsea. Depoda ISO yok."""
     iso = os.environ.get("TEMPLEOS_ISO")
@@ -993,6 +1055,78 @@ def redsea(r):
         vm.case("bellek", "Mem;", "KB dolu")
         r.fails = vm.fails
     r.denetle("disk değişmedi", ozet(iso) == once, "imaj değişmiş")
+
+
+def usb(r):
+    """USB klavye ve fare. PS/2 denetleyicisi kapalı: basılan her tuş USB'den gelmek zorunda."""
+    ps2yok = ["-machine", "i8042=off"]
+    hc = ["-device", "qemu-xhci,id=x"]
+    kbd, mouse = ["-device", "usb-kbd,id=k,bus=x.0,port=1"], ["-device", "usb-mouse,id=m,bus=x.0,port=2"]
+
+    def yazi(vm, ad):
+        vm.case(f"{ad}: yazma", '"ığüşöçİ %d {[]}\\n", 6*7;', "ığüşöçİ 42 {[]}\n")
+
+    def dogrudan():
+        with makine(r, "usb-dogrudan", ek=ps2yok + hc + kbd + mouse) as vm:
+            yazi(vm, "kök port")
+            vm("input-send-event", events=[{"type": "rel", "data": {"axis": a, "value": v}} for a, v in (("x", 40), ("y", -30))])
+            vm("input-send-event", events=[{"type": "btn", "data": {"down": True, "button": "left"}}])
+            time.sleep(0.2)
+            vm.case("fare", '"%d %d %d\\n", MsX, MsY, MsBtn;', "360 210 1\n")
+            vm("input-send-event", events=[{"type": "btn", "data": {"down": False, "button": "left"}}])
+            time.sleep(0.2)
+            vm.case("fare bırakma", '"%d\\n", MsBtn;', "0\n")
+            # Basılı tutma: yaklaşık 400 ms sonra saniyede 30 yineleme; bırakınca durmalı.
+            def basili():
+                ev = lambda d: vm("input-send-event", events=[{"type": "key", "data": {"down": d, "key": {"type": "qcode", "data": "x"}}}])
+                vm.type('"n=%d\\n", StrLen("')
+                ev(True); time.sleep(1.4); ev(False); time.sleep(0.6)
+                vm.type('");\n')
+            vm.check("basılı tutma", basili, "\nn=")
+            say = int(re.findall(r"\nn=(\d+)", vm.out())[-1])
+            vm.denetle("yineleme sayısı", 20 <= say <= 40, say)
+
+    def tak_cikar():
+        with makine(r, "usb-tak", ek=ps2yok + hc + kbd) as vm:
+            for i in range(3):
+                vm("device_del", id="k")
+                time.sleep(0.8)
+                vm("device_add", driver="usb-kbd", id="k", bus="x.0", port="1")
+                time.sleep(1.2)
+                yazi(vm, f"tak çıkar {i + 1}")
+            # Basılıyken çıkarılan tuş basılı kalmamalı.
+            vm("input-send-event", events=[{"type": "key", "data": {"down": True, "key": {"type": "qcode", "data": "shift"}}}])
+            time.sleep(0.1)
+            vm("device_del", id="k")
+            time.sleep(0.8)
+            vm("device_add", driver="usb-kbd", id="k", bus="x.0", port="1")
+            time.sleep(1.2)
+            vm.case("asılı tuş yok", '"%d\\n", KeyDown(0x2A);', "0\n")
+
+    def hub():
+        ek = ["-device", "usb-hub,id=h1,bus=x.0,port=1", "-device", "usb-hub,id=h2,bus=x.0,port=1.1",
+              "-device", "usb-kbd,id=k,bus=x.0,port=1.1.2", "-device", "usb-mouse,id=m,bus=x.0,port=1.3"]
+        with makine(r, "usb-hub", ek=ps2yok + hc + ek) as vm:
+            yazi(vm, "iç içe hub")
+            vm("device_del", id="k")
+            time.sleep(1.5)
+            vm("device_add", driver="usb-kbd", id="k", bus="x.0", port="1.2")
+            time.sleep(2)
+            yazi(vm, "hub'da başka port")
+
+    def ikinci():
+        # Klavye ikinci denetleyicide; tablet mutlak konum bildirir.
+        ek = ["-device", "qemu-xhci,id=x", "-device", "nec-usb-xhci,id=y",
+              "-device", "usb-tablet,bus=x.0", "-device", "usb-kbd,bus=y.0"]
+        with makine(r, "usb-ikinci", ek=ps2yok + ek) as vm:
+            yazi(vm, "ikinci denetleyici")
+            vm("input-send-event", events=[{"type": "abs", "data": {"axis": a, "value": 16384}} for a in "xy"])
+            time.sleep(0.2)
+            vm.case("tablet", '"%d %d\\n", MsX/10, MsY/10;', "31 23\n")
+
+    with concurrent.futures.ThreadPoolExecutor(4) as ex:
+        for f in [ex.submit(f) for f in (dogrudan, tak_cikar, hub, ikinci)]:
+            f.result()
 
 
 def acilis(vm):
@@ -1055,9 +1189,10 @@ def hda(vm):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    vm = Rapor(name) if fn is kalici else Vm.__new__(Vm)
+    kendi = fn in (kalici, diskler, usb)
+    vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
-        if fn is not kalici:
+        if not kendi:
             vm.__init__(name)
         fn(vm)
     except Exception as e:
@@ -1071,11 +1206,18 @@ def run(name, fn):
 
 # Her grup ayrı makinede ve aynı anda; "acilis" kopyaları açılışın kararlılığını yoklar.
 jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses), ("kalici", kalici), ("oyun", oyun), ("motor", motor), ("editor", editor), ("pencere", pencere), ("pencere2", pencere2), ("redsea", redsea)]
+jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
 with concurrent.futures.ThreadPoolExecutor(len(jobs)) as ex:
-    fails = sum(ex.map(lambda j: run(*j), jobs))
+    def olc(j):
+        t = time.time()
+        n = run(*j)
+        return time.time() - t, j[0], n
+    sonuc = list(ex.map(olc, jobs))
+fails = sum(n for *_, n in sonuc)
+print("SÜRELER:", ", ".join(f"{ad} {sn:.0f}" for sn, ad, _ in sorted(sonuc, reverse=True)))
 print("HATA SAYISI:", fails)
 sys.exit(bool(fails))

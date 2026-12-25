@@ -3,7 +3,7 @@
 //! Yalnız etiketi tam olarak `RUSTTEMPLE` olan birime yazılır; ötekiler yalnız okunur, çünkü
 //! kullanıcının gerçek diskleri takılı olabilir.
 use crate::global::Global;
-use crate::{ahci, con, gorev, heap, nvme, pencere, virtio};
+use crate::{ahci, con, gorev, heap, nvme, pencere, usbdisk, virtio};
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::String;
@@ -52,7 +52,7 @@ static REST: Global<Vec<Box<dyn BlockDev>>> = Global::new(Vec::new());
 
 fn all() -> impl Iterator<Item = Box<dyn BlockDev>> {
     let v = virtio::find().into_iter().map(|d| Box::new(d) as Box<dyn BlockDev>);
-    v.chain(ahci::find()).chain(nvme::find())
+    v.chain(ahci::find()).chain(nvme::find()).chain(usbdisk::find())
 }
 
 /// İlk `RUSTTEMPLE` birimini bağlar. Disk yoksa sessizdir.
