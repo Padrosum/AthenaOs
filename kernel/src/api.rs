@@ -183,6 +183,7 @@ host! {
         cur().title = text(vm, a, 0).chars().filter(|c| *c >= ' ').take(gfx::COLS).collect();
         Ok(Nil)
     };
+    "WinClose", 0, |_, _| { pencere::close(cur().id); Ok(Nil) };
     "WinMax", 1, |_, a| { pencere::set_full(cur(), int(a, 0) != 0); Ok(Nil) };
     "WinW", 0, |_, _| Ok(I64(cur().size().0 as i64));
     "WinH", 0, |_, _| Ok(I64(cur().size().1 as i64));

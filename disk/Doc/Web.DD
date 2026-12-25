@@ -1,0 +1,20 @@
+$TX+CX,"Tarayıcı"$
+
+HolyP ile yazılmış küçük bir internet tarayıcısı. Kabukta $FG,19$web$FG$ ya da $FG,19$web tr.wikipedia.org$FG$ yaz; programdan $FG,19$Web("http://example.com");$FG$ aynı işi görür. $BT,"Aç",LM="Web;"$  $LK,"Kodunu oku",A="FA:/Demo/Tarayici.HC"$
+
+$FG,18$Tuşlar$FG$
+  Ctrl+L, F6         adres çubuğu; boşluklu ya da noktasız yazı DuckDuckGo'da aranır
+  Tab, Shift+Tab     sonraki, önceki bağlantı ya da form alanı
+  Enter              aç, gönder
+  Backspace          geri (Alt+Sol da olur), Alt+Sağ ileri
+  F5, Ctrl+R         yeniden yükle
+  Oklar, PgUp, PgDn, Home, End   kaydır
+  / ya da Ctrl+F     sayfada ara, F3 sonraki
+  Ctrl+D             yer imi ekle (/Home/Yerimleri.txt)
+  Esc                yüklemeyi durdur; yüklenen yoksa kapat
+Fareyle bağlantılara, düğmelere ve sağdaki kaydırma çubuğuna tıklanır.
+
+$FG,18$Sınırlar$FG$
+JavaScript çalışmaz, resimlerin yerinde açıklaması görünür. Bu yüzden YouTube gibi siteler açılmaz; Vikipedi, belgeler ve sade sayfalar rahat okunur. Parola ya da para isteyen sitelerde kullanma.
+
+$LK,"Ağ işlevleri",A="FI:/Doc/Ag.DD"$  $LK,"Başlangıç",A="FI:/Doc/Baslangic.DD"$

@@ -150,7 +150,7 @@ fn quote(s: &str) -> String {
 }
 
 /// Kabuğa HolyP yerine yazılabilen kısa komutlar. Tek başına yazılan ilk beşinde harf boyu
-/// önemsizdir. Ötekiler `cd Demo` biçimindedir: satırın kalanı olduğu gibi tek dosya adıdır.
+/// önemsizdir. Ötekiler `cd Demo` biçimindedir: satırın kalanı olduğu gibi tek dosya adı ya da adrestir.
 /// `exit` pencereyi kapatır; programların içindeki `Exit` bundan etkilenmez.
 fn shell_word(src: &str) -> Option<String> {
     const ALONE: [(&str, &str); 5] = [
@@ -160,7 +160,7 @@ fn shell_word(src: &str) -> Option<String> {
         ("ayarlar", "Ayarlar;"),
         ("shutdown", "ShutDown;"),
     ];
-    const WITH_PATH: [(&str, &str); 8] = [
+    const WITH_ARG: [(&str, &str); 9] = [
         ("cd", "Cd"),
         ("ls", "Ls"),
         ("pwd", "Pwd"),
@@ -169,6 +169,7 @@ fn shell_word(src: &str) -> Option<String> {
         ("rm", "Rm"),
         ("ed", "Ed"),
         ("pvim", "Pvim"),
+        ("web", "Web"),
     ];
     let line = src.trim().trim_end_matches(';').trim_end();
     let word = line.strip_suffix("()").unwrap_or(line);
@@ -176,7 +177,7 @@ fn shell_word(src: &str) -> Option<String> {
         return Some(String::from(*cmd));
     }
     let (name, arg) = line.split_once(' ').unwrap_or((word, ""));
-    let (_, f) = WITH_PATH.iter().find(|(k, _)| *k == name)?;
+    let (_, f) = WITH_ARG.iter().find(|(k, _)| *k == name)?;
     let arg = arg.trim();
     // `cd = 5` gibi satırlar bu adda bir değişkendir; çok satırlı metin de HolyP'dir.
     if arg.contains('\n') || arg.starts_with(|c| "=(+-*<>&|!?^%,[".contains(c)) {

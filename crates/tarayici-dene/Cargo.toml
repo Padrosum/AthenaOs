@@ -1,0 +1,10 @@
+[package]
+name = "tarayici-dene"
+description = "Tarayici.HC için sahte ağ, ekran ve girdi sınamaları"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+holyp = { path = "../holyp" }
+hstd = { path = "../hstd" }

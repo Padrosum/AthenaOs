@@ -1841,6 +1841,13 @@ class AgSunucu:
         metin = "text/plain"
         if yol == "/latin5":
             yaz(200, "text/html; charset=iso-8859-9", "ışık ĞÜŞİÖÇ\0.".encode("iso-8859-9"), "X-Ek: evet")
+        elif yol == "/sayfa":
+            yaz(200, "text/html; charset=utf-8", """<title>Deneme sayfası</title><h1>Işıklı başlık</h1>
+<p>Kalın <b>yazı</b>, <i>eğik</i> ve %s%n$FG,4$ zararsız. <a href=ikinci>İkinci sayfa</a></p><ul><li>bir<li>iki</ul>
+<form action=/form><input type=search name=q placeholder=Ara><input type=submit value=Git></form>
+<table><tr><th>Ad<th>Yaş<tr><td>Ayşe<td>30</table><pre>  a   b</pre>""".encode())
+        elif yol == "/ikinci":
+            yaz(200, "text/html", b"<title>Ikinci</title><p>tamam</p>" + b"<p>satir</p>" * 200)
         elif yol == "/meta":
             yaz(200, "text/html", '<meta charset="windows-1254">ağaç €'.encode("cp1254"))
         elif yol == "/latin1":
@@ -1935,6 +1942,66 @@ def ag(r):
         for p in parcalar:
             r.fails += p.fails
             r.lines += p.lines
+
+
+def web(r):
+    """Tarayıcı: kendi sunucumuzda bağlantı, form ve fare; internet varsa Vikipedi."""
+    with tempfile.TemporaryDirectory(prefix="rt-web-") as d:
+        sn = AgSunucu(pathlib.Path(d))
+        u = f"http://10.0.2.2:{sn.kapi}"
+
+        def bekle(ad, yol, is_, t=15):
+            n = len(sn.istekler)
+            is_()
+            son = time.time() + t
+            while time.time() < son and not any(i[1] == yol for i in sn.istekler[n:]):
+                time.sleep(0.05)
+            r.denetle(ad, any(i[1] == yol for i in sn.istekler[n:]), [i[1] for i in sn.istekler[n:]])
+            time.sleep(0.6)
+        with makine(r, "web", ek=("-netdev", "user,id=ag", "-device", "virtio-net-pci,netdev=ag,romfile=")) as vm:
+            vm.type("web\n")
+            time.sleep(2.5)
+            vm.shot("w1-baslangic")
+            tus(vm, "ctrl-l")
+            bekle("adres çubuğu", "/sayfa", lambda: vm.type(f"{u}/sayfa\n"))
+            vm.shot("w2-sayfa")
+            bekle("Tab ve Enter ile bağlantı", "/ikinci", lambda: tus(vm, "tab", "ret"))
+            tus(vm, "end")
+            time.sleep(0.2)
+            vm.shot("w3-ikinci")
+            tus(vm, "backspace")
+            time.sleep(0.8)
+            tus(vm, "tab", "tab")
+            bekle("form", "/form?q=a%C4%9F+x", lambda: vm.type("ağ x\n"))
+            vm.shot("w4-form")
+            tus(vm, "esc")
+            time.sleep(0.8)
+            vm.case("tarayıcı kapandı, kabuk duruyor", "TaskRep;", "Uçbirim", no=["Tarayıcı", "error", "sayfası", "  2 "])
+            bekle("kabuktan adresle", "/sayfa", lambda: vm.type(f"web {u}/sayfa\n"))
+            tus(vm, "alt-tab")
+            vm.case("sayfa adı pencerede", "TaskRep;", "Deneme sayfası", no=["error"])
+            tus(vm, "alt-tab", "ctrl-alt-x")
+            time.sleep(0.5)
+            vm.case("Ctrl+Alt+X kapatır", "TaskRep;", "Uçbirim", no=["Deneme", "error"])
+            try:
+                socket.create_connection(("tr.wikipedia.org", 443), 5).close()
+            except OSError:
+                return r.say("ATLANDI gerçek siteler: bu makinede internet yok")
+            for i, (a, ad) in enumerate((("https://tr.wikipedia.org/wiki/TempleOS", "TempleOS"), ("https://html.duckduckgo.com/html/?q=templeos", "templeos"))):
+                time.sleep(0.5)
+                vm.type(f"web {a}\n")
+                time.sleep(6)
+                vm.shot(f"w{5 + i}-gercek")
+                if not i:  # maddedeki ilk bağlantıya tıkla
+                    tus(vm, "tab", "tab", "tab", "tab", "tab", "tab", "ret")
+                    time.sleep(5)
+                    vm.shot("w7-baglanti")
+                    tus(vm, "backspace")
+                    time.sleep(3)
+                tus(vm, "alt-tab")
+                vm.case(f"gerçek sayfa: {ad}", "TaskRep;", ad, no=["error"])
+                tus(vm, "alt-tab", "ctrl-alt-x")
+                time.sleep(0.5)
 
 
 def ag_yok(r):
@@ -2045,7 +2112,7 @@ def ag_kart(r, d, net):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, diskler, usb, ders, ekran, bellek, ayarlar, ag)
+    kendi = fn in (kalici, diskler, usb, ders, ekran, bellek, ayarlar, ag, web)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -2066,7 +2133,7 @@ jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("bellek", bellek)]
 jobs += [("ders", ders)]
-jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag)]
+jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
 with concurrent.futures.ThreadPoolExecutor(len(jobs)) as ex:
