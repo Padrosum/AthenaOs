@@ -75,11 +75,16 @@ fn resolve(path: &str) -> String {
 /// En uzun yol, bayt. Klasörleri özyinelemeyle gezen kod görev yığınını taşırmasın.
 const PATH_MAX: usize = 1024;
 
+fn room(n: usize) -> Result<()> {
+    if (crate::hal::get().mem)().fits_file(n) { Ok(()) } else { Err(Error::NoMem) }
+}
+
 /// Yeni girdi için: yol çok uzun mu, üst klasör var mı, ad diske uyar mı?
 fn check_new(d: &BTreeMap<String, Node>, p: &str) -> Result<()> {
     if p.len() > PATH_MAX {
         return Err(Error::Invalid);
     }
+    room(0)?;
     check_parent(d, p)?;
     let name = p.rsplit('/').next().unwrap_or("");
     if kalici::covers(p) && !d.contains_key(p) && !fat::valid_name(name) {
@@ -170,6 +175,7 @@ pub fn canonical(path: &str) -> String {
 pub fn read(path: &str) -> Result<Vec<u8>> {
     let p = resolve(path);
     with(|d| match d.get(&p) {
+        Some(Node::File(b)) if !(crate::hal::get().mem)().fits(b.len()) => Err(Error::NoMem),
         Some(Node::File(b)) => Ok(b.clone()),
         Some(Node::Dir) => Err(Error::IsDir),
         None => Err(Error::NotFound),
@@ -177,7 +183,10 @@ pub fn read(path: &str) -> Result<Vec<u8>> {
 }
 
 pub fn read_to_string(path: &str) -> Result<String> {
-    Ok(String::from_utf8_lossy(&read(path)?).into_owned())
+    String::from_utf8(read(path)?).or_else(|e| {
+        room(e.as_bytes().len().saturating_mul(4))?;
+        Ok(String::from_utf8_lossy(e.as_bytes()).into_owned())
+    })
 }
 
 pub fn write(path: &str, data: Vec<u8>) -> Result<()> {
@@ -417,6 +426,9 @@ impl Write for File {
             }
             let end = self.pos + buf.len();
             if b.len() < end {
+                if end > b.capacity() {
+                    room(end.max(b.len() * 2))?;
+                }
                 b.resize(end, 0);
             }
             b[self.pos..end].copy_from_slice(buf);

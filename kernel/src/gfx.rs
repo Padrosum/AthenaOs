@@ -28,8 +28,8 @@ pub struct Fb {
     pub w: usize,
     pub h: usize,
     pub stride: usize,
-    /// Kırmızı düşük baytta mı?
-    pub rgb: bool,
+    /// Kırmızı, yeşil ve mavinin pikseldeki yeri, bit.
+    pub shifts: [u32; 3],
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -40,9 +40,9 @@ pub struct Cell {
 }
 
 pub struct Gfx {
-    fb: Fb,
+    pub fb: Fb,
     pal: [u32; 256],
-    scale: usize,
+    pub scale: usize,
     pub cells: Vec<Cell>,
     prev_cells: Vec<Option<Cell>>,
     /// Hücrede çizimi görünen katmanın `present`e verilen dizideki sırası; `NO_LAYER` yalnız metin.
@@ -74,10 +74,11 @@ pub struct Placed<'a> {
 static GFX: Global<Option<Gfx>> = Global::new(None);
 
 pub fn init(fb: Fb) {
+    let [r, g, b] = fb.shifts;
     let pal = core::array::from_fn(|i| {
         let own = i.checked_sub(POINTER_AT).and_then(|i| POINTER_PAL.get(i));
         let c = *own.unwrap_or(&PALETTE[i & 15]);
-        if fb.rgb { c.swap_bytes() >> 8 } else { c }
+        (c >> 16) << r | (c >> 8 & 0xFF) << g | (c & 0xFF) << b
     });
     let scale = (fb.w / W).min(fb.h / H).max(1);
     for y in 0..fb.h {
@@ -534,5 +535,7 @@ impl Gfx {
                 }
             }
         }
+        // Birleştirilen yazmalar işlemcide beklemesin.
+        unsafe { core::arch::x86_64::_mm_sfence() };
     }
 }

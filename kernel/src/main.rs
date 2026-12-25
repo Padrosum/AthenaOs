@@ -13,6 +13,7 @@ mod con;
 mod disk;
 mod dma;
 mod ed;
+mod ekran;
 mod gfx;
 mod global;
 mod gorev;
@@ -33,7 +34,6 @@ use core::arch::asm;
 use hstd::hal::Hal;
 use uefi::boot::{self, AllocateType, MemoryType};
 use uefi::prelude::*;
-use uefi::proto::console::gop::{GraphicsOutput, PixelFormat};
 use uefi::runtime::ResetType;
 
 /// Açılışın ve zamanlayıcının yığını; pencerelerinki `gorev`dedir.
@@ -42,9 +42,15 @@ const STACK: usize = 1 << 20;
 static DISK: &[(&str, Option<&[u8]>)] = include!(concat!(env!("OUT_DIR"), "/disk.rs"));
 
 static HAL: Hal = Hal {
-    write: |s| {
-        con::print(s);
-        gorev::check();
+    write: |mut s| {
+        // Uzun metin öbür pencereleri bekletmesin, kesilebilsin diye parça parça yazılır.
+        while !s.is_empty() && !pencere::cur().break_pending() {
+            let max = s.floor_char_boundary(4096);
+            let cut = if max < s.len() { s[..max].rfind('\n').map_or(max, |i| i + 1) } else { max };
+            con::print(&s[..cut]);
+            s = &s[cut..];
+            gorev::check();
+        }
     },
     read_line: || {
         con::read_line(false).map(|mut l| {
@@ -63,46 +69,22 @@ static HAL: Hal = Hal {
         gorev::check();
         pencere::cur().take_break()
     },
+    mem: || heap::HEAP.mem(),
 };
-
-/// 640x480'in tam katı olan en büyük kipi seçer.
-fn pick_mode() -> gfx::Fb {
-    let h = boot::get_handle_for_protocol::<GraphicsOutput>().expect("GOP yok");
-    let mut gop = boot::open_protocol_exclusive::<GraphicsOutput>(h).expect("GOP açılamadı");
-    let usable = |f: PixelFormat| matches!(f, PixelFormat::Rgb | PixelFormat::Bgr);
-    let best = gop
-        .modes()
-        .filter(|m| usable(m.info().pixel_format()))
-        .filter(|m| {
-            let (w, h) = m.info().resolution();
-            (640..=1920).contains(&w) && (480..=1440).contains(&h)
-        })
-        .max_by_key(|m| {
-            let (w, h) = m.info().resolution();
-            let s = (w / 640).min(h / 480);
-            // Önce ölçek, sonra en az boş kenar.
-            (s, usize::MAX - (w * h - s * s * 640 * 480))
-        });
-    if let Some(m) = best {
-        // Olmazsa ürün yazılımının açık kipiyle devam edilir.
-        let _ = gop.set_mode(&m);
-    }
-    let i = gop.current_mode_info();
-    assert!(usable(i.pixel_format()), "Doğrusal çerçeve arabelleği yok");
-    let (w, h) = i.resolution();
-    gfx::Fb {
-        base: gop.frame_buffer().as_mut_ptr() as *mut u32,
-        w,
-        h,
-        stride: i.stride(),
-        rgb: i.pixel_format() == PixelFormat::Rgb,
-    }
-}
 
 #[entry]
 fn main() -> Status {
     let _ = boot::set_watchdog_timer(0, 0x10000, None);
-    let fb = pick_mode();
+    let Some(fb) = ekran::pick() else {
+        // Ürün yazılımının yazı tipinde yalnız Latin-1 var; metin ona göre seçildi.
+        uefi::system::with_stdout(|o| {
+            let _ = o.output_string(cstr16!(
+                "\r\nRustTemple: 640x480 veya daha büyük, uygun bir ekran yok (GOP).\r\n10 saniye sonra geri dönülüyor.\r\n"
+            ));
+        });
+        boot::stall(10_000_000);
+        return Status::UNSUPPORTED;
+    };
     acpi::init();
     let mut size = 512usize << 20;
     let base = loop {
@@ -134,9 +116,11 @@ fn main() -> Status {
 static FB: global::Global<Option<gfx::Fb>> = global::Global::new(None);
 
 extern "win64" fn kernel() -> ! {
-    gfx::init(FB.get().unwrap());
+    let fb = FB.get().unwrap();
+    gfx::init(fb);
     pencere::init();
     arch::init();
+    dma::write_combine(fb.base as u64, (fb.stride * fb.h * 4) as u64);
     #[cfg(feature = "disk-dene")]
     virtio::disk_dene();
     hstd::hal::set(&HAL);

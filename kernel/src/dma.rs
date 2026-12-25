@@ -47,7 +47,15 @@ pub fn mmio(base: u64, size: u64) -> Option<*mut u8> {
 
 /// Adres birebir eşliyse, bulunduğu sayfanın sonuna kalan bayt.
 fn mapped(addr: u64) -> Option<u64> {
-    const PHYS: u64 = 0x000F_FFFF_FFFF_F000;
+    let (e, size) = leaf(addr)?;
+    let page = unsafe { *e } & PHYS & !(size - 1);
+    (page == addr & !(size - 1)).then(|| size - (addr & (size - 1)))
+}
+
+const PHYS: u64 = 0x000F_FFFF_FFFF_F000;
+
+/// Adresi eşleyen son sayfa tablosu girdisi ve sayfanın boyu.
+fn leaf(addr: u64) -> Option<(*mut u64, u64)> {
     let (cr3, cr4): (u64, u64);
     unsafe { asm!("mov {}, cr3", "mov {}, cr4", out(reg) cr3, out(reg) cr4) }
     let top = if cr4 & 1 << 12 != 0 { 5 } else { 4 };
@@ -57,16 +65,62 @@ fn mapped(addr: u64) -> Option<u64> {
     let mut table = cr3 & PHYS;
     for level in (0..top).rev() {
         let shift = 12 + 9 * level;
-        let e = unsafe { *((table + (addr >> shift & 511) * 8) as *const u64) };
+        let at = (table + (addr >> shift & 511) * 8) as *mut u64;
+        let e = unsafe { *at };
         if e & 1 == 0 {
             return None;
         }
         if level == 0 || e & 1 << 7 != 0 && level <= 2 {
-            let size = 1u64 << shift;
-            let page = e & PHYS & !(size - 1);
-            return (page == addr & !(size - 1)).then(|| size - (addr & (size - 1)));
+            return Some((at, 1 << shift));
         }
         table = e & PHYS;
     }
     None
+}
+
+/// Eşli bir çerçeve arabelleğini "write-combining" yapar. Ürün yazılımı onu çoğunlukla önbelleksiz
+/// bırakır; o zaman her yazma veri yolunda tek başına gider, 4K'da tam ekran çok yavaşlar.
+/// PAT'in 4. girdisi kullanılır: UEFI'nin sayfaları PAT bitini hiç kullanmadığı için başka
+/// belleğin türü değişmez.
+pub fn write_combine(base: u64, size: u64) {
+    const PAT: u32 = 0x277;
+    const CACHE: u64 = 1 << 3 | 1 << 4;
+    let (cr0, cr3, cr4): (u64, u64, u64);
+    unsafe {
+        asm!("mov {}, cr0", "mov {}, cr3", "mov {}, cr4", out(reg) cr0, out(reg) cr3, out(reg) cr4);
+        // CET açıkken CR0.WP kapatılamaz; ekran yavaş kalır ama çalışır.
+        if cr4 & 1 << 23 != 0 {
+            return;
+        }
+        let (lo, hi): (u32, u32);
+        asm!("rdmsr", in("ecx") PAT, out("eax") lo, out("edx") hi);
+        asm!("wrmsr", in("ecx") PAT, in("eax") lo, in("edx") hi & !0xFF | 1);
+        // Tablolar yazmaya karşı korunmuş olabilir.
+        asm!("mov cr0, {}", in(reg) cr0 & !(1 << 16));
+        let mut at = base;
+        while at < base + size {
+            let Some((e, page)) = leaf(at) else { break };
+            if page == 1 << 30 {
+                // 1 GB'lık sayfada başka aygıtlar da durur; önce 2 MB'lıklara bölünür.
+                let Some(t) = DmaBuf::new_zeroed(4096, 4096) else { break };
+                let old = *e;
+                let first = old & PHYS & !(page - 1);
+                for i in 0..512 {
+                    *(t.ptr as *mut u64).add(i) = first + ((i as u64) << 21) | old & !PHYS;
+                }
+                *e = t.phys() | old & 7;
+                t.leak();
+                continue;
+            }
+            // Son 2 MB'lık sayfanın artanı da ekran kartınındır: belleği 2'nin kuvveti boydadır.
+            *e = *e & !CACHE | if page == 4096 { 1 << 7 } else { 1 << 12 };
+            at = (at & !(page - 1)) + page;
+        }
+        asm!(
+            "wbinvd",
+            "mov cr4, {no_global}", "mov cr3, {cr3}", "mov cr4, {cr4}",
+            "mov cr0, {cr0}",
+            no_global = in(reg) cr4 & !(1 << 7), cr3 = in(reg) cr3, cr4 = in(reg) cr4, cr0 = in(reg) cr0,
+        );
+    }
 }

@@ -65,6 +65,9 @@ $HL,1$  Date;
 $FG,4$Mem;$FG$ bellek durumunu gösterir. $FG,4$MemUsed$FG$, $FG,4$MemTotal$FG$ ve $FG,4$DskUsed$FG$ aynı sayıları bayt olarak verir.
 $HL,1$  Mem;
   "%d / %d bayt, RAM disk %d\n", MemUsed, MemTotal, DskUsed;$HL,0$
+Belleğin sekizde biri sisteme ayrılıdır. Kalandan fazlasını isteyen program $FG,4$OutMem$FG$ hatasıyla durur, öbür pencereler sürer. Yakalanmayan hatada o komutun ayırdıkları geri alınır.
+$FG,4$ScrW$FG$, $FG,4$ScrH$FG$ ve $FG,4$ScrScale$FG$ ekranın gerçek boyunu ve 640x480'in kaç kat büyütüldüğünü verir.
+$HL,1$  "%dx%d, %d kat\n", ScrW, ScrH, ScrScale;$HL,0$
 $FG,4$Reboot;$FG$ yeniden başlatır. $FG,4$ShutDown;$FG$ kapatır. İkisi de önce /Home'u diske yazar. Editörde kaydedilmemiş metin varsa bir kez uyarır; yine istiyorsan komutu yinele.
 
 $FG,5$Dosyalar$FG$ $AN,"dosya"$

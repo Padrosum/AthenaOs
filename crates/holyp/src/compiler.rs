@@ -273,7 +273,7 @@ impl Compiler {
         let align = size.clamp(1, 8);
         self.frame_top = layout::align_up(self.frame_top, align);
         let offset = self.frame_top;
-        self.frame_top += size.max(1);
+        self.frame_top = self.frame_top.saturating_add(size.max(1));
         self.frame_size = self.frame_size.max(self.frame_top);
         let slot = self.slots.len() as u16;
         self.slots.push(SlotInfo {
@@ -305,7 +305,7 @@ impl Compiler {
         let align = size.clamp(1, 8);
         self.global_size = layout::align_up(self.global_size, align);
         let offset = self.global_size;
-        self.global_size += size.max(1);
+        self.global_size = self.global_size.saturating_add(size.max(1));
         self.global_slots.insert(
             name.clone(),
             SlotInfo {
@@ -500,8 +500,8 @@ impl Compiler {
             let span = Span::new("<var>", 1, 1);
             let mut ty = v.ty.clone();
             if let Some(len) = &v.array_len {
-                let n = match len {
-                    Expr::Int(n, _) => *n,
+                let (n, at) = match len {
+                    Expr::Int(n, at) => (*n, at),
                     _ => {
                         return Err(Error::msg(format!(
                             "array size for `{}` must be a constant",
@@ -514,6 +514,9 @@ impl Compiler {
                     other => other.clone(),
                 };
                 ty = Ty::Array(Box::new(elem), Some(n));
+                if layout::ty_size(&ty, &self.layouts) > 1 << 30 {
+                    return Err(Error::at(at.clone(), format!("`{}` dizisi çok büyük", v.name)));
+                }
             }
 
             if self.scope_depth == 0 {

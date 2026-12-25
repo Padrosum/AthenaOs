@@ -124,6 +124,8 @@ tools/qemu_dene.py target/ekran-iso --iso dist/RustTemple.iso
 | `kernel/` | Açılış, kesmeler, klavye/fare, ekran, kabuk, HolyP'ye açılan işlevler (`api.rs`) |
 | `crates/holyp/` | HolyP'nin çekirdek kopyası; farklar `DEGISIKLIKLER.md` içinde |
 | `crates/hstd/` | holyp'nin gördüğü `std`: RAM disk, konsol, saat |
+| `kernel/src/ekran.rs` | Açılışta ekran ve kip seçimi (UEFI GOP) |
+| `crates/ayirici/` | Bellek ayırıcısı: eş bloklar, küçük nesne sayfaları |
 | `crates/metin/` | Editörün metin arabelleği: seçim, geri alma, arama |
 | `kernel/src/ed.rs` | Editörün tuşları ve çizimi |
 | `kernel/src/gorev.rs` | Görev yığınları ve geçiş; sıranın nerede değişebileceği `global.rs`'te yazılı |
@@ -141,7 +143,9 @@ Yeni holyp sürümü: `tools/holyp_yama.py ~/Projects/holyp`.
 
 ## Sınırlar
 
-- Yalnız UEFI.
+- Yalnız UEFI. Ekran en az 640x480 ve 32 bit doğrusal olmalı; görüntü tam katla büyütülüp ortalanır. Kip
+  açılışta seçilir, sonra değişmez. Farklı çözünürlükler yalnız QEMU'da denendi.
+- Belleğin sekizde biri sisteme ayrılır. Bundan fazlasını isteyen program `OutMem` hatası alır.
 - SATA, NVMe ve USB bellek sürücüleri yalnız QEMU'da denendi. 4096 bayt sektörlü SATA diskler atlanır,
   4096 bayt bloklu NVMe ve USB'de hizasız yazma reddedilir. USB bellek yalnız açılışta aranır; açıkken
   çıkarılırsa `/Home` yazılamaz, yeniden başlatmak gerekir.
