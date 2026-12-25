@@ -727,6 +727,60 @@ def acilis(vm):
     pass
 
 
+def hda_kaydi(dosya):
+    """Kart kaydında tepe genlik ve düz 1000 Hz bölümündeki bozuk (48 örnek sürmeyen) evre sayısı."""
+    a = array.array("h", dosya.read_bytes()[44:])[::2]
+    up = [j for j in range(1, len(a)) if a[j - 1] <= 0 < a[j]]
+    boy = [y - x for x, y in zip(up, up[1:])]
+    bin_ = [i for i, p in enumerate(boy) if p == 48]
+    bozuk = sum(p != 48 for p in boy[bin_[0]:bin_[-1]]) if bin_ else -1
+    return max(map(abs, a), default=0), len(bin_), bozuk
+
+
+def hda(vm):
+    # Kartsız makine: sürücü susar, hoparlör çalışır.
+    vm.case("kartsız", "Snd(440); Sleep(300); Snd(0);")
+    vm.denetle("kartsız seri çıktı", "hda:" not in vm.out(), vm.out())
+    got = vm.tones()
+    vm.denetle("kartsız hoparlör", any(abs(h - 440) < 9 for h, _ in got), got)
+    kartlar = {
+        "ich6": ["-device", "intel-hda", "-device", "hda-duplex,audiodev=kart"],
+        # İlk denetleyicide codec yok: sıradakine geçilmeli.
+        "ich9": ["-device", "intel-hda", "-device", "ich9-intel-hda,id=k",
+                 "-device", "hda-output,bus=k.0,audiodev=kart"],
+    }
+    for ad, ek in kartlar.items():
+        with tempfile.TemporaryDirectory(prefix="rt-hda-") as d:
+            d = pathlib.Path(d)
+            m = Vm.__new__(Vm)
+            try:
+                m.__init__(f"hda-{ad}", ek=["-audiodev", f"wav,id=kart,path={d}/ses.wav,out.frequency=48000", *ek])
+                m.denetle("kart hazır", re.search(r"hda: .* hazır, 1 çıkış", m.out()), m.out())
+                if ad == "ich9":
+                    m.denetle("codec'siz denetleyici geçildi", "kullanılabilir çıkış yok" in m.out(), m.out())
+                m.case("Play", 'Tempo(120); Play("4hA5C4qRhE"); PlayWait;')
+                m.case("Snd", "Snd(1000); Sleep(600); Snd(2000); Sleep(400); Snd(0); Sleep(200);")
+                asil, m.tmp = m.tmp, d  # tones() kartın kaydını okusun
+                got = m.tones()
+                m.tmp = asil
+                sesli = [(h, ms) for h, ms in got if h]
+                want = [(440, 900), (523, 900), (330, 900), (1000, 600), (2000, 400)]
+                ok = len(sesli) == len(want) and all(
+                    abs(h - w) <= w * 0.01 and abs(ms - t) <= 60 for (h, ms), (w, t) in zip(sesli, want))
+                m.denetle("perde ve süre", ok, got)
+                tepe, evre, bozuk = hda_kaydi(d / "ses.wav")
+                m.denetle("genlik tam ölçeğin dörtte biri", 7500 <= tepe <= 8300, tepe)
+                m.denetle("kesintisiz dalga", evre > 500 and bozuk <= 2, f"{evre} evre, {bozuk} bozuk")
+                m.say(f"kayıt {sesli}, tepe {tepe}, 1000 Hz: {evre} evre, {bozuk} bozuk")
+            except Exception as e:
+                m.fails += 1
+                m.say(f"HATA   {type(e).__name__}: {e}")
+            finally:
+                m.close()
+            vm.fails += m.fails
+            vm.lines += m.lines
+
+
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
     vm = Rapor(name) if fn is kalici else Vm.__new__(Vm)
@@ -746,6 +800,7 @@ def run(name, fn):
 # Her grup ayrı makinede ve aynı anda; "acilis" kopyaları açılışın kararlılığını yoklar.
 jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses), ("kalici", kalici), ("oyun", oyun), ("motor", motor), ("editor", editor), ("redsea", redsea)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
+jobs += [("hda", hda)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
 with concurrent.futures.ThreadPoolExecutor(len(jobs)) as ex:

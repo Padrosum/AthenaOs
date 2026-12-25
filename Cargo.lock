@@ -65,6 +65,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "hda-kodek"
+version = "0.4.0"
+
+[[package]]
 name = "holyp"
 version = "1.10.0"
 dependencies = [
@@ -153,6 +157,7 @@ dependencies = [
  "acpi-tablo",
  "blok",
  "fat",
+ "hda-kodek",
  "holyp",
  "hstd",
  "metin",
