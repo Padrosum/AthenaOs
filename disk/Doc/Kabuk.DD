@@ -11,7 +11,11 @@ Tek başına yazılan $FG,4$help$FG$, $FG,4$clear$FG$, $FG,4$shutdown$FG$ ve $FG
   Sol, sağ, Home, End, Delete   satırı düzenle
   Esc                satırı sil
   PgUp, PgDn         ekranı kaydır
+  Ctrl+Shift+C       seçimi kopyala (seçim varken Ctrl+C de olur)
+  Ctrl+V, Ctrl+Shift+V   panodan yapıştır (orta düğme de olur)
   Ctrl+Alt+C         çalışan programı ve sesini kes
+
+Fareyle sol düğmeyi sürükleyerek uçbirimden metin seçilir; üst ya da alt kenara çekmek ekranı kaydırır, düz tıklama seçimi siler. Pano editörle ortaktır.
 
 $FG,5$Pencereler$FG$ $AN,"pencere"$
 Her pencerenin kendi HolyP oturumu, yazısı, geçmişi ve çizimi vardır. Biri takılsa da ötekiler çalışır. En çok 8 pencere açılır. İkinci pencere açılınca ekran ikiye bölünür.
