@@ -56,7 +56,7 @@ pub fn init() {
                 }
                 _ => continue,
             }
-            let limit = heap::HEAP.total() / 4;
+            let limit = heap::HEAP.total() / 2;
             let done = Fat::mount(Part {
                 dev,
                 start: r.start,
@@ -102,7 +102,7 @@ pub fn print_info() {
 pub fn before_off() -> Result<()> {
     static WARNED: AtomicBool = AtomicBool::new(false);
     let n = kalici::sync(true);
-    if n > 0 && !WARNED.swap(true, Relaxed) {
+    if !WARNED.swap(n > 0, Relaxed) && n > 0 {
         let s = format!("{n} dosya diske yazılamadı; kaybolmasını göze alıyorsan komutu yinele");
         return Err(Error::msg(s));
     }
