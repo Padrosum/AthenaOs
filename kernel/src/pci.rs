@@ -72,16 +72,39 @@ impl Addr {
         (self.read_u32(offset) >> ((offset & 3) * 8)) as u8
     }
 
+    /// Sınıf, alt sınıf ve programlama arayüzü: 0x010601 = AHCI, 0x010802 = NVMe.
+    pub fn class(self) -> u32 {
+        self.read_u32(0x08) >> 8
+    }
+
+    /// DMA açık mı; zaman aşımında `disable_bus_master` ile kapatılır.
+    pub fn bus_master(self) -> bool {
+        let cmd = self.read_u16(0x04);
+        cmd != u16::MAX && cmd & CMD_BUS_MASTER != 0
+    }
+
+    /// Yalnız bellek erişimini açar, eski INTx kesmesini kapatır; DMA'ya dokunmaz.
+    pub fn enable_mmio(self) {
+        let cmd = self.read_u16(0x04);
+        if cmd != u16::MAX {
+            self.write_u16(0x04, cmd | CMD_MEM | CMD_INTX_DISABLE);
+        }
+    }
+
     /// Bellek erişimi ve DMA'yı açar; eski INTx kesmesini kapatır.
     pub fn enable_mmio_dma(self) {
         let cmd = self.read_u16(0x04);
-        self.write_u16(0x04, cmd | CMD_MEM | CMD_BUS_MASTER | CMD_INTX_DISABLE);
+        if cmd != u16::MAX {
+            self.write_u16(0x04, cmd | CMD_MEM | CMD_BUS_MASTER | CMD_INTX_DISABLE);
+        }
     }
 
     /// Aygıtın DMA yapmasını engeller (zaman aşımı veya kapatma).
     pub fn disable_bus_master(self) {
         let cmd = self.read_u16(0x04);
-        self.write_u16(0x04, cmd & !CMD_BUS_MASTER);
+        if cmd != u16::MAX {
+            self.write_u16(0x04, cmd & !CMD_BUS_MASTER);
+        }
     }
 
     /// MSI ve MSI-X yetenekleri açıksa kapatır.
