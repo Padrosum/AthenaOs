@@ -266,7 +266,7 @@ def kapat(vm):
 
 def komutlar(vm):
     vm.case("Clear", "Clear;", no=["error"])
-    vm.case("Ver", "Ver;", "RustTemple 0.1.1")
+    vm.case("Ver", "Ver;", "RustTemple 0.2")
     vm.case("Date", "Date;", ".2026 " if time.gmtime().tm_year == 2026 else ":")
     vm.case("Uptime", "Uptime;", "0 sa 0 dk")
     vm.case("Mem", "Mem;", "KB toplam")
