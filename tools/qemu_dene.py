@@ -3,7 +3,7 @@
 
 Kullanım: tools/qemu_dene.py [ekran görüntüsü klasörü] [--iso dosya]
 """
-import concurrent.futures, contextlib, hashlib, json, os, pathlib, shutil, socket, subprocess, sys, struct, tempfile, time, array
+import concurrent.futures, contextlib, hashlib, json, os, pathlib, re, shutil, socket, subprocess, sys, struct, tempfile, time, array
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 args = sys.argv[1:]
@@ -434,6 +434,22 @@ def kalici(r):
         r.denetle("başka etiketli disk bayt bayt aynı", ozet(img) == once, "imaj değişmiş")
 
 
+def oyun(vm):
+    def oyna():
+        vm.type('I64 YilanOto = 600; #include "Yilan.HC"\n')
+        time.sleep(7)
+        vm.shot("6-yilan")
+    start = len(vm.out())
+    vm.check("yılan kendi kendine", oyna, "YILAN kare=600 ", t=30, no=["error"])
+    m = re.search(r"YILAN kare=(\d+) ms=(\d+) bellek=(-?\d+) puan=(\d+)", vm.out()[start:])
+    if m:
+        kare, ms, bellek, puan = map(int, m.groups())
+        fps = kare * 1000 / ms
+        vm.denetle(f"kare hızı {fps:.1f}/sn", fps >= 55, f"{kare} kare {ms} ms")
+        vm.denetle(f"bellek artışı {bellek} bayt", bellek < 200 * 1024, "sınır 200 KB")
+        vm.denetle(f"yem yeniyor (puan {puan})", puan > 0, "puan 0")
+
+
 def acilis(vm):
     pass
 
@@ -455,7 +471,7 @@ def run(name, fn):
 
 
 # Her grup ayrı makinede ve aynı anda; "acilis" kopyaları açılışın kararlılığını yoklar.
-jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses), ("kalici", kalici)]
+jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses), ("kalici", kalici), ("oyun", oyun)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
