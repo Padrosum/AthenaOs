@@ -21,14 +21,12 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 - Kabuk komutları: `Clear Color History Ver Date Uptime Mem Tree Find Write Append Cp Mv Rm Hex`.
 - holyp'de gösterici, dizi ve sınıf alanlarında işaret ve `F64` düzeltmesi.
 
-## Sıradakiler
-
 ### 0.2 Kalıcı dosyalar
-Şu an her şey kapanınca siliniyor; en büyük eksik bu.
-- PCI taraması, önce virtio-blk (QEMU'da en güvenilir yol), sonra AHCI/NVMe.
-- Diskte FAT32: aynı USB belleği Linux da okur. RedSea sonraya kalır.
-- Yazma yalnız RustTemple'ın kendi oluşturduğu ya da kullanıcının açıkça seçtiği bölüme yapılır.
-- **Bitti:** `/Home`'a yazılan dosya yeniden başlatınca duruyor; Linux aynı bölümü hatasız okuyor.
+- PCI taraması ve virtio-blk sürücüsü.
+- FAT32: `RUSTTEMPLE` etiketli birim `/Home` olur, Linux da aynı bölümü okur. Öteki birimlere yazılmaz.
+- `DskInfo` ve `Sync` komutları; `tools/disk.sh` ile disk imajı.
+
+## Sıradakiler
 
 ### 0.3 Editör
 - `Ed("/Home/Oyun.HC");`: tam ekran düzenleme, kaydetme, arama, geri alma.
@@ -56,6 +54,8 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 - USB klavye ve fare (xHCI + HID). Yeni makinelerde bunsuz yazı yazılamaz.
 - HD Audio: yeni bilgisayarlarda PC hoparlörü yok; `ses.rs` arkasına takılır.
 - ACPI ile kapatma, farklı ekran kipleri.
+- Gerçek diskler: AHCI, NVMe ve USB bellek; 0.2'de yalnız virtio-blk var.
+- RedSea dosya sistemi; 0.2'de yalnız FAT32 var.
 - **Bitti:** ISO USB bellekten en az iki farklı bilgisayarda açılıyor, yazılıyor ve kapanıyor.
 
 ### 1.0

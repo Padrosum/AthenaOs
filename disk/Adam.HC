@@ -5,7 +5,7 @@
 
 U0 Clear() { Cls; }
 
-U0 Ver() { "RustTemple 0.1.1, HolyP 1.10 Veronica\n"; }
+U0 Ver() { "RustTemple 0.2.0, HolyP 1.10 Veronica\n"; }
 
 U0 Uptime()
 {
@@ -114,14 +114,16 @@ U0 Help()
   "$FG,5$Sistem$FG$   Ver;  Date;  Uptime;  Mem;  KbdUS(1);  Reboot;  ShutDown;\n";
   "$FG,5$Dosya$FG$    Ls(\"/Demo\");  Tree;  Find(\"*.HC\");  Type(d);  Hex(d);\n";
   "         Write(d,yazı);  Append(d,yazı);  Cp(d,d2);  Mv(d,d2);  Rm(d);\n";
+  "$FG,5$Disk$FG$     DskInfo;  Sync;\n";
   "$FG,5$Müzik$FG$    Play(\"4qCDEFGAB5C\");  Tempo(150);  PlayWait;  PlayStop;  Mute(1);\n";
   "$FG,5$Efekt$FG$    Beep;  Coin;  Jump;  Laser;  Boom;  Error;\n";
   "         Sweep(hz1,hz2,ms);  Snd(hz);\n";
   "$FG,5$Çizim$FG$    GrPlot GrLine GrRect GrCircle GrPrint GrCls GrFlip\n";
   "$FG,5$Girdi$FG$    KeyGet KeyScan KeyDown MsX MsY MsBtn\n\n";
-  "Dosyalar RAM'dedir, kapanınca silinir. Ctrl+Alt+C programı ve müziği keser,\n";
-  "PgUp/PgDn ekranı kaydırır.\n";
+  "RUSTTEMPLE etiketli virtio disk varsa /Home kalıcıdır; kalan her şey RAM'de,\n";
+  "kapanınca sıfırlanır. Ctrl+Alt+C programı ve müziği keser, PgUp/PgDn ekranı\n";
+  "kaydırır.\n";
 }
 
-"$FG,4$RustTemple 0.1.1$FG$  Rust çekirdeği, HolyP 1.10 (Veronica)\n";
+"$FG,4$RustTemple 0.2.0$FG$  Rust çekirdeği, HolyP 1.10 (Veronica)\n";
 "Terry A. Davis'in TempleOS'una saygıyla. Yardım için $FG,5$Help;$FG$ yaz.\n\n";

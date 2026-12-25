@@ -8,11 +8,35 @@ TempleOS'tan esinlenen, Rust ile sıfırdan yazılmış küçük bir işletim si
 
 ```bash
 rustup target add x86_64-unknown-uefi
-tools/calistir.sh      # derler, QEMU'da açar
+tools/calistir.sh      # derler, QEMU'da açar; disk imajı yoksa oluşturup bağlar
 tools/iso.sh           # dist/RustTemple.iso
 ```
 
 QEMU, OVMF (edk2), mtools, dosfstools ve xorriso gerekir.
+
+## Kalıcı dosyalar
+
+virtio diskteki, etiketi tam olarak `RUSTTEMPLE` olan ilk FAT32 birimi `/Home` olur. `/Home`'a
+yazılan dosya, komut kabuğa döndüğünde diske yazılmıştır. `/Home` dışındaki her şey RAM diskte kalır,
+kapanınca eski hâline döner. Öteki birimlere hiç yazılmaz. Böyle bir disk yoksa her şey RAM'dedir.
+
+```c
+DskInfo;               // birim etiketi, boyut, boş alan; disk yoksa dosyalar RAM'de der
+Sync;
+```
+
+```bash
+tools/disk.sh                      # target/home.img, 256 MB; var olan dosyanın üstüne yazmaz
+tools/disk.sh yedek.img 512        # dosya ve MB cinsinden boyut
+```
+
+RustTemple kapalıyken Linux aynı bölümü okuyup yazabilir. Bölüm 2048. sektörde, yani 1048576.
+baytta başlar:
+
+```bash
+mcopy -i target/home.img@@1048576 ::/Ad.HC .       # /Home/Ad.HC dosyasını Linux'a al
+mcopy -i target/home.img@@1048576 Ad.HC ::/        # Linux'tan /Home'a koy
+```
 
 ## Ses
 
@@ -42,6 +66,9 @@ tools/qemu_dene.py target/ekran-iso --iso dist/RustTemple.iso
 | `kernel/` | Açılış, kesmeler, klavye/fare, ekran, kabuk, HolyC'ye açılan işlevler (`api.rs`) |
 | `crates/holyp/` | HolyP'nin çekirdek kopyası; farklar `DEGISIKLIKLER.md` içinde |
 | `crates/hstd/` | holyp'nin gördüğü `std`: RAM disk, konsol, saat |
+| `crates/blok/` | Blok aygıtı arayüzü, MBR ve GPT bölüm tabloları |
+| `crates/fat/` | FAT32, uzun adlar dahil |
+| `kernel/src/{pci,virtio,disk}.rs` | PCI taraması, virtio-blk sürücüsü, `/Home`'u bağlayan kod |
 | `kernel/src/ses.rs` | Ses modülü: arka planda müzik ve efekt; ses kartı eklenecekse yeri burası |
 | `disk/` | RAM diske gömülen dosyalar; `Adam.HC` açılışta çalışır |
 
@@ -49,7 +76,9 @@ Yeni holyp sürümü: `tools/holyp_yama.py ~/Projects/holyp`.
 
 ## Sınırlar
 
-- Yalnız UEFI. Disk sürücüsü yok: dosyalar RAM'dedir, kapanınca kaybolur.
+- Yalnız UEFI.
+- Disk sürücüsü yalnız virtio-blk'tir (QEMU). Gerçek AHCI, NVMe ve USB diskler henüz desteklenmez.
+- Dosya sistemi yalnız FAT32'dir; kalıcı olan yalnız `/Home`'dur.
 - Klavye ve fare PS/2'dir. USB klavyeli gerçek makinelerde çalışmayabilir; gerçek donanımda denenmedi.
 - Ses PC hoparlörüdür: aynı anda tek nota çıkar, çoğu yeni bilgisayarda hiç yoktur.
 - Tek görev, tek işlemci çekirdeği. HolyC bayt koduyla çalışır, JIT yoktur; satır içi assembly yoktur.
