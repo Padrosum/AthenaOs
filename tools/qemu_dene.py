@@ -1241,6 +1241,25 @@ def belge(vm):
 
 
 def belge2(vm):
+    # Tek başına yazılan sözcükler; `exit` pencereyi kapatır, son pencere kapanınca yenisi açılır.
+    vm.case("clear", "clear", no=["error"])
+    adim(vm, "HELP", lambda: vm.type("HELP;\n"), "[Belge] açıldı: /Doc/Baslangic.DD")
+    vm.shot("b7-ana")
+    adim(vm, "Terry sayfası", lambda: tus(vm, "shift-tab", "ret"), "[Belge] açıldı: /Doc/Terry.DD")
+    vm.shot("b8-terry")
+    adim(vm, "Terry'nin ezgisi", lambda: tus(vm, "tab", "ret"), "[Belge] Çalıştırıldı")
+    time.sleep(1.5)
+    vm.shot("b9-tapinak")
+    tus(vm, "spc")
+    time.sleep(0.3)
+    adim(vm, "tapınak kapandı", lambda: tus(vm, "spc"), "/> ")
+    adim(vm, "exit pencereyi kapatır", lambda: vm.type("exit\n"), no=["error"])
+    time.sleep(0.4)
+    tus(vm, "esc")
+    vm.case("exit'ten sonra kabuk", "I64 kalan = 7;", no=["error"])
+    vm.case("ilk pencere duruyor", "kalan;", "ans=7")
+    adim(vm, "son pencerede exit", lambda: vm.type("exit\n"), "/> ")
+    vm.case("yeni oturum", "kalan;", "undefined")
     # Esc sormadan kapatır; açılan uçbirimi de kapatıp ilk kabuğa dön.
     adim(vm, "belge açılıyor", lambda: vm.type('DocOpen("/Doc/Dersler.DD");\n'), "[Belge] açıldı: /Doc/Dersler.DD")
     tus(vm, "esc")

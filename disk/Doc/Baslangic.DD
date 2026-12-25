@@ -1,6 +1,7 @@
 $TX+CX,"RustTemple"$
+$TX+CX,"Alihan (Padros) yazdı"$
 
-Açılınca karşında bir programlama ortamı bulursun. Yazdığın her satır $FG,4$HolyC$FG$ dilinde derlenir ve hemen çalışır. HolyC, TempleOS'un dilidir.
+Açılınca karşında bir programlama ortamı bulursun. Yazdığın her satır $FG,4$HolyP$FG$ ile derlenir ve hemen çalışır. HolyP, Alihan'ın Rust ile yazdığı dildir; TempleOS'un dili HolyC'yi sürdürür.
 
 $FG,5$Hemen dene$FG$
 Kabukta şunu yaz ve Enter'a bas:
@@ -10,7 +11,7 @@ Bir örnek oyun: $BT,"Yılan",LM="#include \"/Demo/Yilan.HC\";"$  $LK,"kodunu ok
 Takılan bir programı $FG,4$Ctrl+Alt+C$FG$ keser.
 
 $FG,5$Programlamayı öğren$FG$
-Hiç kod yazmadıysan buradan başla: $LK,"HolyC dersleri",A="FI:/Doc/Dersler.DD"$
+Hiç kod yazmadıysan buradan başla: $LK,"HolyP dersleri",A="FI:/Doc/Dersler.DD"$
 On kısa ders var. Sonunda kendi oyununu yazmış olursun.
 
 $FG,5$Kılavuz$FG$
@@ -19,3 +20,5 @@ $FG,5$Kılavuz$FG$
   $LK,"Editör",A="FI:/Doc/Editor.DD"$
   $LK,"Ses ve müzik",A="FI:/Doc/Ses.DD"$
   $LK,"Çizim, klavye ve fare",A="FI:/Doc/Cizim.DD"$
+
+Bu sistem $LK,"Terry A. Davis",A="FI:/Doc/Terry.DD"$'in TempleOS'una saygıyla yazıldı.

@@ -1,10 +1,12 @@
 $TX+CX,"Kabuk ve dosyalar"$
 
-Kabuk, komut yazdığın yerdir. Komutlar HolyC işlevleridir: her satır derlenip çalışır. Parametresi olmayan ya da hepsi isteğe bağlı olan işlev parantezsiz çağrılır. Tanımladığın değişken ve işlevler kabukta kalır.
+Kabuk, komut yazdığın yerdir. Komutlar HolyP işlevleridir: her satır derlenip çalışır. Parametresi olmayan ya da hepsi isteğe bağlı olan işlev parantezsiz çağrılır. Tanımladığın değişken ve işlevler kabukta kalır.
 
 Parantez ya da süslü parantez açık kalırsa $FG,4$..$FG$ istemi çıkar; yazmayı sürdür.
 
 $FG,5$Tuşlar$FG$
+Tek başına yazılan $FG,4$help$FG$, $FG,4$clear$FG$, $FG,4$shutdown$FG$ ve $FG,4$exit$FG$ küçük harfle ve noktalı virgülsüz de anlaşılır. $FG,4$exit$FG$ pencereyi kapatır.
+
   Yukarı, aşağı ok   önceki komutlar
   Sol, sağ, Home, End, Delete   satırı düzenle
   Esc                satırı sil
@@ -16,7 +18,7 @@ $FG,5$Tuşlar$FG$
 Fareyle sol düğmeyi sürükleyerek uçbirimden metin seçilir; üst ya da alt kenara çekmek ekranı kaydırır, düz tıklama seçimi siler. Pano editörle ortaktır.
 
 $FG,5$Pencereler$FG$ $AN,"pencere"$
-Her pencerenin kendi HolyC oturumu, yazısı, geçmişi ve çizimi vardır. Biri takılsa da ötekiler çalışır. En çok 8 pencere açılır. İkinci pencere açılınca ekran ikiye bölünür.
+Her pencerenin kendi HolyP oturumu, yazısı, geçmişi ve çizimi vardır. Biri takılsa da ötekiler çalışır. En çok 8 pencere açılır. İkinci pencere açılınca ekran ikiye bölünür.
 
   Ctrl+Alt+T         yeni uçbirim
   Alt+Tab            sonraki pencere (Ctrl+Alt+Tab da olur)
