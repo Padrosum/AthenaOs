@@ -56,6 +56,7 @@ const SENSE_ILLEGAL_REQUEST: u8 = 0x05;
 const SENSE_UNIT_ATTENTION: u8 = 0x06;
 const SENSE_DATA_PROTECT: u8 = 0x07;
 const ASC_INVALID_COMMAND: u8 = 0x20;
+const ASC_INVALID_FIELD: u8 = 0x24;
 const ASC_BUS_RESET: u8 = 0x29;
 const ASC_MEDIUM_NOT_PRESENT: u8 = 0x3A;
 
@@ -378,12 +379,9 @@ impl<B: Bulk> Transport<B> {
                     }
                     return Ok(Outcome::Ok(expected));
                 }
-                let valid = transferred.min(expected - residue);
-                if transferred.saturating_add(residue) != expected {
-                    let _ = self.reset_recovery();
-                    return Err(BotError::Protocol);
-                }
-                Ok(Outcome::Ok(valid))
+                // Kısa yanıtta kalanı 0 bildiren bellekler var; geçerli veri ikisinin küçüğüdür ve
+                // çağıran tam boyu ayrıca denetler.
+                Ok(Outcome::Ok(transferred.min(expected - residue)))
             }
             CSW_FAILED => {
                 if residue > expected {
@@ -793,14 +791,16 @@ impl<B: Bulk> BlockDev for Lun<B> {
         if self.read_only {
             return Ok(());
         }
-        let cdb = [OP_SYNC_CACHE_10; 10];
+        // LBA 0, blok sayısı 0: bütün ortam.
+        let cdb = [OP_SYNC_CACHE_10, 0, 0, 0, 0, 0, 0, 0, 0, 0];
         let mut t = self.transport.borrow_mut();
         let ok = match t.cmd_none(self.lun, &cdb, FLUSH_TIMEOUT_MS) {
             Ok(Outcome::Ok(_)) => true,
             Ok(Outcome::CheckCondition) => match t.request_sense(self.lun) {
-                // Birçok USB bellek SYNCHRONIZE CACHE komutunu "geçersiz komut" diye reddeder.
+                // Birçok USB bellek SYNCHRONIZE CACHE komutunu tanımaz; Linux da bu ikisini hata saymaz.
                 Ok(Some(s))
-                    if s.key == SENSE_ILLEGAL_REQUEST && s.asc == ASC_INVALID_COMMAND =>
+                    if s.key == SENSE_ILLEGAL_REQUEST
+                        && matches!(s.asc, ASC_INVALID_COMMAND | ASC_INVALID_FIELD) =>
                 {
                     true
                 }

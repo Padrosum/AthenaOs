@@ -399,6 +399,7 @@ impl SharedState {
             0x35 => {
                 // SYNCHRONIZE CACHE (10)
                 l.sync_count += 1;
+                assert_eq!(p.cdb[1..10], [0; 9], "bütün ortam: LBA 0, sayı 0, IMMED 0");
                 match l.sync_behavior {
                     SyncBehavior::Ok => p.csw = make_csw(p.tag, 0, 0x00),
                     SyncBehavior::InvalidCommand => {
@@ -853,11 +854,13 @@ fn short_data_bad_tag_sig_phase_error_and_residue() {
     state.borrow_mut().faults.push_back(Fault::ShortIn { len: 256, residue: 256, status: 0 });
     assert_eq!(dev.read(0, &mut buf), Err(Error::Io));
 
-    // Kısa okuma + tutarsız residue -> Reset Recovery.
+    // Kısa okuma, kalan 0 bildirilmiş: veri kabul edilmez, okuma yinelenir; sıfırlama gerekmez.
     let r = state.borrow().resets;
     state.borrow_mut().faults.push_back(Fault::ShortIn { len: 256, residue: 0, status: 0 });
-    dev.read(0, &mut buf).unwrap(); // kurtarma sonrası ikinci okuma geçer
-    assert_eq!(state.borrow().resets, r + 1);
+    buf.fill(0xEE);
+    dev.read(0, &mut buf).unwrap();
+    assert_eq!(&buf[..], &state.borrow().luns[0].data[&0][..512]);
+    assert_eq!(state.borrow().resets, r);
 
     // Yazmada sıfır olmayan residue -> hata.
     state.borrow_mut().faults.push_back(Fault::BadResidue(64));
