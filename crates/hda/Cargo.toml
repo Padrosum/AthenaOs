@@ -1,0 +1,8 @@
+[package]
+name = "hda-kodek"
+description = "HD Audio codec'inde çıkış yollarını kurar ve kare dalga üretir"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
