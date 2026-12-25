@@ -23,7 +23,7 @@ Kabukta $FG,19$ls$FG$ listeler, $FG,19$cd Demo$FG$ klasöre girer, $FG,19$cat Fi
 $FG,18$Kılavuz$FG$
   $LK,"Kabuk ve dosyalar",A="FI:/Doc/Kabuk.DD"$
   $LK,"Kalıcı klasör /Home",A="FI:/Doc/Home.DD"$
-  $LK,"Editör",A="FI:/Doc/Editor.DD"$
+  $LK,"Editör",A="FI:/Doc/Editor.DD"$  $LK,"pvim (Vim benzeri)",A="FI:/Doc/Pvim.DD"$
   $LK,"Ses ve müzik",A="FI:/Doc/Ses.DD"$
   $LK,"Çizim, klavye ve fare",A="FI:/Doc/Cizim.DD"$
 

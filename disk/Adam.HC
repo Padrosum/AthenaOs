@@ -123,6 +123,37 @@ I64 Spawn(U8 *src = "", U8 *title = "") { return WinOpen(src, title); }
 // Kendi penceresinde açılır; adsız çağrı /Home/Adsiz.HC dosyasını açar.
 U0 Ed(U8 *file = "") { EdOpen(file); }
 
+// Vim benzeri editörü yeni pencerede açar; çıkınca pencere kendini kapatır.
+U0 Pvim(U8 *file = "")
+{
+  if (!file) file = "";
+  I64 i, n = StrLen(file), k = 0;
+  U8 *kac = MAlloc(n * 2 + 1);
+  for (i = 0; i < n; i++) {
+    U8 c = file[i];
+    if (c == '"' || c == '\\') {
+      kac[k++] = '\\';
+      kac[k++] = c;
+    } else if (c == '$') {
+      kac[k++] = '$';
+      kac[k++] = '$';
+    } else if (c == '\n') {
+      kac[k++] = '\\';
+      kac[k++] = 'n';
+    } else if (c == '\r') {
+      kac[k++] = '\\';
+      kac[k++] = 'r';
+    } else {
+      kac[k++] = c;
+    }
+  }
+  kac[k] = 0;
+  U8 *src = StrPrint("#include \"/Pvim.HC\"\nPvBaslat(\"%s\", 1);\nWinClose;", kac);
+  WinOpen(src, "pvim");
+  Free(kac);
+  Free(src);
+}
+
 // TempleOS diskindeki dosyaları kopyalar; diske yazmaz.
 U0 RedSea(U8 *dir = "/TempleOS") { "%d dosya %s klasörüne kopyalandı.\n", RsCopy(dir), dir; }
 
