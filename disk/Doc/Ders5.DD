@@ -1,0 +1,43 @@
+$TX+CX,"Ders 5: İşlevler"$
+
+İşlev, ad verdiğin bir buyruk öbeğidir. Bir kez yazarsın, istediğin kadar çağırırsın. $FG,4$U0$FG$ "geriye bir şey vermez" demektir:
+$HL,1$  U0 Selam()
+  {
+    "Selam!\n";
+  }
+  Selam;
+  Selam;$HL,0$
+Parametresi olmayan işlev parantezsiz de çağrılır.
+
+İşleve bilgi verebilirsin. Parantezdekilere parametre denir. $FG,4$return$FG$ sonucu geri verir:
+$HL,1$  I64 Topla(I64 a, I64 b)
+  {
+    return a + b;
+  }
+  "%d\n", Topla(3, 4);$HL,0$
+İşlevin içinde açılan değişken yalnız orada yaşar. Dışarıda açılanı işlevler de görür.
+
+Parametreye baştan bir değer verebilirsin. Verilmezse o değer kullanılır:
+$HL,1$  U0 Merhaba(U8 *ad = "dünya")
+  {
+    "Merhaba %s!\n", ad;
+  }
+  Merhaba;
+  Merhaba("Ada");$HL,0$
+
+$BT,"Çalıştır",LM="#include \"/Demo/Ders/Ders5.HC\";"$  $LK,"Kodu aç",A="FA:/Demo/Ders/Ders5.HC"$
+
+$FG,5$Alıştırma$FG$
+İki sayıdan büyüğünü geri veren $FG,4$Buyuk$FG$ işlevini yaz.
+$TR,"Bir çözüm"$
+$ID,2$
+$HL,1$I64 Buyuk(I64 a, I64 b)
+{
+  if (a > b)
+    return a;
+  return b;
+}
+"%d\n", Buyuk(8, 13);$HL,0$
+$ID,-2$
+
+$LK,"Sonraki: Diziler ve yazılar",A="FI:/Doc/Ders6.DD"$  $LK,"Önceki",A="FI:/Doc/Ders4.DD"$

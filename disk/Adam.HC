@@ -136,7 +136,7 @@ U0 HelpText()
   "$FG,5$Pencere$FG$  Spawn(komut);  WinTitle(ad);  WinMax(1);  WinW  WinH  TaskRep;  Kill(no);\n";
   "         Ctrl+Alt ile T yeni, X kapat, F tam pencere, C programı kes; Alt+Tab sonraki\n";
   "$FG,5$Oyun$FG$     #include \"Yilan.HC\"\n\n";
-  "RUSTTEMPLE etiketli virtio disk varsa /Home kalıcıdır; kalan her şey RAM'de,\n";
+  "RUSTTEMPLE etiketli disk ya da USB bellek varsa /Home kalıcıdır; ötekiler RAM'de,\n";
   "kapanınca sıfırlanır. Ctrl+Alt+C programı ve müziğini keser, PgUp/PgDn ekranı\n";
   "kaydırır.\n";
 }

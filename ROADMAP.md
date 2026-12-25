@@ -47,6 +47,7 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 ### 0.6 DolDoc
 - Renk, bağlantı, düğme, ağaç kodları; editör ve kabuk aynı belgeyi gösterir.
 - Yardım sayfaları bağlantılı belgelere dönüşür.
+- Yazıldı: `Help;`, belge penceresi ve kılavuz; editörde `.DD` dosyasında F5 belgeyi gösterir.
 - **Bitti:** `Help;` tıklanabilir bir belge açıyor.
 
 ### 0.7 Gerçek bilgisayar

@@ -210,10 +210,10 @@ def dosya(vm):
     vm.case("prelude işlevi", 'Str2I64("77")', "ans=77")
     vm.case("fib", '#include "Fib.HC"', "987 1597 2584 4181 6765")
     vm.case("fib ikinci kez", '#include "Fib.HC"', "4181 6765", no=["error"])
-    vm.case("ls", 'Ls("/Demo");', "Cizgi.HC\nFib.HC")
+    vm.case("ls", 'Ls("/Demo");', "Cizgi.HC\nDers\nFib.HC")
     vm.case("dosya", 'FileWrite("/Home/a.txt","selam",5); Type("/Home/a.txt");', "selam\n")
     vm.case("getS", 'U8 *s = GetS; "<%s>\\n", s;\nsoru', "<soru>")
-    vm.case("help", "Help;", "Ctrl+Alt+C")
+    vm.case("help", "HelpText;", "Ctrl+Alt+C")
     vm.shot("2-kabuk")
 
 
@@ -280,7 +280,7 @@ def komutlar(vm):
     vm.case("F64 dizi", 'F64 v[2]; v[1]=2.5; "%.2f\\n", v[1]*2;', "5.00")
     vm.case("Color hatalı", "Color(3,3);", "iki farklı renk")
     vm.case("Color", "Color(14,1);", no=["error"])
-    vm.case("Help", "Help;", "PgUp/PgDn")
+    vm.case("Help", "HelpText;", "PgUp/PgDn")
     vm.shot("5-tema")
     vm.case("Color geri", "Color(1,15);", no=["error"])
 
@@ -1191,7 +1191,7 @@ def belge(vm):
     # Biçimin bütün kodları tools/deneme.DD'de; sistemde kalmasın diye her sınamada yazılır.
     dd = (pathlib.Path(__file__).parent / "deneme.DD").read_text().splitlines()
     for i, s in enumerate(dd):
-        s = s.replace("\\", "\\\\").replace('"', '\\"')
+        s = s.replace("\\", "\\\\").replace('"', '\\"').replace("$", "$$")
         vm.type(f'{"Append" if i else "Write"}("/Doc/Deneme.DD", "{s}\\n");\n')
     vm.case("deneme belgesi yazıldı", '"%d\\n", FileSize("/Doc/Deneme.DD");', f"{len(chr(10).join(dd).encode()) + 1}\n")
     # /Doc/Deneme.DD ile belge penceresi: açma, klavye/fare bağlantıları, geri, düğme,
@@ -1236,20 +1236,24 @@ def belge(vm):
     vm.shot("b4-boyut")
     adim(vm, "boyutlandırma sonrası arama", lambda: (tus(vm, "home"), vm.type("/ışık\n")), "[Belge] Bulundu: satır ")
 
-    # Esc sormadan kapatır; açılan uçbirimi de kapatıp ilk kabuğa dön.
     tus(vm, "esc")
-    tus(vm, KAPAT)
+    vm.case("Type .DD hâlâ çalışır", 'Type("/Doc/Deneme.DD");', "Alt bölüm: çapa hedefi burada.")
+
+
+def belge2(vm):
+    # Esc sormadan kapatır; açılan uçbirimi de kapatıp ilk kabuğa dön.
+    adim(vm, "belge açılıyor", lambda: vm.type('DocOpen("/Doc/Dersler.DD");\n'), "[Belge] açıldı: /Doc/Dersler.DD")
+    tus(vm, "esc")
     vm.case("belge kapandı", "2+3", "ans=5")
     vm.case("olmayan dosya DocOpen", 'DocOpen("/Doc/Yok.DD");', "DocOpen: Dosya yok")
     vm.case("ikili dosya DocOpen", 'U8 *b=MAlloc(4); b[0]=0xFF; b[1]=0; FileWrite("/Home/ikili.bin",b,4); DocOpen("/Home/ikili.bin");',
             "Metin dosyası değil")
-    vm.case("Type .DD hâlâ çalışır", 'Type("/Doc/Deneme.DD");', "Alt bölüm: çapa hedefi burada.")
 
     # Editörde F5 .DD dosyasını belge olarak açar; başka belgeye geçip geri döner, F5 yeniden yükler.
-    vm.case("test belgesi", 'Write("/Home/Test.DD", "$LK,\\"Deneme\\",A=\\"FI:/Doc/Deneme.DD\\"$\\n");', no=["error"])
+    vm.case("test belgesi", 'Write("/Home/Test.DD", "$LK,\\"Deneme\\",A=\\"FI:/Doc/Ses.DD\\"$\\n");', no=["error"])
     adim(vm, "editör F5 belge açar", lambda: (vm.type('Ed("/Home/Test.DD");\n'), time.sleep(0.3), tus(vm, "f5")),
          "[Belge] açıldı: /Home/Test.DD")
-    adim(vm, "başka belgeye bağlantı", lambda: tus(vm, "tab", "ret"), "[Belge] açıldı: /Doc/Deneme.DD")
+    adim(vm, "başka belgeye bağlantı", lambda: tus(vm, "tab", "ret"), "[Belge] açıldı: /Doc/Ses.DD")
     adim(vm, "başka belgeden geri", lambda: tus(vm, "backspace"), "[Belge] geri: /Home/Test.DD")
     tus(vm, SONRA, SONRA)  # [Kabuk, Editör, Belge] -> Editör öne
     adim(vm, "editör F5 yeniden yükler", lambda: (vm.type("ek satır\n"), tus(vm, "f5")),
@@ -1269,9 +1273,159 @@ def belge(vm):
     vm.case("Help sonrası kabuk", "1+1", "ans=2")
 
 
+# Belge kodları: `$$` ya da tek satırda `$KOD$` (tırnak içinde `$` yalnız `$$` olarak).
+DD_KOD = re.compile(r'\$\$|\$((?:"(?:\\.|\$\$|[^"\\$])*"|[^"$\n])+)\$')
+DD_AD = re.compile(r'(FG(,\d+)?|BG(,\d+)?|UL,[01]|ID,-?\d+|HL,[01]|TX\+CX,".*"|AN,".*"|TR(\+UC)?,".*"'
+                   r'|LK,".*",A=".*"|(BT|MA),".*",LM=".*")$')
+
+
+def dd_coz(yazi):
+    return re.sub(r'\\(.)|\$\$', lambda m: "$" if m[1] is None else {"n": "\n"}.get(m[1], m[1]), yazi)
+
+
+def dd_tara(r, kok):
+    """Bütün sayfaları denetler; çalıştırılacak (ad, kaynak) listesini döndürür."""
+    kodlar, sayfalar = [], {p: p.read_text() for p in sorted((kok / "Doc").glob("*.DD"))}
+    for p, metin in sayfalar.items():
+        hata, blok, girinti, hl = [], None, 0, 0
+        for no, satir in enumerate(metin.split("\n"), 1):
+            yer, gorunen, bas = f"{p.name}:{no}", "", 0
+            if "$" in DD_KOD.sub("", satir):
+                hata.append(f"{no}: kapanmayan $")
+            for m in list(DD_KOD.finditer(satir)) + [None]:
+                parca = satir[bas:m.start() if m else len(satir)]
+                gorunen += parca
+                if blok is not None:
+                    blok += parca
+                if not m:
+                    break
+                bas, kod = m.end(), m[1]
+                if kod is None:
+                    gorunen += "$"
+                    if blok is not None:
+                        blok += "$"
+                    continue
+                if not DD_AD.match(kod):
+                    hata.append(f"{no}: bilinmeyen kod {kod!r}")
+                if kod == "HL,1":
+                    blok, hl = "", no
+                elif kod == "HL,0":
+                    if blok is None:
+                        hata.append(f"{no}: açılmamış HL")
+                    else:
+                        kodlar.append((f"{p.name}:{hl}", blok))
+                    blok = None
+                elif kod.startswith("ID,"):
+                    girinti += int(kod[3:])
+                elif kod.split(",")[0] in ("LK", "BT", "MA"):
+                    tirnak = re.findall(r'"((?:\\.|\$\$|[^"\\$])*)"', kod)
+                    gorunen += dd_coz(tirnak[0])
+                    hedef = dd_coz(tirnak[1])
+                    if not kod.startswith("LK"):
+                        kodlar.append((yer, hedef))
+                        continue
+                    tur, _, yol = hedef.partition(":")
+                    yol, _, capa = yol.partition(",")
+                    dosya = kok / yol.lstrip("/")
+                    if tur not in ("FI", "FA") or not dosya.is_file():
+                        hata.append(f"{no}: hedef yok {hedef}")
+                    elif capa and f'$AN,"{capa}"$' not in dosya.read_text():
+                        hata.append(f"{no}: çapa yok {hedef}")
+            if blok is not None:
+                blok += "\n"
+                if len(gorunen) > 78:
+                    hata.append(f"{no}: kod satırı {len(gorunen)} sütun")
+        if blok is not None or girinti:
+            hata.append(f"kapanmayan HL ya da ID ({girinti})")
+        r.denetle(f"belge {p.name}", not hata, "; ".join(hata))
+    # Çekirdeğin ve Adam.HC'nin her işlevi kılavuzda geçmeli.
+    adlar = re.findall(r'^    "(\w+)", \d', (ROOT / "kernel/src/api.rs").read_text(), re.M)
+    for f in ("Adam.HC", "Lib/Ses.HC"):
+        adlar += re.findall(r"^U0 (\w+)\(", (kok / f).read_text(), re.M)
+    hepsi = "".join(sayfalar.values())
+    eksik = [a for a in adlar if not re.search(rf"\b{a}\b", hepsi)]
+    r.denetle(f"{len(adlar)} işlevin hepsi kılavuzda", not eksik, eksik)
+    return kodlar
+
+
+# Hatasız çalışmak yetmez: yanlış değer yazan program da yakalansın.
+DERS_CIKTI = {"Ders1.HC": "Virgüllü bölme: 3.33", "Ders4.HC": "7 x 10 = 70", "Ders5.HC": "5'in karesi 25",
+              "Ders6.HC": "kiraz: 12 lira\nToplam: 25 lira", "Ders9.HC": "Bitti."}
+
+
+def ders(r):
+    """Kılavuz ve dersler: bağlantılar, kodlar; her örnek, düğme ve ders programı hatasız çalışır."""
+    kok = ROOT / "disk"
+    kodlar = dd_tara(r, kok)
+    kodlar += [(p.name, f'#include "/Demo/Ders/{p.name}"') for p in sorted((kok / "Demo/Ders").glob("*.HC"))]
+    with tempfile.TemporaryDirectory(prefix="rt-ders-") as d:
+        d = pathlib.Path(d)
+        # Süre için kaynaklar üç makineye sırayla paylaştırılır; her biri kendi diskiyle aynı anda çalışır.
+        parcalar = [Rapor(f"ders{i + 1}") for i in range(3)]
+        with concurrent.futures.ThreadPoolExecutor(len(parcalar)) as ex:
+            isler = [ex.submit(ders_parca, p, d, list(enumerate(kodlar))[i::3], i == 0) for i, p in enumerate(parcalar)]
+            for p, f in zip(parcalar, isler):
+                f.result()
+                r.fails += p.fails
+                r.lines += p.lines
+
+
+def ders_parca(r, d, kodlar, oyun_da):
+    img = d / f"{r.name}.img"
+    part = yeni_disk(img, "64")
+    for i, (_, kaynak) in kodlar:
+        (d / f"s{i}.HC").write_text(f'{kaynak}\n"SON-{i}\\n";\n')
+    c = linux("mcopy", "-i", part, *[str(d / f"s{i}.HC") for i, _ in kodlar], "::")
+    assert c.returncode == 0, c.stderr
+    with makine(r, f"{r.name}-calistir", img) as vm:
+        for i, (ad, _) in kodlar:
+            start = len(vm.out())
+            vm.type(f'#include "/Home/s{i}.HC"\n')
+            # Tuş bekleyen programlar sırayla boşluk, Enter ve Esc ile bitirilir.
+            tuslar, bitti = ["spc", "ret", "esc"], time.time() + 30
+            son, sonraki = f"SON-{i}\n", time.time() + 0.8
+            cekildi = False
+            while son not in vm.out()[start:] and time.time() < bitti:
+                if "error: " in vm.out()[start:]:
+                    break
+                if time.time() > sonraki:
+                    if ad.endswith(".HC") and not cekildi:
+                        vm.shot(f"ders-{ad[:-3]}")
+                        cekildi = True
+                    vm.key(tuslar[0])
+                    tuslar.append(tuslar.pop(0))
+                    sonraki = time.time() + 0.4
+                time.sleep(0.03)
+            ok = son in vm.out()[start:] and "error: " not in vm.out()[start:]
+            ok &= DERS_CIKTI.get(ad, "") in vm.out()[start:]
+            vm.denetle(ad, ok, vm.out()[start:])
+            if not ok:
+                vm.key("ctrl", "alt", "c")
+            time.sleep(0.05)
+            vm.key("esc")  # kalan tuşları siler; açılan editörü kapatır
+            time.sleep(0.05)
+
+        if not oyun_da:
+            return
+
+        # Oyun baştan sona: sepet kayar, üç yıldız kaçınca biter, Esc kabuğa döndürür.
+        def oyna():
+            vm.type('#include "/Demo/Ders/Oyun3.HC"\n')
+            time.sleep(1.5)
+            olay = lambda down: vm("input-send-event", events=[{"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": "right"}}}])
+            olay(True)
+            time.sleep(0.4)
+            olay(False)
+            vm.shot("ders-oyun")
+            time.sleep(9)
+            vm.shot("ders-oyun-bitti")
+            vm.key("esc")
+        vm.check("oyun bitiyor", oyna, "Puanın: ", t=20, no=["error: "])
+
+
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, diskler, usb)
+    kendi = fn in (kalici, diskler, usb, ders)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -1290,7 +1444,8 @@ def run(name, fn):
 jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses), ("kalici", kalici), ("oyun", oyun), ("motor", motor), ("editor", editor), ("pencere", pencere), ("pencere2", pencere2), ("redsea", redsea)]
 jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
-jobs += [("hda", hda), ("belge", belge)]
+jobs += [("hda", hda), ("ders", ders)]
+jobs += [("belge", belge), ("belge2", belge2)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
 with concurrent.futures.ThreadPoolExecutor(len(jobs)) as ex:
