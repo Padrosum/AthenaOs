@@ -20,6 +20,7 @@ U0 Mem()
 {
   "Bellek   %d KB dolu, %d KB toplam\n", MemUsed / 1024, MemTotal / 1024;
   "RAM disk %d bayt\n", DskUsed;
+  "Ekran    %dx%d, %d kat\n", ScrW, ScrH, ScrScale;
 }
 
 // ---- Dosyalar

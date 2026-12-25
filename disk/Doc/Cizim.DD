@@ -35,7 +35,7 @@ $HL,1$  GrRect(20, 20, 40, 40, 4);
   GrCls;$HL,0$
 
 $FG,18$Sprite$FG$
-$FG,19$GrSprite(x, y, en, boy, noktalar, ayna)$FG$ küçük bir resmi çizer. $FG,19$noktalar$FG$ en × boy baytlık dizidir; her bayt bir renktir, 255 saydamdır. $FG,19$ayna$FG$: 0 düz, 1 yatay, 2 dikey, 3 ikisi.
+$FG,19$GrSprite(x, y, en, boy, noktalar, ayna)$FG$ küçük bir resmi çizer. $FG,19$noktalar$FG$ en × boy baytlık dizidir; her bayt bir renktir (0-22), 255 saydamdır. $FG,19$ayna$FG$: 0 düz, 1 yatay, 2 dikey, 3 ikisi.
 $HL,1$  U8 r[4];
   r[0] = 4;   r[1] = 14;
   r[2] = 255; r[3] = 2;

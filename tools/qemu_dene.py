@@ -52,7 +52,7 @@ class Rapor:
 class Vm(Rapor):
     """Kendi QEMU'su olan bağımsız bir oturum."""
 
-    def __init__(self, name, diskler=(), ek=()):
+    def __init__(self, name, diskler=(), ek=(), kart=("-vga", "std"), bellek="512M", bekle="/> "):
         super().__init__(name)
         self.tmp = tmp = pathlib.Path(tempfile.mkdtemp(prefix=f"rt-{name}-"))
         shutil.copy(str(FW).replace("_CODE", "_VARS"), tmp / "vars.fd")
@@ -68,7 +68,7 @@ class Vm(Rapor):
         self.log = tmp / "serial.log"
         # Disk virtio: OVMF, QEMU 11'in ATA/SATA diskinde çekirdeğe gelmeden takılabiliyor.
         self.q = subprocess.Popen(
-            ["qemu-system-x86_64", "-M", "q35,pcspk-audiodev=ses", "-audiodev", f"wav,id=ses,path={tmp}/ses.wav", "-nodefaults", "-vga", "std", "-m", "512M", *KVM, "-display", "none", "-net", "none",
+            ["qemu-system-x86_64", "-M", "q35,pcspk-audiodev=ses", "-audiodev", f"wav,id=ses,path={tmp}/ses.wav", "-nodefaults", *kart, "-m", bellek, *KVM, "-display", "none", "-net", "none",
              "-drive", f"if=pflash,format=raw,readonly=on,file={FW}",
              "-drive", f"if=pflash,format=raw,file={tmp}/vars.fd", *disk,
              "-serial", f"file:{self.log}", *ek, "-qmp", f"unix:{tmp}/qmp,server=on,wait=off"])
@@ -84,7 +84,7 @@ class Vm(Rapor):
         self("qmp_capabilities")
         t0 = time.time()
         try:
-            self.wait("/> ", t=15 if KVM else 120)
+            self.wait(bekle, t=20 if KVM else 120)
         except AssertionError:
             for c in ("info registers",):
                 self.say(self("human-monitor-command", **{"command-line": c})[:420])
@@ -1187,6 +1187,134 @@ def hda(vm):
             vm.lines += m.lines
 
 
+EKRANLAR = {  # ad: (kart, beklenen en, boy, kat)
+    "1080p": ("VGA,edid=on,xres=1920,yres=1080", 1920, 1080, 2),
+    "4k": ("VGA,vgamem_mb=64,edid=on,xres=3840,yres=2160,xmax=3840,ymax=2160,refresh_rate=50000", 3840, 2160, 4),
+    "genis": ("VGA,vgamem_mb=32,edid=on,xres=2560,yres=1080,xmax=2560", 2560, 1080, 2),
+    "dikey": ("VGA,vgamem_mb=32,edid=on,xres=1440,yres=2560,ymax=2560", 1440, 2560, 2),
+    "bochs": ("bochs-display,edid=on,xres=1366,yres=768", None, None, None),
+}
+
+
+def ekran(r):
+    """Her çözünürlük kendi makinesinde: ölçek, ortalama, kenarlar, renkler. Biri de ekransız."""
+    def biri(ad):
+        kart, en, boy, kat = EKRANLAR[ad]
+        m = Vm.__new__(Vm)
+        try:
+            m.__init__(f"ekran-{ad}", kart=("-device", kart))
+            # Bütün ekranı kaplayan 16 renkli dama; metin satırı kalmasın.
+            m.type('I64 i; GrRect(0,0,640,480,0); for(i=0;i<16;i++) GrRect(i%4*160,i/4*120,160,120,i); Mem; Sleep(1500);\n')
+            m.wait("Ekran    ", 0)
+            w, h, s = map(int, re.search(r"Ekran    (\d+)x(\d+), (\d+) kat", m.out()).groups())
+            time.sleep(0.6)
+            pw, ph, px = ppm(m, "e")
+            m.shot(f"e-{ad}")
+            m.denetle(f"kip {w}x{h}, {s} kat", (w, h) == (pw, ph) and s == min(w // 640, h // 480)
+                      and (en is None or (w, h, s) == (en, boy, kat)), (pw, ph))
+            ox, oy = (w - 640 * s) // 2, (h - 480 * s) // 2
+            nokta = lambda x, y: tuple(px[(y * w + x) * 3:][:3])
+            renk = [0, 0xAA, 0xAA00, 0xAAAA, 0xAA0000, 0xAA00AA, 0xAA5500, 0xAAAAAA,
+                    0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF]
+            # Karelerin iç köşeleri: ölçek ve ortalama bir piksel kaysa komşu renk gelir.
+            yanlis = []
+            for i, c in enumerate(renk):
+                x0, y0 = ox + i % 4 * 160 * s, oy + i // 4 * 120 * s
+                for x in (x0, x0 + 160 * s - 1):
+                    for y in (y0, y0 + 120 * s - 1):
+                        if nokta(x, y) != tuple(c.to_bytes(3, "big")):
+                            yanlis.append((i, x, y, nokta(x, y)))
+            m.denetle("16 renk yerinde", not yanlis, yanlis[:4])
+            satir = lambda y, a, b: px[(y * w + a) * 3:(y * w + b) * 3]
+            kenar = b"".join(satir(y, 0, w) for y in (*range(oy), *range(oy + 480 * s, h)))
+            kenar += b"".join(satir(y, 0, ox) + satir(y, ox + 640 * s, w) for y in range(oy, oy + 480 * s))
+            m.denetle("kenarlar siyah", not any(kenar), len(kenar))
+        except Exception as e:
+            m.fails += 1
+            m.say(f"HATA   {type(e).__name__}: {e}")
+        finally:
+            m.close()
+        return m
+
+    def yok(_):
+        m = Vm.__new__(Vm)
+        try:
+            m.__init__("ekran-yok", kart=(), bekle="uygun bir ekran yok")
+            m.wait("geri dönülüyor", 0)
+            time.sleep(11)
+            m.denetle("ürün yazılımına dönüldü", "PANİ" not in m.out() and "panicked" not in m.out() and m.q.poll() is None, m.out()[-300:])
+        except Exception as e:
+            m.fails += 1
+            m.say(f"HATA   {type(e).__name__}: {e}")
+        finally:
+            m.close()
+        return m
+
+    with concurrent.futures.ThreadPoolExecutor(6) as ex:
+        isler = [ex.submit(biri, ad) for ad in EKRANLAR] + [ex.submit(yok, 0)]
+        for m in [i.result() for i in isler]:
+            r.fails += m.fails
+            r.lines += m.lines
+
+
+def bellek(r):
+    """Programın istediği aşırı bellek o satırda hata olur; öbür pencereler sürer."""
+    def biri(mb):
+        vm = Vm.__new__(Vm)
+        try:
+            vm.__init__(f"bellek-{mb}", bellek=f"{mb}M")
+            HATA = "Bellek yetmiyor"
+            vm.case("dev istek", "U8 *q=MAlloc(1<<40);", HATA, "<repl>:1:")
+            vm.case("dev genişlik", '"%2000000000d\\n", 1;', HATA)
+            vm.case("dev MemSet", "U8 b[8]; MemSet(b,0,1<<40);", HATA)
+            vm.case("dev dizi", "U8 d[5000000000];", "çok büyük")
+            vm.case("dev yerel dizi", "U0 F(){U8 a[1000000000];a[0]=1;} F;", HATA)
+            vm.case("yakalama", 'try { MAlloc(1<<40); } catch { "tut%d\\n", 1; } "son\\n";', "tut1\n", "son\n")
+            # Yanda saniyede on kez yazan pencere hepsi boyunca yaşamalı.
+            vm.type('Spawn("I64 i;while(1){\\"C%d\\\\n\\",i++;Sleep(100);}", "Canlı");\n')
+            time.sleep(0.5)
+            tikla(vm, 100, 20)
+
+            def canli(ad):
+                n = len(vm.out())
+                time.sleep(0.6)
+                vm.denetle(f"öbür pencere yaşıyor: {ad}", re.search(r"C\d+\n", vm.out()[n:]), vm.out()[n:])
+            for ad, satir in (("büyük sızıntı", "while(1) MAlloc(1<<20);"),
+                              ("küçük sızıntı", "while(1) MAlloc(1);"),
+                              ("orta sızıntı", "while(1) MAlloc(5000);"),
+                              ("yakalayan sızıntı", "while(1) { try { while(1) MAlloc(100000); } catch break; } MAlloc(1<<40);"),
+                              ("açık dosya sızıntısı", 'while(1) SysOpen("/S",1);'),
+                              ("büyüyen metin", 'U8 *s="abcdefgh"; while(1) s=StrPrint("%s%s",s,s);'),
+                              ("özyineli çerçeve", "U0 R(I64 n){U8 a[2000000];a[0]=n;R(n+1);} R(0);")):
+                adim(vm, ad, lambda: vm.type(satir + "\n"), HATA, "/> ", t=60)
+                canli(ad)
+            # Dolunca FileWrite -1 döner ya da kopyasına yer bulamayıp hata verir.
+            vm.type('U8 *k=MAlloc(1<<20); I64 j; U8 *q;\n')
+            adim(vm, "dolan RAM disk", lambda: vm.type(
+                'try { for(j=0;FileWrite(StrPrint("/T%d",j),k,1<<20)>0;j++); } catch 1; "durdu%d\\n", j>5;\n'),
+                "durdu1\n", t=60)
+            canli("dolan RAM disk")
+            adim(vm, "doluyken silme", lambda: vm.type('for(j=0;Del(StrPrint("/T%d",j))==0;j++); "sil%d\\n", j>5;\n'),
+                 "sil1\n", t=30)
+            adim(vm, "yer açıldı", lambda: vm.type('q=MAlloc(4<<20); "yer%d\\n", q!=NULL;\n'), "yer1\n")
+            tus(vm, "ctrl-alt-t")
+            adim(vm, "yeni pencere", lambda: vm.type('"yeni%d\\n", 7;\n'), "yeni7\n")
+            adim(vm, "düzenleyici", lambda: vm.type('Ed("Y.HC");\n'), "[Ed] Yeni dosya")
+            vm.shot(f"b-{mb}")
+            vm.denetle("panik yok", "PANİ" not in vm.out(), vm.out()[-400:])
+        except Exception as e:
+            vm.fails += 1
+            vm.say(f"HATA   {type(e).__name__}: {e}")
+        finally:
+            vm.close()
+        return vm
+
+    with concurrent.futures.ThreadPoolExecutor(2) as ex:
+        for m in ex.map(biri, (512, 192)):
+            r.fails += m.fails
+            r.lines += m.lines
+
+
 def belge(vm):
     # Biçimin bütün kodları tools/deneme.DD'de; sistemde kalmasın diye her sınamada yazılır.
     dd = (pathlib.Path(__file__).parent / "deneme.DD").read_text().splitlines()
@@ -1283,8 +1411,8 @@ def belge2(vm):
     vm.case("HelpText", "HelpText;", "Ctrl+Alt+C")
     adim(vm, "Help belge açıyor", lambda: vm.type("Help;\n"), "[Belge] açıldı: /Doc/Baslangic.DD")
     vm.shot("b5-help")
-    # Selam, Ses, Yılan, kodu, Dersler: beşinci öğe ders listesidir.
-    adim(vm, "Help'ten derslere", lambda: tus(vm, *["tab"] * 5, "ret"), "[Belge] açıldı: /Doc/Dersler.DD")
+    # Selam, Ses, Yılan, kodu, Ayarlar, Dersler: altıncı öğe ders listesidir.
+    adim(vm, "Help'ten derslere", lambda: tus(vm, *["tab"] * 6, "ret"), "[Belge] açıldı: /Doc/Dersler.DD")
     adim(vm, "yedinci ders", lambda: tus(vm, *["tab"] * 7, "ret"), "[Belge] açıldı: /Doc/Ders7.DD")
     vm.shot("b6-ders")
     adim(vm, "başa dönüş", lambda: tus(vm, "backspace", "backspace"), "[Belge] geri: /Doc/Baslangic.DD")
@@ -1409,6 +1537,57 @@ def secim(vm):
         time.sleep(0.3)
         tikla(vm, 100, 100, 200, 100)
     vm.check("çizimli MsBtn programı fareyi alıyor", msbtn_cizimli, "gbtn=1\n")
+
+
+def ayarlar(r):
+    """Ayarlar penceresi: çubuk düğmesi, fare, tuşlar, tema renkleri, yeniden açılışta kalıcılık."""
+    with tempfile.TemporaryDirectory(prefix="rt-ayar-") as d:
+        img = pathlib.Path(d) / "home.img"
+        yeni_disk(img)
+        with makine(r, "ayarlar1", img) as vm:
+            vm.shot("y0-bordo")
+            tikla(vm, 500, 3)  # çubuktaki düğme; pencere sağ yarıda, çizimin sol üstü (328, 16)
+            time.sleep(1.2)
+            vm.shot("y1-ayarlar")
+            tikla(vm, 500, 3)  # açıkken yenisini açmaz
+            tus(vm, "down", "ret")
+            time.sleep(0.2)
+            vm.shot("y2-gece")
+            tikla(vm, 328 + 100, 16 + 12)
+            time.sleep(0.2)
+            vm.shot("y3-klavye")
+            tikla(vm, 328 + 60, 16 + 78)  # ABD
+            time.sleep(0.2)
+            vm.shot("y3b-abd")
+            tikla(vm, 328 + 60, 16 + 58)  # Türkçe Q
+            tus(vm, "right")
+            time.sleep(0.2)
+            vm.shot("y4-ses")
+            tus(vm, "right")
+            time.sleep(0.2)
+            vm.shot("y5-sistem")
+            tus(vm, "esc")
+            time.sleep(0.5)
+            vm.case("pencere kapandı, Türkçe seçili", '"k=%d\\n", CfgGet("klavye");', "k=0\n")
+        with makine(r, "ayarlar2", img) as vm:
+            vm.case("tema kalıcı", '"t=%d\\n", CfgGet("tema");', "t=1\n")
+            vm.shot("y6-gece-acilis")
+            vm.case("koyu temada renkler", r'"$$FG,1$$bir $$FG,4$$dört $$FG,5$$beş $$FG,8$$sekiz $$BG,14$$zemin$$BG$$$$FG$$\n";', no=["error"])
+            vm.shot("y7-koyu-renkler")
+            vm.case("dosya", 'Type("/Home/Ayarlar.txt");', "tema=1\n", "klavye=", "ses=1\n")
+            vm.case("yanlış ad", 'CfgSet("yok",1);', "Ayar yok: yok")
+            vm.case("yanlış değer", 'CfgSet("tema",9);', "tema 0-2 arası")
+            vm.case("TempleOS teması", 'CfgSet("tema",2); Clear;', no=["error"])
+            vm.shot("y8-templeos")
+            vm.case("bozuk dosya", 'Write("/Home/Ayarlar.txt","tema=77\\n\\n=\\nses=x\\nabc\\ntema=0\\n");', no=["error"])
+        with makine(r, "ayarlar3", img) as vm:
+            vm.case("bozuk satırlar atlanır", '"t=%d\\n", CfgGet("tema");', "t=0\n")
+            vm.type("ayarlar\n")
+            time.sleep(0.8)
+            vm.type("ayarlar\n")  # pencere tuşları yer, hata vermez
+            tus(vm, "esc")
+            time.sleep(0.4)
+            vm.case("yazarak açılıp kapandı", "TaskRep;", "Uçbirim", no=["Ayarlar", "error"])
 
 
 # Belge kodları: `$$` ya da tek satırda `$KOD$` (tırnak içinde `$` yalnız `$$` olarak).
@@ -1563,7 +1742,7 @@ def ders_parca(r, d, kodlar, oyun_da):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, diskler, usb, ders)
+    kendi = fn in (kalici, diskler, usb, ders, ekran, bellek, ayarlar)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -1582,8 +1761,9 @@ def run(name, fn):
 jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses), ("kalici", kalici), ("oyun", oyun), ("motor", motor), ("editor", editor), ("pencere", pencere), ("pencere2", pencere2), ("redsea", redsea)]
 jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
-jobs += [("hda", hda), ("ders", ders)]
-jobs += [("belge", belge), ("belge2", belge2), ("secim", secim)]
+jobs += [("hda", hda), ("ekran", ekran), ("bellek", bellek)]
+jobs += [("ders", ders)]
+jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
 with concurrent.futures.ThreadPoolExecutor(len(jobs)) as ex:

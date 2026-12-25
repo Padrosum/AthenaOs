@@ -25,7 +25,7 @@ const PALETTE: [u32; 16] = [
 pub const TEXT: u8 = 16;
 pub const GROUND: u8 = 17;
 pub const HEAD: u8 = 18;
-pub const EMPH: u8 = 19;
+// 19: vurgu; yalnız belgeler ve programlar kullanır.
 pub const LINK: u8 = 20;
 pub const BAR_TEXT: u8 = 21;
 pub const BAR: u8 = 22;
@@ -34,7 +34,7 @@ pub const COLORS: u8 = 23;
 
 /// Sırasıyla `TEXT`..`BAR`: bordo, gece, TempleOS.
 pub const THEMES: [[u32; 7]; 3] = [
-    [0x6B0F22, 0xFFF5F2, 0xD01030, 0xB83C0C, 0xA3154F, 0xFFF5F2, 0x7A1026],
+    [0x6B0F22, 0xFFF5F2, 0xD01030, 0xD03A14, 0xA3154F, 0xFFF5F2, 0x7A1026],
     [0xFFD8D2, 0x26060F, 0xFF6B5E, 0xFFB070, 0xFF9EC0, 0xFFE9E5, 0x8C1230],
     [0x0000AA, 0xFFFFFF, 0xAA00AA, 0xAA0000, 0x00AA00, 0xFFFFFF, 0x0000AA],
 ];
@@ -73,13 +73,14 @@ pub struct Fb {
     pub w: usize,
     pub h: usize,
     pub stride: usize,
-    /// Kırmızı düşük baytta mı?
-    pub rgb: bool,
+    /// Kırmızı, yeşil ve mavinin pikseldeki yeri, bit.
+    pub shifts: [u32; 3],
 }
 
 impl Fb {
     fn color(&self, c: u32) -> u32 {
-        if self.rgb { c.swap_bytes() >> 8 } else { c }
+        let [r, g, b] = self.shifts;
+        (c >> 16) << r | (c >> 8 & 0xFF) << g | (c & 0xFF) << b
     }
 }
 
@@ -91,9 +92,9 @@ pub struct Cell {
 }
 
 pub struct Gfx {
-    fb: Fb,
+    pub fb: Fb,
     pal: [u32; 256],
-    scale: usize,
+    pub scale: usize,
     pub cells: Vec<Cell>,
     prev_cells: Vec<Option<Cell>>,
     /// Hücrede çizimi görünen katmanın `present`e verilen dizideki sırası; `NO_LAYER` yalnız metin.
@@ -319,13 +320,13 @@ impl Layer {
             if flip_x {
                 for (i, out) in dst.iter_mut().enumerate() {
                     let c = src[w - 1 - (ox0 + i)];
-                    if c < 16 {
+                    if c < COLORS {
                         *out = c;
                     }
                 }
             } else {
                 for (out, &c) in dst.iter_mut().zip(&src[ox0..ox0 + count]) {
-                    if c < 16 {
+                    if c < COLORS {
                         *out = c;
                     }
                 }
@@ -586,5 +587,7 @@ impl Gfx {
                 }
             }
         }
+        // Birleştirilen yazmalar işlemcide beklemesin.
+        unsafe { core::arch::x86_64::_mm_sfence() };
     }
 }

@@ -53,7 +53,7 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 ### 0.7 Gerçek bilgisayar
 - USB klavye ve fare (xHCI + HID) yazıldı, QEMU'da hub ve tak-çıkar ile sınandı.
 - HD Audio yazıldı, QEMU'da sınandı; gerçek ses kartında denenmedi.
-- Farklı ekran kipleri.
+- Farklı ekran kipleri yazıldı, QEMU'da 1366x768'den 3840x2160'a kadar sınandı.
 - Gerçek diskler: AHCI, NVMe ve USB bellek yazıldı, QEMU'da sınandı.
 - **Bitti:** ISO USB bellekten en az iki farklı bilgisayarda açılıyor, yazılıyor ve kapanıyor.
 

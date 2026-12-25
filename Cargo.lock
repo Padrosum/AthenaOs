@@ -13,6 +13,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
+name = "ayirici"
+version = "0.4.0"
+
+[[package]]
 name = "bit_field"
 version = "0.10.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -166,6 +170,7 @@ name = "rusttemple"
 version = "0.4.0"
 dependencies = [
  "acpi-tablo",
+ "ayirici",
  "blok",
  "doldoc",
  "fat",

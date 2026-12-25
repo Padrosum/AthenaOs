@@ -51,9 +51,10 @@ $HL,1$  Clear;
 $FG,19$Color(yazı, zemin)$FG$ iki farklı renk ister: 0-15 sabit renkler, 16-22 tema renkleri.
 $HL,1$  Color(14, 1);      // lacivert üstüne sarı
   Color(16, 17);     // temaya dön$HL,0$
-$FG,19$Ayarlar;$FG$ renk temasını, klavyeyi ve sesi değiştiren pencereyi açar; üst çubuktaki $FG,19$Ayarlar$FG$ düğmesi de aynı işi görür. Seçimler /Home/Ayarlar.txt dosyasında saklanır. Programdan: $FG,19$CfgGet(ad)$FG$ okur, $FG,19$CfgSet(ad, değer)$FG$ değiştirir ve saklar. Adlar: "tema" (0 bordo, 1 gece bordosu, 2 TempleOS mavisi), "klavye" (0 Türkçe, 1 ABD), "ses" (0 kapalı, 1 açık).
+$FG,19$Ayarlar;$FG$ renk temasını, klavyeyi ve sesi değiştiren pencereyi açar; üst çubuktaki $FG,19$Ayarlar$FG$ düğmesi de aynı işi görür. Seçimler /Home/Ayarlar.txt dosyasında saklanır. Programdan: $FG,19$CfgGet(ad)$FG$ okur, $FG,19$CfgSet(ad, değer)$FG$ değiştirir ve saklar. Adlar: "tema" (0 bordo, 1 gece bordosu, 2 TempleOS mavisi), "klavye" (0 Türkçe, 1 ABD), "ses" (0 kapalı, 1 açık). $FG,19$CfgOpen;$FG$ pencerenin kendisini açar. $FG,19$HomeDsk$FG$ /Home kalıcı bir diskteyse TRUE olur.
 $HL,1$  Ayarlar;
-  "Tema: %d\n", CfgGet("tema");$HL,0$
+  "Tema: %d\n", CfgGet("tema");
+  "Kalıcı disk: %d\n", HomeDsk;$HL,0$
 $FG,19$History;$FG$ yazdığın komutları listeler.
 $HL,1$  History;$HL,0$
 $FG,19$KbdUS(1);$FG$ ABD klavyesine, $FG,19$KbdUS(0);$FG$ Türkçe Q'ya geçer; saklanmaz, kalıcısı Ayarlar'dadır.
@@ -68,6 +69,9 @@ $HL,1$  Date;
 $FG,19$Mem;$FG$ bellek durumunu gösterir. $FG,19$MemUsed$FG$, $FG,19$MemTotal$FG$ ve $FG,19$DskUsed$FG$ aynı sayıları bayt olarak verir.
 $HL,1$  Mem;
   "%d / %d bayt, RAM disk %d\n", MemUsed, MemTotal, DskUsed;$HL,0$
+Belleğin sekizde biri sisteme ayrılıdır. Kalandan fazlasını isteyen program $FG,19$OutMem$FG$ hatasıyla durur, öbür pencereler sürer. Yakalanmayan hatada o komutun ayırdıkları geri alınır.
+$FG,19$ScrW$FG$, $FG,19$ScrH$FG$ ve $FG,19$ScrScale$FG$ ekranın gerçek boyunu ve 640x480'in kaç kat büyütüldüğünü verir.
+$HL,1$  "%dx%d, %d kat\n", ScrW, ScrH, ScrScale;$HL,0$
 $FG,19$Reboot;$FG$ yeniden başlatır. $FG,19$ShutDown;$FG$ kapatır. İkisi de önce /Home'u diske yazar. Editörde kaydedilmemiş metin varsa bir kez uyarır; yine istiyorsan komutu yinele.
 
 $FG,18$Dosyalar$FG$ $AN,"dosya"$

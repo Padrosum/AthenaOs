@@ -10,4 +10,10 @@ yeni holyp sürümünü almak için aynı betik yeniden çalıştırılır.
 - Sonsuz döngü Ctrl+Alt+C ile kesilir.
 - `derinlik.rs` eklendi: 1 MB'lık görev yığınını taşıracak kadar iç içe kaynak ayrıştırılmadan geri
   çevrilir; `#exe` en çok 8 kat iç içe olabilir.
+- Bellek sınırı: boyunu programın belirlediği ayırmalar (`MAlloc`, `MemSet`, diziler, çerçeveler, metinler,
+  biçim genişliği, kaynak) önce `memory::room`a sorar. Yer yoksa `Bellek yetmiyor (OutMem)` hatası verilir;
+  `catch` bunu `Fs->except_ch == 'OutMem'` olarak yakalar. Yakalanmazsa o satırın ayırdığı bloklar bırakılır.
+  Bu yüzden `malloc`, `intern_str`, `alloc_bytes`, `write_str` ve `load_compiled` artık `Result` döndürür.
+- Dizi boyu 32 bite kırpılmaz; 1 GB'ı aşan ya da eksi boylu dizi derleme hatasıdır.
+- `try`dan `return` ya da `break` ile çıkmak geride yakalayıcı bırakmaz (yukarı akışta da var olan hata).
 - `main`, `debug`, `dump`, `testrun` ve komut satırı bölümleri alınmadı.

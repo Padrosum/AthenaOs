@@ -75,7 +75,7 @@ U0 AySecenekCiz()
       renk = AY_CUBUK_YAZI;
     }
     if (i == secili)
-      GrPrint(16, y, "(•)", renk);
+      GrPrint(16, y, "(■)", renk);
     else
       GrPrint(16, y, "( )", renk);
     GrPrint(48, y, ay_secenek[ay_sekme * 4 + i], renk);
@@ -119,7 +119,7 @@ U0 AyTus(I64 tus)
     case 0x1F0048: if (n) ay_satir = (ay_satir + n - 1) % n; break;
     case 0x1F0050: if (n) ay_satir = (ay_satir + 1) % n; break;
     case 10:
-    case ' ':      AyUygula; break;
+    case 32:       AyUygula; break;
   }
 }
 

@@ -135,6 +135,9 @@ host! {
     "Ticks", 0, |_, _| Ok(I64(arch::ticks() as i64));
     "MemUsed", 0, |_, _| Ok(I64(heap::HEAP.used() as i64));
     "MemTotal", 0, |_, _| Ok(I64(heap::HEAP.total() as i64));
+    "ScrW", 0, |_, _| Ok(I64(gfx::get().fb.w as i64));
+    "ScrH", 0, |_, _| Ok(I64(gfx::get().fb.h as i64));
+    "ScrScale", 0, |_, _| Ok(I64(gfx::get().scale as i64));
     "DskUsed", 0, |_, _| Ok(I64(hstd::fs::used() as i64));
     "DskInfo", 0, |_, _| { disk::print_info(); Ok(Nil) };
     "Sync", 0, |_, _| match hstd::kalici::sync(true) {

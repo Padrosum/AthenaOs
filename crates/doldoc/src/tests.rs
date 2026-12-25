@@ -156,7 +156,7 @@ fn kacislar() {
 #[test]
 fn bozuk_kodlar_metin_kalir() {
     let cases = [
-        "$FG,16$a",
+        "$FG,23$a",
         "$FG,-1$a",
         "$FG,abc$a",
         "$FG,$a",

@@ -1,0 +1,6 @@
+[package]
+name = "ayirici"
+description = "Çekirdeğin bellek ayırıcısı: eş bloklar ve küçük nesne sayfaları"
+version.workspace = true
+edition.workspace = true
+license.workspace = true

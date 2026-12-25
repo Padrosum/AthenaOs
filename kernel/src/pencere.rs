@@ -10,7 +10,7 @@
 //! `Gr*` katmana, ekran ise `front`tan çizilir: `GrFlip` kullanan programın yarım karesi görünmez.
 use crate::belge::{self, Belge};
 use crate::ed::{self, Ed};
-use crate::gfx::{self, BAR, BAR_TEXT, COLS, Cell, GROUND, HEAD, Layer, NO_LAYER, Placed, ROWS, TEXT, glyph};
+use crate::gfx::{self, BAR, BAR_TEXT, COLS, Cell, GROUND, Layer, NO_LAYER, Placed, ROWS, TEXT, glyph};
 use crate::global::Global;
 use crate::gorev::{self, Task};
 use crate::kbd::{self, Input};
@@ -847,7 +847,7 @@ pub fn draw() {
     g.owner.fill(NO_LAYER);
     g.cells.fill(Cell { ch: glyph('░'), fg: TEXT, bg: GROUND });
     g.text(0, 0, &format!("{:<COLS$}", status(now)), BAR_TEXT, BAR);
-    g.text(SETTINGS_AT, 0, SETTINGS, BAR_TEXT, HEAD);
+    g.text(SETTINGS_AT, 0, SETTINGS, BAR, BAR_TEXT);
     g.text(COLS - 12, 0, " RustTemple ", BAR_TEXT, BAR);
     // En üstteki tam pencerenin altındakiler görünmez.
     let base = wins.iter().rposition(|w| w.full).unwrap_or(0);
