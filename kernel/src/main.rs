@@ -244,6 +244,7 @@ pub fn reset(off: bool) -> ! {
     uefi_reset(off);
     unsafe { asm!("cli") };
     ses::speaker(0);
+    hda::shut();
     if !off {
         acpi::reboot();
     }
@@ -282,6 +283,7 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
     }
     unsafe { asm!("cli") };
     ses::speaker(0);
+    hda::shut();
     if AGAIN.swap(true, Ordering::Relaxed) {
         arch::halt();
     }

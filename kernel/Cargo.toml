@@ -16,8 +16,10 @@ hstd = { path = "../crates/hstd" }
 holyp = { path = "../crates/holyp" }
 blok = { path = "../crates/blok" }
 fat = { path = "../crates/fat" }
+redsea = { path = "../crates/redsea" }
 renk = { path = "../crates/renk" }
 acpi-tablo = { path = "../crates/acpi" }
+hda-kodek = { path = "../crates/hda" }
 metin = { path = "../crates/metin" }
 hid = { path = "../crates/hid" }
 uefi = "0.35"

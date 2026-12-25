@@ -2,15 +2,18 @@
 //!
 //! Yalnız etiketi tam olarak `RUSTTEMPLE` olan birime yazılır; ötekiler yalnız okunur, çünkü
 //! kullanıcının gerçek diskleri takılı olabilir.
-use crate::{ahci, con, heap, nvme, virtio};
+use crate::global::Global;
+use crate::{ahci, con, heap, kbd, nvme, virtio};
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::String;
+use alloc::vec::Vec;
 use blok::{BlockDev, Part, bolum};
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use fat::Fat;
 use holyp::{Error, Result};
-use hstd::kalici;
+use hstd::{fs, kalici};
+use redsea::RedSea;
 
 const LABEL: &str = "RUSTTEMPLE";
 
@@ -40,6 +43,10 @@ fn red(s: &str) {
     con::print_raw("\n");
 }
 
+/// `/Home` olmayan diskler; yalnız [`ReadOnly`] üzerinden okunur. Sürücüler bir kez kurulur:
+/// yeniden aramak, bağlı diskin denetleyicisini sıfırlardı.
+static REST: Global<Vec<Box<dyn BlockDev>>> = Global::new(Vec::new());
+
 fn all() -> impl Iterator<Item = Box<dyn BlockDev>> {
     let v = virtio::find().into_iter().map(|d| Box::new(d) as Box<dyn BlockDev>);
     v.chain(ahci::find()).chain(nvme::find())
@@ -47,7 +54,8 @@ fn all() -> impl Iterator<Item = Box<dyn BlockDev>> {
 
 /// İlk `RUSTTEMPLE` birimini bağlar. Disk yoksa sessizdir.
 pub fn init() {
-    for mut dev in all() {
+    let mut devs = all();
+    while let Some(mut dev) = devs.next() {
         for r in bolum::scan(&mut dev).unwrap_or_default() {
             match Fat::mount(Part {
                 dev: ReadOnly(&mut dev),
@@ -74,8 +82,10 @@ pub fn init() {
                     "{LABEL} bağlanmadı: {e}. Dosyalar RAM'de kalacak."
                 )),
             }
+            REST.get().extend(devs);
             return;
         }
+        REST.get().push(dev);
     }
 }
 
@@ -112,4 +122,53 @@ pub fn before_off() -> Result<()> {
         return Err(Error::msg(s));
     }
     Ok(())
+}
+
+/// İlk TempleOS (RedSea) birimini `to` klasörüne kopyalar, `.Z` dosyalarını açar. Diske yazmaz.
+pub fn copy_redsea(to: &str) -> Result<i64> {
+    let to = fs::canonical(to);
+    let bad = |e: redsea::Error| Error::msg(format!("RedSea: {e}"));
+    let io = |p: &str, e: hstd::io::Error| Error::msg(format!("{p}: {e}"));
+    let mkdir = |p: &str| match fs::is_dir(p) {
+        true => Ok(()),
+        false => fs::create_dir(p).map_err(|e| io(p, e)),
+    };
+    for dev in REST.get() {
+        let mut dev = ReadOnly(dev);
+        let Ok(Some(r)) = redsea::find(&mut dev) else { continue };
+        let mut rs = RedSea::mount(Part { dev, start: r.start, len: r.len }).map_err(bad)?;
+        mkdir(&to)?;
+        let (mut n, mut left) = (0, (heap::HEAP.total() - heap::HEAP.used()) / 2);
+        let mut todo = alloc::vec![String::new()];
+        while let Some(dir) = todo.pop() {
+            for e in rs.list(&dir).map_err(bad)? {
+                con::tick();
+                if kbd::break_pending() {
+                    return Err(Error::msg("interrupted (Ctrl+Alt+C)"));
+                }
+                let from = format!("{dir}/{}", e.name);
+                if e.is_dir {
+                    let dst = format!("{to}{from}");
+                    mkdir(&dst)?;
+                    todo.push(from);
+                    continue;
+                }
+                let full = || Error::msg("RedSea: bellek yetmiyor");
+                left = left.checked_sub(e.size as usize + 256).ok_or_else(full)?;
+                let raw = rs.read(&from).map_err(bad)?;
+                // Açılmayan dosya sıkıştırılmış haliyle kalır.
+                let (name, data) = match from.strip_suffix(".Z").zip(redsea::expand(&raw).ok()) {
+                    Some((name, data)) => (name, data),
+                    None => (&*from, raw),
+                };
+                // Yığın blokları ikinin kuvvetine yuvarlar.
+                left = left.checked_sub(data.len().next_power_of_two()).ok_or_else(full)?;
+                let dst = format!("{to}{name}");
+                fs::write(&dst, data).map_err(|e| io(&dst, e))?;
+                n += 1;
+            }
+        }
+        return Ok(n);
+    }
+    Err(Error::msg("TempleOS (RedSea) diski bulunamadı"))
 }
