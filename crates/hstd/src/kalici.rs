@@ -37,7 +37,8 @@ pub struct Info {
 }
 
 struct Slot(UnsafeCell<Option<Box<dyn Store>>>);
-// RAM diskle aynı gerekçe: tek görev, kesmeler dokunmaz.
+// RAM diskle aynı gerekçe: sıra ortada bırakılmaz, kesmeler dokunmaz. Aygıtlar ve `report` da
+// sırayı bırakmamalı.
 unsafe impl Sync for Slot {}
 static STORE: Slot = Slot(UnsafeCell::new(None));
 

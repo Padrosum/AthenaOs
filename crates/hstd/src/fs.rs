@@ -14,7 +14,8 @@ enum Node {
 }
 
 struct Disk(UnsafeCell<BTreeMap<String, Node>>);
-// Tek çekirdek ve tek görev var; kesme işleyicileri diske dokunmaz.
+// Tek çekirdek var, görevler iş birlikli; buradaki hiçbir işlev sırayı bırakmaz ve kesme
+// işleyicileri diske dokunmaz.
 unsafe impl Sync for Disk {}
 static DISK: Disk = Disk(UnsafeCell::new(BTreeMap::new()));
 
@@ -71,8 +72,14 @@ fn resolve(path: &str) -> String {
     })
 }
 
-/// Yeni girdi için: üst klasör var mı, ad diske uyar mı?
+/// En uzun yol, bayt. Klasörleri özyinelemeyle gezen kod görev yığınını taşırmasın.
+const PATH_MAX: usize = 1024;
+
+/// Yeni girdi için: yol çok uzun mu, üst klasör var mı, ad diske uyar mı?
 fn check_new(d: &BTreeMap<String, Node>, p: &str) -> Result<()> {
+    if p.len() > PATH_MAX {
+        return Err(Error::Invalid);
+    }
     check_parent(d, p)?;
     let name = p.rsplit('/').next().unwrap_or("");
     if kalici::covers(p) && !d.contains_key(p) && !fat::valid_name(name) {
@@ -250,9 +257,13 @@ pub fn rename(src: &str, dst: &str) -> Result<()> {
         }
         check_new(d, &t)?;
         if matches!(d.get(&t), Some(Node::Dir)) {
-            Err(Error::Exists)
-        } else {
-            Ok(())
+            return Err(Error::Exists);
+        }
+        let pre = alloc::format!("{s}/");
+        let inside = d.keys().filter(|k| k.starts_with(&pre)).map(|k| k.len());
+        match inside.max() {
+            Some(n) if n - s.len() + t.len() > PATH_MAX => Err(Error::Invalid),
+            _ => Ok(()),
         }
     })?;
     if s == t {

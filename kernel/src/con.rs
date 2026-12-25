@@ -1,19 +1,24 @@
-//! Uçbirim penceresi: kaydırmalı metin, satır düzenleyici, durum çubuğu.
-use crate::gfx::{self, COLS, Cell, ROWS, glyph};
-use crate::global::Global;
-use crate::{arch, heap, kbd};
+//! Pencerenin metni: kaydırma, satır düzenleyici, renk kodları.
+//!
+//! Satırlar sarılmadan saklanır, pencerenin enine çizerken sarılır; boyut değişince metin
+//! kaybolmaz. Buradaki işlevler çalışan görevin penceresine ([`pencere::cur`]) yazar.
+use crate::gfx::{COLS, Cell, glyph};
+use crate::pencere::{self, View};
+use crate::{arch, gorev, kbd};
 use alloc::collections::VecDeque;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
-use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 
-const CW: usize = COLS - 2;
-const CH: usize = ROWS - 3;
 const KEEP: usize = 1000;
+/// Saklanan toplam hücre ve tek satırın sınırı: satır sonu yazmayan program belleği doldurmasın.
+const KEEP_CELLS: usize = KEEP * 78;
+const LONG: usize = 4096;
 
 pub struct Con {
-    lines: VecDeque<[Cell; CW]>,
+    /// Hiç boş kalmaz; imleç hep içinde bir yerdedir.
+    lines: VecDeque<Vec<Cell>>,
+    cells: usize,
     /// Baştan atılan satır sayısı; satır numaraları mutlaktır.
     dropped: usize,
     row: usize,
@@ -21,31 +26,15 @@ pub struct Con {
     fg: u8,
     bg: u8,
     /// Tema: varsayılan yazı ve zemin rengi.
-    theme: (u8, u8),
+    pub theme: (u8, u8),
     /// Geçmişe bakarken alttan kaç satır yukarıdayız.
-    scroll: usize,
+    pub scroll: usize,
     history: Vec<String>,
-}
-
-static CON: Global<Option<Con>> = Global::new(None);
-/// Program `GrFlip` kullanıyorsa kare zamanını o belirler.
-static MANUAL: AtomicBool = AtomicBool::new(false);
-/// `print` susar; F5'in açılış dosyasını yeniden yüklerken karşılama yazısı çıkmasın diye.
-pub static MUTED: AtomicBool = AtomicBool::new(false);
-static LAST_DRAW: AtomicU64 = AtomicU64::new(0);
-
-pub fn init() {
-    *CON.get() = Some(Con {
-        lines: VecDeque::from([[blank((1, 15)); CW]]),
-        dropped: 0,
-        row: 0,
-        col: 0,
-        fg: 1,
-        bg: 15,
-        theme: (1, 15),
-        scroll: 0,
-        history: Vec::new(),
-    });
+    /// Pencerenin içi, hücre.
+    pub w: usize,
+    pub h: usize,
+    /// `print` susar; `Adam.HC` yeniden yüklenirken karşılama yazısı çıkmasın diye.
+    pub muted: bool,
 }
 
 fn blank((fg, bg): (u8, u8)) -> Cell {
@@ -53,17 +42,35 @@ fn blank((fg, bg): (u8, u8)) -> Cell {
 }
 
 fn con() -> &'static mut Con {
-    CON.get().as_mut().expect("konsol hazır değil")
+    &mut pencere::cur().con
 }
 
 impl Con {
+    pub fn new(theme: (u8, u8)) -> Self {
+        Self {
+            lines: VecDeque::from([Vec::new()]),
+            cells: 0,
+            dropped: 0,
+            row: 0,
+            col: 0,
+            fg: theme.0,
+            bg: theme.1,
+            theme,
+            scroll: 0,
+            history: Vec::new(),
+            w: 78,
+            h: 57,
+            muted: false,
+        }
+    }
+
     fn newline(&mut self) {
         self.col = 0;
         self.row += 1;
         if self.row - self.dropped == self.lines.len() {
-            self.lines.push_back([blank(self.theme); CW]);
-            if self.lines.len() > KEEP {
-                self.lines.pop_front();
+            self.lines.push_back(Vec::new());
+            while self.lines.len() > KEEP || self.lines.len() > 1 && self.cells > KEEP_CELLS {
+                self.cells -= self.lines.pop_front().map_or(0, |l| l.len());
                 self.dropped += 1;
             }
         }
@@ -72,20 +79,27 @@ impl Con {
     fn put(&mut self, c: char) {
         match c {
             '\n' => self.newline(),
-            '\r' => self.col = 0,
+            '\r' => self.col -= self.col % self.w,
             '\t' => {
-                for _ in 0..8 - self.col % 8 {
+                for _ in 0..8 - self.col % self.w % 8 {
                     self.put(' ');
                 }
             }
             '\x08' => self.col = self.col.saturating_sub(1),
             c if c < ' ' => {}
             c => {
-                if self.col == CW {
+                if self.col >= LONG && self.col % self.w == 0 {
                     self.newline();
                 }
                 let cell = Cell { ch: glyph(c), fg: self.fg, bg: self.bg };
-                self.lines[self.row - self.dropped][self.col] = cell;
+                let line = &mut self.lines[self.row - self.dropped];
+                match line.get_mut(self.col) {
+                    Some(old) => *old = cell,
+                    None => {
+                        line.push(cell);
+                        self.cells += 1;
+                    }
+                }
                 self.col += 1;
             }
         }
@@ -95,17 +109,60 @@ impl Con {
     fn rewind(&mut self, at: (usize, usize)) {
         let (r, c) = if at.0 < self.dropped { (self.dropped, 0) } else { at };
         self.lines.truncate(r - self.dropped + 1);
-        self.lines[r - self.dropped][c..].fill(blank(self.theme));
+        self.lines[r - self.dropped].truncate(c);
+        self.cells = self.lines.iter().map(Vec::len).sum();
         (self.row, self.col) = (r, c);
+    }
+
+    /// Satırın ekranda kapladığı satır sayısı.
+    fn height(&self, line: &[Cell]) -> usize {
+        line.len().div_ceil(self.w).max(1)
+    }
+
+    /// Görünen metni `v`nin sol üstüne çizer.
+    pub fn render(&self, v: &mut View) {
+        // Alttan yukarı: ekranı dolduran ilk satır ve onun atlanan sarımları.
+        let (mut i, mut rows) = (self.lines.len(), 0);
+        while i > 0 && rows < self.h + self.scroll {
+            i -= 1;
+            rows += self.height(&self.lines[i]);
+        }
+        let mut skip = rows.saturating_sub(self.h + self.scroll);
+        let cy = self.row - self.dropped;
+        v.cursor = None;
+        let mut y = 0;
+        while y < self.h {
+            let line = self.lines.get(i).map_or(&[][..], |l| l);
+            if i == cy && self.scroll == 0 {
+                // Dolu satırın sonundaki imleç son hücrede görünür.
+                let edge = self.col > 0 && self.col == line.len() && self.col % self.w == 0;
+                let c = self.col - edge as usize;
+                if c / self.w >= skip && y + c / self.w - skip < self.h {
+                    v.cursor = Some((c % self.w, y + c / self.w - skip));
+                }
+            }
+            for part in skip..self.height(line) {
+                if y == self.h {
+                    break;
+                }
+                let part = &line[part * self.w..line.len().min((part + 1) * self.w)];
+                let out = &mut v.cells[y * COLS..][..self.w];
+                out[..part.len()].copy_from_slice(part);
+                out[part.len()..].fill(blank(self.theme));
+                y += 1;
+            }
+            (i, skip) = (i + 1, 0);
+        }
     }
 }
 
 pub fn clear() {
-    let c = con();
+    let w = pencere::cur();
+    let c = &mut w.con;
     c.lines.clear();
-    c.lines.push_back([blank(c.theme); CW]);
-    (c.dropped, c.row, c.col, c.scroll) = (0, 0, 0, 0);
-    gfx::get().dc.fill(gfx::TRANSPARENT);
+    c.lines.push_back(Vec::new());
+    (c.cells, c.dropped, c.row, c.col, c.scroll) = (0, 0, 0, 0, 0);
+    w.layer.clear();
 }
 
 /// Koyu temada koyu renkler okunmaz, parlak eşleri kullanılır.
@@ -117,10 +174,6 @@ pub fn set_fg(fg: u8) {
 pub fn reset_color() {
     let c = con();
     (c.fg, c.bg) = c.theme;
-}
-
-pub fn theme() -> (u8, u8) {
-    con().theme
 }
 
 /// Varsayılan renkleri değiştirir; ekrandaki varsayılan renkli yazılar da döner.
@@ -155,7 +208,7 @@ pub fn print_raw(s: &str) {
 /// DolDoc'un renk kodlarını tanır: `$FG,4$`, `$BG,14$`, sayısız hali varsayılana
 /// döner, `$$` tek `$` yazar. Tanınmayan kod metin olarak kalır.
 pub fn print(s: &str) {
-    if MUTED.load(Relaxed) {
+    if con().muted {
         return;
     }
     let mut rest = s;
@@ -206,73 +259,18 @@ pub fn clock() -> String {
     )
 }
 
-fn status() -> String {
-    format!(
-        " {}  Bellek {}/{} MB  Klavye {}{}",
-        clock(),
-        heap::HEAP.used() >> 20,
-        heap::HEAP.total() >> 20,
-        if kbd::LAYOUT_US.load(Relaxed) { "US" } else { "TR" },
-        if crate::ses::playing() { "  ♪" } else { "" },
-    )
-}
-
-pub fn draw() {
-    LAST_DRAW.store(arch::ticks(), Relaxed);
-    let (c, g) = (con(), gfx::get());
-    let (fg, bg) = c.theme;
-    g.text(0, 0, &format!("{:<COLS$}", status()), bg, fg);
-    g.text(COLS - 11, 0, "RustTemple ", bg, fg);
-    let bar: String = core::iter::repeat_n('═', CW).collect();
-    g.text(0, 1, &format!("╔{bar}╗"), fg, bg);
-    g.text(0, ROWS - 1, &format!("╚{bar}╝"), fg, bg);
-    let title = if c.scroll > 0 { format!(" Uçbirim (-{}) ", c.scroll) } else { " Uçbirim ".into() };
-    g.text(3, 1, &title, bg, fg);
-    let first = (c.lines.len()).saturating_sub(CH + c.scroll);
-    let empty = [blank(c.theme); CW];
-    for y in 0..CH {
-        let at = (y + 2) * COLS;
-        let side = Cell { ch: glyph('║'), fg, bg };
-        g.cells[at] = side;
-        g.cells[at + COLS - 1] = side;
-        let row = c.lines.get(first + y).unwrap_or(&empty);
-        g.cells[at + 1..][..CW].copy_from_slice(row);
-    }
-    let cy = c.row - c.dropped;
-    g.cursor = (cy >= first && cy < first + CH && c.scroll == 0)
-        .then(|| (c.col.min(CW - 1) + 1, cy - first + 2));
-    g.present(arch::ticks() / 400 % 2 == 0);
-}
-
-/// Program çalışırken sık çağrılır; ekranı en çok ~60 Hz yeniler, bekleyen dosyaları yazar.
-pub fn tick() {
-    hstd::kalici::tick(arch::ticks());
-    crate::xhci::tick();
-    if !MANUAL.load(Relaxed) && arch::ticks() - LAST_DRAW.load(Relaxed) >= 16 {
-        draw();
-    }
-}
-
-pub fn flip() {
-    MANUAL.store(true, Relaxed);
-    draw();
-}
-pub fn auto_draw() {
-    MANUAL.store(false, Relaxed);
-}
-
-/// Tuş bekler; Ctrl+Alt+C gelirse `None`.
+/// Tuş bekler; Ctrl+Alt+C gelirse ya da pencere kapanıyorsa `None`.
 pub fn wait_key() -> Option<u32> {
-    draw();
+    pencere::cur().snapshot();
     loop {
-        if kbd::break_pending() {
+        let w = pencere::cur();
+        if w.break_pending() {
             return None;
         }
-        if let Some(k) = kbd::pop() {
+        if let Some(k) = w.keys.pop_front() {
             return Some(k);
         }
-        arch::idle();
-        tick();
+        gorev::sleep_until(u64::MAX);
     }
 }
 
@@ -298,20 +296,22 @@ pub fn read_line(use_history: bool) -> Option<String> {
             (c.row, c.col) = at;
         }
         let k = wait_key();
+        let c = con();
         (c.row, c.col) = end;
         let k = match k {
             Some(k) => k,
             None => {
-                kbd::take_break();
+                pencere::cur().take_break();
                 print_raw("^C\n");
                 return None;
             }
         };
         let code = k & 0x1F_FFFF;
-        let page = CH - 2;
+        let page = c.h.saturating_sub(2).max(1);
         match code {
             kbd::PGUP => {
-                c.scroll = (c.scroll + page).min(c.lines.len().saturating_sub(CH));
+                let rows: usize = c.lines.iter().map(|l| c.height(l)).sum();
+                c.scroll = (c.scroll + page).min(rows.saturating_sub(c.h));
                 continue;
             }
             kbd::PGDN => {
@@ -325,8 +325,9 @@ pub fn read_line(use_history: bool) -> Option<String> {
                 let s: String = buf.into_iter().collect();
                 arch::serial(&s);
                 print_raw("\n");
-                if use_history && !s.trim().is_empty() && c.history.last() != Some(&s) {
-                    c.history.push(s.clone());
+                let hist = &mut con().history;
+                if use_history && !s.trim().is_empty() && hist.last() != Some(&s) {
+                    hist.push(s.clone());
                 }
                 return Some(s);
             }

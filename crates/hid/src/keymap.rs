@@ -1,0 +1,149 @@
+//! HID klavye kullanım kodlarını (sayfa 0x07) `kbd::usb_key` tarama kodu dizinine çevirir.
+//!
+//! Dizin: küme 1 tarama kodu (0x01..=0x7F); genişletilmiş (`0xE0` önekli) tuşlar `+ 128`.
+
+const EXT: u8 = 0x80;
+
+/// HID kullanım kodu (Usage Page 0x07) -> `kbd::usb_key` dizini.
+/// Eşleşmeyen ya da yoksayılan kodlar (ör. Pause) `None` döner.
+pub const fn usage_to_scancode(usage: u16) -> Option<u8> {
+    let sc = match usage {
+        // Harfler A..Z
+        0x04 => 0x1E,
+        0x05 => 0x30,
+        0x06 => 0x2E,
+        0x07 => 0x20,
+        0x08 => 0x12,
+        0x09 => 0x21,
+        0x0A => 0x22,
+        0x0B => 0x23,
+        0x0C => 0x17,
+        0x0D => 0x24,
+        0x0E => 0x25,
+        0x0F => 0x26,
+        0x10 => 0x32,
+        0x11 => 0x31,
+        0x12 => 0x18,
+        0x13 => 0x19,
+        0x14 => 0x10,
+        0x15 => 0x13,
+        0x16 => 0x1F,
+        0x17 => 0x14,
+        0x18 => 0x16,
+        0x19 => 0x2F,
+        0x1A => 0x11,
+        0x1B => 0x2D,
+        0x1C => 0x15,
+        0x1D => 0x2C,
+
+        // Rakamlar 1..9, 0
+        0x1E => 0x02,
+        0x1F => 0x03,
+        0x20 => 0x04,
+        0x21 => 0x05,
+        0x22 => 0x06,
+        0x23 => 0x07,
+        0x24 => 0x08,
+        0x25 => 0x09,
+        0x26 => 0x0A,
+        0x27 => 0x0B,
+
+        // Ana denetim ve noktalama
+        0x28 => 0x1C, // Enter
+        0x29 => 0x01, // Esc
+        0x2A => 0x0E, // Backspace
+        0x2B => 0x0F, // Tab
+        0x2C => 0x39, // Boşluk
+        0x2D => 0x0C, // - / *
+        0x2E => 0x0D, // = / -
+        0x2F => 0x1A, // [ / ğ
+        0x30 => 0x1B, // ] / ü
+        0x31 => 0x2B, // \ / ,
+        0x32 => 0x2B, // ISO # ~ (Enter yanındaki tuş, 0x2B ile aynı konum)
+        0x33 => 0x27, // ; / ş
+        0x34 => 0x28, // ' / i
+        0x35 => 0x29, // ` / "
+        0x36 => 0x33, // , / ö
+        0x37 => 0x34, // . / ç
+        0x38 => 0x35, // / / .
+
+        // İşlev tuşları ve Caps Lock
+        0x39 => 0x3A, // Caps Lock
+        0x3A => 0x3B, // F1
+        0x3B => 0x3C, // F2
+        0x3C => 0x3D, // F3
+        0x3D => 0x3E, // F4
+        0x3E => 0x3F, // F5
+        0x3F => 0x40, // F6
+        0x40 => 0x41, // F7
+        0x41 => 0x42, // F8
+        0x42 => 0x43, // F9
+        0x43 => 0x44, // F10
+        0x44 => 0x57, // F11
+        0x45 => 0x58, // F12
+
+        // Gezinme ve sistem tuşları
+        0x46 => 0x37 | EXT, // Print Screen
+        0x47 => 0x46,       // Scroll Lock
+        0x48 => return None, // Pause
+        0x49 => 0x52 | EXT, // Insert
+        0x4A => 0x47 | EXT, // Home
+        0x4B => 0x49 | EXT, // Page Up
+        0x4C => 0x53 | EXT, // Delete
+        0x4D => 0x4F | EXT, // End
+        0x4E => 0x51 | EXT, // Page Down
+        0x4F => 0x4D | EXT, // Sağ ok
+        0x50 => 0x4B | EXT, // Sol ok
+        0x51 => 0x50 | EXT, // Aşağı ok
+        0x52 => 0x48 | EXT, // Yukarı ok
+
+        // Sayısal tuş takımı
+        0x53 => 0x45,       // Num Lock
+        0x54 => 0x35 | EXT, // KP /
+        0x55 => 0x37,       // KP *
+        0x56 => 0x4A,       // KP -
+        0x57 => 0x4E,       // KP +
+        0x58 => 0x1C | EXT, // KP Enter
+        0x59 => 0x4F,       // KP 1 / End
+        0x5A => 0x50,       // KP 2 / Aşağı
+        0x5B => 0x51,       // KP 3 / PgDn
+        0x5C => 0x4B,       // KP 4 / Sol
+        0x5D => 0x4C,       // KP 5
+        0x5E => 0x4D,       // KP 6 / Sağ
+        0x5F => 0x47,       // KP 7 / Home
+        0x60 => 0x48,       // KP 8 / Yukarı
+        0x61 => 0x49,       // KP 9 / PgUp
+        0x62 => 0x52,       // KP 0 / Ins
+        0x63 => 0x53,       // KP . / Del
+
+        // ISO ek tuşu (Sol Shift - Z arası) ve Menü
+        0x64 => 0x56,
+        0x65 => 0x5D | EXT,
+
+        // Değiştiriciler
+        0xE0 => 0x1D,       // Sol Ctrl
+        0xE1 => 0x2A,       // Sol Shift
+        0xE2 => 0x38,       // Sol Alt
+        0xE3 => 0x5B | EXT, // Sol GUI
+        0xE4 => 0x1D | EXT, // Sağ Ctrl
+        0xE5 => 0x36,       // Sağ Shift
+        0xE6 => 0x38 | EXT, // Sağ Alt (AltGr)
+        0xE7 => 0x5C | EXT, // Sağ GUI
+
+        _ => return None,
+    };
+    Some(sc)
+}
+
+/// Değiştirici tuşlar (Shift, Ctrl, Alt, GUI) kendi başına yineleme başlatmaz.
+pub const fn is_modifier_scancode(ix: u8) -> bool {
+    matches!(
+        ix,
+        0x2A | 0x36 | 0x1D | 0x9D | 0x38 | 0xB8 | 0xDB | 0xDC
+    )
+}
+
+/// Kilit tuşları (Caps/Num/Scroll Lock) basılı tutulunca yinelenmez.
+pub const fn is_lock_scancode(ix: u8) -> bool {
+    matches!(ix, 0x3A | 0x45 | 0x46)
+}

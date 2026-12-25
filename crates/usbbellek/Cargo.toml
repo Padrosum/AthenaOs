@@ -1,0 +1,9 @@
+[package]
+name = "usbbellek"
+description = "USB yığın depolama (Bulk-Only Transport + SCSI saydam komut kümesi)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+blok = { path = "../blok" }

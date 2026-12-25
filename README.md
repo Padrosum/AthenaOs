@@ -16,7 +16,7 @@ QEMU, OVMF (edk2), mtools, dosfstools ve xorriso gerekir.
 
 ## Kalıcı dosyalar
 
-virtio, SATA (AHCI) ya da NVMe diskteki, etiketi tam olarak `RUSTTEMPLE` olan ilk FAT32 birimi `/Home` olur. `/Home`'a
+virtio, SATA (AHCI), NVMe diskteki ya da USB bellekteki, etiketi tam olarak `RUSTTEMPLE` olan ilk FAT32 birimi `/Home` olur. `/Home`'a
 yazılan dosya, komut kabuğa döndüğünde diske yazılmıştır. `/Home` dışındaki her şey RAM diskte kalır,
 kapanınca eski hâline döner. Öteki birimlere hiç yazılmaz. Böyle bir disk yoksa her şey RAM'dedir.
 
@@ -44,8 +44,8 @@ mcopy -i target/home.img@@1048576 Ad.HC ::/        # Linux'tan /Home'a koy
 
 ## Editör
 
-`Ed("/Home/Oyun.HC");` tam ekran editörü açar; `Ed;` `/Home/Adsiz.HC` ile başlar, klasörsüz ad
-`/Home`'da aranır. Editör, yazılan komut bitince açılır.
+`Ed("/Home/Oyun.HC");` editörü kendi penceresinde açar; `Ed;` `/Home/Adsiz.HC` ile başlar, klasörsüz
+ad `/Home`'da aranır. Açık bir dosyayı yeniden açmak onun penceresini öne getirir.
 
 | Tuş | İş |
 |---|---|
@@ -57,7 +57,40 @@ mcopy -i target/home.img@@1048576 Ad.HC ::/        # Linux'tan /Home'a koy
 | Shift+oklar, Ctrl+A C X V | Seçim ve pano |
 
 F5 her seferinde yalnız kabuk komutları yüklü yeni bir oturum açar: program kabukta tanımlananları
-görmez, tanımladıkları da kabuğa geçmez.
+görmez, tanımladıkları da kabuğa geçmez. Program ayrı pencerede çalışır, editör o sırada da
+kullanılır; yeni F5 aynı pencereyi kullanır ve süren programı keser.
+
+## Pencereler
+
+Her pencerenin kendi HolyC oturumu, metni, geçmişi ve çizim katmanı vardır; biri takılsa da ötekiler
+çalışır. En çok 8 pencere açılır. İlk uçbirim bütün ekranı kaplar, yanına açılan pencere ekranı ikiye
+böler.
+
+| Tuş | İş |
+|---|---|
+| Ctrl+Alt+T | Yeni uçbirim |
+| Alt+Tab, Ctrl+Alt+Tab | Sonraki pencere |
+| Ctrl+Alt+F | Tam pencere ve geri |
+| Ctrl+Alt+X | Pencereyi kapat; kaydedilmemiş editör sorar |
+| Ctrl+Alt+C | Yalnız odaktaki pencerenin programını kes |
+
+Fareyle: başlıktan taşınır, yan ve alt kenarlardan boyutlanır, tıklanan pencere öne gelir, `[X]`
+kapatır.
+
+```c
+Spawn("#include \"Yilan.HC\"", "Yılan");   // yeni pencerede çalıştırır, numarasını döndürür
+WinTitle("Oyunum");  WinMax(1);             // başlık; tam pencere aç/kapa
+"%d x %d\n", WinW, WinH;                    // çizilebilen görünür alan, piksel
+TaskRep;  Kill(3);                          // pencere listesi; 3 numarayı kapat
+```
+
+`Gr*` katmanı her pencerede 640x480'dir ve sol üstü 0,0'dır; `MsX`, `MsY` aynı noktadan ölçülür. Tam
+pencerede bu, ekranın tamamıdır. Küçük pencere katmanın sol üstünden sığanı gösterir; 640x480'e göre
+yazılmış oyunun tamamını görmek için pencereyi tam yapın. Tuşlar ve fare düğmeleri yalnız odaktaki
+pencereye gider.
+
+Ses ortaktır: Ctrl+Alt+C ve pencere kapatma yalnız o pencerenin başlattığı sesi keser, `PlayStop`
+hepsini.
 
 ## Ses
 
@@ -89,10 +122,14 @@ tools/qemu_dene.py target/ekran-iso --iso dist/RustTemple.iso
 | `crates/hstd/` | holyp'nin gördüğü `std`: RAM disk, konsol, saat |
 | `crates/metin/` | Editörün metin arabelleği: seçim, geri alma, arama |
 | `kernel/src/ed.rs` | Editörün tuşları ve çizimi |
+| `kernel/src/gorev.rs` | Görev yığınları ve geçiş; sıranın nerede değişebileceği `global.rs`'te yazılı |
+| `kernel/src/pencere.rs` | Pencere yöneticisi, girdinin dağıtımı, zamanlayıcı döngüsü |
 | `crates/blok/` | Blok aygıtı arayüzü, MBR ve GPT bölüm tabloları |
 | `crates/fat/` | FAT32, uzun adlar dahil |
 | `crates/redsea/` | TempleOS'un RedSea dosya sistemi ve `.Z` açma; çekirdek yalnız okur |
 | `kernel/src/{pci,virtio,ahci,nvme,disk}.rs` | PCI taraması, disk sürücüleri, `/Home`'u bağlayan kod |
+| `kernel/src/xhci.rs`, `kernel/src/usb/`, `crates/hid/` | USB: xHCI denetleyicisi, hub, klavye, fare |
+| `kernel/src/usbdisk.rs`, `crates/usbbellek/` | USB bellek (Bulk-Only, SCSI) |
 | `kernel/src/ses.rs` | Ses modülü: arka planda müzik ve efekt; ses kartı eklenecekse yeri burası |
 | `disk/` | RAM diske gömülen dosyalar; `Adam.HC` açılışta çalışır |
 
@@ -101,12 +138,14 @@ Yeni holyp sürümü: `tools/holyp_yama.py ~/Projects/holyp`.
 ## Sınırlar
 
 - Yalnız UEFI.
-- SATA ve NVMe sürücüleri yalnız QEMU'da denendi. 4096 bayt sektörlü SATA diskler atlanır, 4096 bayt
-  bloklu NVMe'de hizasız yazma reddedilir. USB diskler henüz desteklenmez.
+- SATA, NVMe ve USB bellek sürücüleri yalnız QEMU'da denendi. 4096 bayt sektörlü SATA diskler atlanır,
+  4096 bayt bloklu NVMe ve USB'de hizasız yazma reddedilir. USB bellek yalnız açılışta aranır; açıkken
+  çıkarılırsa `/Home` yazılamaz, yeniden başlatmak gerekir.
 - Dosya sistemi yalnız FAT32'dir; kalıcı olan yalnız `/Home`'dur.
-- Klavye ve fare PS/2'dir. USB klavyeli gerçek makinelerde çalışmayabilir; gerçek donanımda denenmedi.
+- Klavye ve fare PS/2 ya da USB'dir (xHCI, hub arkası dahil). USB yalnız QEMU'da denendi; yalnız EHCI/OHCI/UHCI
+  denetleyicisi olan eski bilgisayarlarda USB klavye çalışmaz.
 - Ses PC hoparlörüdür: aynı anda tek nota çıkar, çoğu yeni bilgisayarda hiç yoktur.
-- Tek görev, tek işlemci çekirdeği. HolyC bayt koduyla çalışır, JIT yoktur; satır içi assembly yoktur.
+- Tek işlemci çekirdeği; görevler iş birliklidir, büyük bir dosya derlenirken ötekiler bekler. HolyC bayt koduyla çalışır, JIT yoktur; satır içi assembly yoktur.
 - Bellek koruması yoktur (TempleOS gibi), ama HolyC işaretçileri VM içinde denetlenir.
 - QEMU 11 + OVMF, ATA/SATA diskte çekirdeğe gelmeden takılabiliyor; betikler bu yüzden virtio kullanır.
 

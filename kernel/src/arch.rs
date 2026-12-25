@@ -131,6 +131,7 @@ extern "sysv64" fn on_interrupt(f: &Frame) {
             );
         }
         32 => {
+            crate::gorev::check_stack(f.rsp as usize);
             TICKS.fetch_add(1, Relaxed);
             crate::ses::on_tick();
             crate::xhci::on_tick();

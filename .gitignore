@@ -2,3 +2,4 @@ target/
 *.iso
 *.img
 /dist/
+__pycache__/

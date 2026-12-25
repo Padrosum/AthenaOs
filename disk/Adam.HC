@@ -90,7 +90,12 @@ U0 Append(U8 *file, U8 *text)
     Write(file, text);
 }
 
-// Komut bitince açılır; adsız çağrı /Home/Adsiz.HC dosyasını açar.
+// ---- Pencereler
+
+// Yeni uçbirim açar, src varsa ilk komut olarak çalıştırır; pencere numarasını döndürür.
+I64 Spawn(U8 *src = "", U8 *title = "") { return WinOpen(src, title); }
+
+// Kendi penceresinde açılır; adsız çağrı /Home/Adsiz.HC dosyasını açar.
 U0 Ed(U8 *file = "") { EdOpen(file); }
 
 // TempleOS diskindeki dosyaları kopyalar; diske yazmaz.
@@ -120,7 +125,7 @@ U0 Help()
   "$FG,5$Sistem$FG$   Ver;  Date;  Uptime;  Mem;  KbdUS(1);  Reboot;  ShutDown;\n";
   "$FG,5$Dosya$FG$    Ls(\"/Demo\");  Tree;  Find(\"*.HC\");  Type(d);  Hex(d);\n";
   "         Write(d,yazı);  Append(d,yazı);  Cp(d,d2);  Mv(d,d2);  Rm(d);\n";
-  "         Ed(d);  tam ekran editör, F5 çalıştırır\n";
+  "         Ed(d);  editör, F5 çalıştırır\n";
   "$FG,5$Disk$FG$     DskInfo;  Sync;  RedSea;  TempleOS diskini okur\n";
   "$FG,5$Müzik$FG$    Play(\"4qCDEFGAB5C\");  Tempo(150);  PlayWait;  PlayStop;  Mute(1);\n";
   "$FG,5$Efekt$FG$    Beep;  Coin;  Jump;  Laser;  Boom;  Error;\n";
@@ -128,9 +133,11 @@ U0 Help()
   "$FG,5$Çizim$FG$    GrPlot GrLine GrRect GrCircle GrPrint GrSprite GrFill GrScroll\n";
   "         GrPeek GrCls GrFlip\n";
   "$FG,5$Girdi$FG$    KeyGet KeyScan KeyDown KeyEvent MsX MsY MsBtn\n";
+  "$FG,5$Pencere$FG$  Spawn(komut);  WinTitle(ad);  WinMax(1);  WinW  WinH  TaskRep;  Kill(no);\n";
+  "         Ctrl+Alt ile T yeni, X kapat, F tam pencere, C programı kes; Alt+Tab sonraki\n";
   "$FG,5$Oyun$FG$     #include \"Yilan.HC\"\n\n";
   "RUSTTEMPLE etiketli virtio disk varsa /Home kalıcıdır; kalan her şey RAM'de,\n";
-  "kapanınca sıfırlanır. Ctrl+Alt+C programı ve müziği keser, PgUp/PgDn ekranı\n";
+  "kapanınca sıfırlanır. Ctrl+Alt+C programı ve müziğini keser, PgUp/PgDn ekranı\n";
   "kaydırır.\n";
 }
 

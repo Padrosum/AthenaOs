@@ -1,7 +1,10 @@
 //! HolyC'den çağrılabilen çekirdek işlevleri.
 use crate::gfx::{self, TRANSPARENT};
-use crate::{arch, con, disk, heap, kbd, ses};
-use core::sync::atomic::Ordering::Relaxed;
+use crate::pencere::{self, cur};
+use crate::{arch, con, disk, gorev, heap, kbd, ses};
+use alloc::format;
+use alloc::string::String;
+use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use holyp::host::HostFn;
 use holyp::{Error, Result, Value, Vm};
 use Value::{Bool, I64, Nil};
@@ -16,6 +19,23 @@ fn color(a: &[Value], i: usize) -> u8 {
     u8::try_from(int(a, i)).ok().filter(|c| *c < 16).unwrap_or(TRANSPARENT)
 }
 
+/// Yazı bekleyen yerde sayı ya da `NULL` boş sayılır.
+fn text(vm: &Vm, a: &[Value], i: usize) -> String {
+    match a.get(i) {
+        Some(v @ (Value::Str(_) | Value::Ptr(_))) => vm.stringify(v),
+        _ => String::new(),
+    }
+}
+
+/// Açık editörde kaydedilmemiş metin varsa kapanmayı bir kez durdurur.
+fn before_off() -> Result<()> {
+    static WARNED: AtomicBool = AtomicBool::new(false);
+    if pencere::unsaved() && !WARNED.swap(true, Relaxed) {
+        return Err(Error::msg("Editörde kaydedilmemiş metin var; kaybolmasını göze alıyorsan komutu yinele"));
+    }
+    disk::before_off()
+}
+
 macro_rules! host {
     ($($name:literal, $n:literal, $f:expr;)*) => {
         pub static FNS: &[HostFn] = &[$(HostFn { name: $name, arity: $n, run: $f }),*];
@@ -25,23 +45,23 @@ macro_rules! host {
 host! {
     // Ekran
     "Cls", 0, |_, _| { con::clear(); Ok(Nil) };
-    "GrCls", 0, |_, _| { gfx::get().dc.fill(TRANSPARENT); Ok(Nil) };
-    "GrPlot", 3, |_, a| { gfx::get().plot(int(a, 0), int(a, 1), color(a, 2)); Ok(Nil) };
+    "GrCls", 0, |_, _| { cur().layer.clear(); Ok(Nil) };
+    "GrPlot", 3, |_, a| { cur().layer.plot(int(a, 0), int(a, 1), color(a, 2)); Ok(Nil) };
     "GrLine", 5, |_, a| {
-        gfx::get().line(int(a, 0), int(a, 1), int(a, 2), int(a, 3), color(a, 4));
+        cur().layer.line(int(a, 0), int(a, 1), int(a, 2), int(a, 3), color(a, 4));
         Ok(Nil)
     };
     "GrRect", 5, |_, a| {
-        gfx::get().rect(int(a, 0), int(a, 1), int(a, 2), int(a, 3), color(a, 4));
+        cur().layer.rect(int(a, 0), int(a, 1), int(a, 2), int(a, 3), color(a, 4));
         Ok(Nil)
     };
     "GrCircle", 4, |_, a| {
-        gfx::get().circle(int(a, 0), int(a, 1), int(a, 2), color(a, 3));
+        cur().layer.circle(int(a, 0), int(a, 1), int(a, 2), color(a, 3));
         Ok(Nil)
     };
     "GrPrint", 4, |vm: &mut Vm, a: &[Value]| {
         let s = a.get(2).map_or_else(alloc::string::String::new, |v| vm.stringify(v));
-        gfx::get().print(int(a, 0), int(a, 1), &s, color(a, 3));
+        cur().layer.print(int(a, 0), int(a, 1), &s, color(a, 3));
         Ok(Nil)
     };
     "GrSprite", 6, |vm: &mut Vm, a: &[Value]| {
@@ -58,31 +78,31 @@ host! {
         if pix.len() < w * h {
             return Err(Error::msg("GrSprite: piksel verisi eksik"));
         }
-        gfx::get().sprite(int(a, 0), int(a, 1), w, h, &pix, int(a, 5));
+        cur().layer.sprite(int(a, 0), int(a, 1), w, h, &pix, int(a, 5));
         Ok(Nil)
     };
     "GrFill", 3, |_, a| {
-        gfx::get().fill(int(a, 0), int(a, 1), color(a, 2));
+        cur().layer.fill(int(a, 0), int(a, 1), color(a, 2));
         Ok(Nil)
     };
     "GrScroll", 2, |_, a| {
-        gfx::get().scroll(int(a, 0), int(a, 1));
+        cur().layer.scroll(int(a, 0), int(a, 1));
         Ok(Nil)
     };
-    "GrPeek", 2, |_, a| Ok(I64(gfx::get().peek(int(a, 0), int(a, 1))));
-    "GrFlip", 0, |_, _| { con::flip(); Ok(Nil) };
+    "GrPeek", 2, |_, a| Ok(I64(cur().layer.peek(int(a, 0), int(a, 1))));
+    "GrFlip", 0, |_, _| { pencere::flip(); Ok(Nil) };
     // Klavye ve fare
     "KeyGet", 0, |_, _| match con::wait_key() {
         Some(k) => Ok(I64(k as i64)),
         None => Err(Error::msg("interrupted (Ctrl+Alt+C)")),
     };
-    "KeyScan", 0, |_, _| Ok(I64(kbd::pop().unwrap_or(0) as i64));
-    "KeyEvent", 0, |_, _| Ok(I64(kbd::pop_event() as i64));
-    "KeyDown", 1, |_, a| Ok(Bool(kbd::is_down(int(a, 0) as usize)));
+    "KeyScan", 0, |_, _| Ok(I64(cur().keys.pop_front().unwrap_or(0) as i64));
+    "KeyEvent", 0, |_, _| Ok(I64(cur().next_event() as i64));
+    "KeyDown", 1, |_, a| Ok(Bool(cur().is_down(int(a, 0))));
     "KbdUS", 1, |_, a| { kbd::LAYOUT_US.store(int(a, 0) != 0, Relaxed); Ok(Nil) };
-    "MsX", 0, |_, _| Ok(I64(kbd::MOUSE_X.load(Relaxed) as i64));
-    "MsY", 0, |_, _| Ok(I64(kbd::MOUSE_Y.load(Relaxed) as i64));
-    "MsBtn", 0, |_, _| Ok(I64(kbd::MOUSE_B.load(Relaxed) as i64));
+    "MsX", 0, |_, _| Ok(I64(cur().mouse().0));
+    "MsY", 0, |_, _| Ok(I64(cur().mouse().1));
+    "MsBtn", 0, |_, _| Ok(I64(cur().buttons as i64));
     // Ses
     "Snd", 1, |_, a| { ses::tone(int(a, 0)); Ok(Nil) };
     "Sweep", 3, |_, a| { ses::sweep(int(a, 0), int(a, 1), int(a, 2)); Ok(Nil) };
@@ -90,9 +110,8 @@ host! {
         ses::play(&vm.stringify(&a[0])).map(|_| Nil).map_err(Error::msg)
     };
     "PlayWait", 0, |_, _| {
-        while ses::playing() && !kbd::break_pending() {
-            con::tick();
-            arch::idle();
+        while ses::playing() && !cur().break_pending() {
+            gorev::sleep_until(arch::ticks() + 5);
         }
         Ok(Nil)
     };
@@ -116,18 +135,27 @@ host! {
         0 => Ok(Nil),
         n => Err(Error::msg(alloc::format!("{n} dosya diske yazılamadı"))),
     };
-    // Adam.HC'deki `Ed` bunu çağırır; editör komut bitince açılır.
+    // Pencereler. `Ed` ve `Spawn` varsayılan değerleriyle Adam.HC'dedir.
     "EdOpen", 1, |vm: &mut Vm, a: &[Value]| {
-        crate::ed::request(match &a[0] {
-            Value::Str(_) | Value::Ptr(_) => vm.stringify(&a[0]),
-            _ => alloc::string::String::new(),
-        });
+        pencere::editor(&text(vm, a, 0)).map(|_| Nil).map_err(|e| Error::msg(format!("Ed: {e}")))
+    };
+    "WinOpen", 2, |vm: &mut Vm, a: &[Value]| {
+        let (src, title) = (text(vm, a, 0), text(vm, a, 1));
+        pencere::terminal(src, &title).map(|id| I64(id as i64)).map_err(Error::msg)
+    };
+    "WinTitle", 1, |vm: &mut Vm, a: &[Value]| {
+        cur().title = text(vm, a, 0).chars().filter(|c| *c >= ' ').take(gfx::COLS).collect();
         Ok(Nil)
     };
+    "WinMax", 1, |_, a| { pencere::set_full(cur(), int(a, 0) != 0); Ok(Nil) };
+    "WinW", 0, |_, _| Ok(I64(cur().size().0 as i64));
+    "WinH", 0, |_, _| Ok(I64(cur().size().1 as i64));
+    "TaskRep", 0, |_, _| { con::print_raw(&pencere::list()); Ok(Nil) };
+    "Kill", 1, |_, a| Ok(Bool(u32::try_from(int(a, 0)).is_ok_and(pencere::close)));
     "RsCopy", 1, |vm: &mut Vm, a: &[Value]| {
         let to = a.first().map_or_else(alloc::string::String::new, |v| vm.stringify(v));
         disk::copy_redsea(&to).map(I64)
     };
-    "Reboot", 0, |_, _| -> R { disk::before_off()?; crate::reset(false) };
-    "ShutDown", 0, |_, _| -> R { disk::before_off()?; crate::reset(true) };
+    "Reboot", 0, |_, _| -> R { before_off()?; crate::reset(false) };
+    "ShutDown", 0, |_, _| -> R { before_off()?; crate::reset(true) };
 }

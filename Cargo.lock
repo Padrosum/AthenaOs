@@ -35,6 +35,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
+name = "doldoc"
+version = "0.4.0"
+dependencies = [
+ "renk",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -66,6 +73,10 @@ dependencies = [
 
 [[package]]
 name = "hda-kodek"
+version = "0.4.0"
+
+[[package]]
+name = "hid"
 version = "0.4.0"
 
 [[package]]
@@ -158,12 +169,14 @@ dependencies = [
  "blok",
  "fat",
  "hda-kodek",
+ "hid",
  "holyp",
  "hstd",
  "metin",
  "redsea",
  "renk",
  "uefi",
+ "usbbellek",
 ]
 
 [[package]]
@@ -245,3 +258,10 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "usbbellek"
+version = "0.4.0"
+dependencies = [
+ "blok",
+]

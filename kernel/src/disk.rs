@@ -3,7 +3,7 @@
 //! Yalnız etiketi tam olarak `RUSTTEMPLE` olan birime yazılır; ötekiler yalnız okunur, çünkü
 //! kullanıcının gerçek diskleri takılı olabilir.
 use crate::global::Global;
-use crate::{ahci, con, heap, kbd, nvme, virtio};
+use crate::{ahci, con, gorev, heap, nvme, pencere, usbdisk, virtio};
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::String;
@@ -36,6 +36,9 @@ impl BlockDev for ReadOnly<'_> {
 }
 
 fn red(s: &str) {
+    if pencere::cur().doc.is_some() {
+        pencere::notice(s); // editör penceresinde uçbirim metni görünmez
+    }
     con::fresh_line();
     con::set_fg(4);
     con::print_raw(s);
@@ -49,7 +52,7 @@ static REST: Global<Vec<Box<dyn BlockDev>>> = Global::new(Vec::new());
 
 fn all() -> impl Iterator<Item = Box<dyn BlockDev>> {
     let v = virtio::find().into_iter().map(|d| Box::new(d) as Box<dyn BlockDev>);
-    v.chain(ahci::find()).chain(nvme::find())
+    v.chain(ahci::find()).chain(nvme::find()).chain(usbdisk::find())
 }
 
 /// İlk `RUSTTEMPLE` birimini bağlar. Disk yoksa sessizdir.
@@ -124,6 +127,14 @@ pub fn before_off() -> Result<()> {
     Ok(())
 }
 
+struct Rest(Vec<Box<dyn BlockDev>>);
+
+impl Drop for Rest {
+    fn drop(&mut self) {
+        *REST.get() = core::mem::take(&mut self.0);
+    }
+}
+
 /// İlk TempleOS (RedSea) birimini `to` klasörüne kopyalar, `.Z` dosyalarını açar. Diske yazmaz.
 pub fn copy_redsea(to: &str) -> Result<i64> {
     let to = fs::canonical(to);
@@ -133,7 +144,9 @@ pub fn copy_redsea(to: &str) -> Result<i64> {
         true => Ok(()),
         false => fs::create_dir(p).map_err(|e| io(p, e)),
     };
-    for dev in REST.get() {
+    // Kopyalarken sıra başka pencereye geçebilir; aygıtlar o sırada burada durur.
+    let mut devs = Rest(core::mem::take(REST.get()));
+    for dev in &mut devs.0 {
         let mut dev = ReadOnly(dev);
         let Ok(Some(r)) = redsea::find(&mut dev) else { continue };
         let mut rs = RedSea::mount(Part { dev, start: r.start, len: r.len }).map_err(bad)?;
@@ -142,8 +155,8 @@ pub fn copy_redsea(to: &str) -> Result<i64> {
         let mut todo = alloc::vec![String::new()];
         while let Some(dir) = todo.pop() {
             for e in rs.list(&dir).map_err(bad)? {
-                con::tick();
-                if kbd::break_pending() {
+                gorev::check();
+                if pencere::cur().break_pending() {
                     return Err(Error::msg("interrupted (Ctrl+Alt+C)"));
                 }
                 let from = format!("{dir}/{}", e.name);
@@ -170,5 +183,5 @@ pub fn copy_redsea(to: &str) -> Result<i64> {
         }
         return Ok(n);
     }
-    Err(Error::msg("TempleOS (RedSea) diski bulunamadı"))
+    Err(Error::msg("TempleOS (RedSea) diski bulunamadı ya da başka pencere onu okuyor"))
 }

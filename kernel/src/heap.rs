@@ -41,6 +41,13 @@ impl Heap {
     pub fn used(&self) -> usize {
         unsafe { (*self.0.get()).used }
     }
+    pub fn free(&self) -> usize {
+        self.total() - self.used()
+    }
+    /// Açılıştan sonra değişmez; kesmeden de okunabilir.
+    pub fn start(&self) -> usize {
+        unsafe { (*self.0.get()).start }
+    }
     pub fn total(&self) -> usize {
         let s = unsafe { &*self.0.get() };
         s.end - s.start

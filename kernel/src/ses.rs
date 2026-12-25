@@ -4,6 +4,10 @@
 //! değerlere istek yazar. PC hoparlörü tek ses verir, öncelik sırası:
 //! `Snd` > efekt > müzik. Alttaki katman susarken de ilerler, geri gelince yerindedir. İstenen ton
 //! hem PC hoparlörüne hem ses kartına ([`crate::hda`]) gider.
+//!
+//! Ses bütün pencerelerin ortak malıdır. Her katmanın sahibi, onu son kullanan penceredir;
+//! Ctrl+Alt+C ve pencere kapatma yalnız sahibi oldukları katmanı susturur ([`stop_of`]).
+//! `PlayStop` hepsini durdurur.
 use crate::arch::{inb, outb};
 use crate::hda;
 use alloc::format;
@@ -73,6 +77,12 @@ impl Track {
 static MUSIC: Track = Track::new();
 static FX: Track = Track::new();
 static TONE: AtomicU32 = AtomicU32::new(0);
+/// Sahip pencereler: ton, efekt, müzik.
+static OWNER: [AtomicU32; 3] = [const { AtomicU32::new(0) }; 3];
+
+fn own(layer: usize) {
+    OWNER[layer].store(crate::pencere::cur().id, Relaxed);
+}
 static MUTED: AtomicBool = AtomicBool::new(false);
 static TEMPO: AtomicU32 = AtomicU32::new(150);
 
@@ -107,12 +117,32 @@ pub fn speaker(hz: u32) {
 
 /// Sürekli ton; 0 kapatır.
 pub fn tone(hz: i64) {
+    own(0);
     TONE.store(hz.clamp(0, 20_000) as u32, Relaxed);
 }
 pub fn stop() {
-    tone(0);
+    TONE.store(0, Relaxed);
     MUSIC.clear();
     FX.clear();
+}
+fn owns(win: u32, layer: usize) -> bool {
+    OWNER[layer].load(Relaxed) == win
+}
+/// Pencerenin bıraktığı sürekli tonu kapatır.
+pub fn tone_off_of(win: u32) {
+    if owns(win, 0) {
+        TONE.store(0, Relaxed);
+    }
+}
+/// Yalnız bu pencerenin seslerini keser.
+pub fn stop_of(win: u32) {
+    tone_off_of(win);
+    if owns(win, 1) {
+        FX.clear();
+    }
+    if owns(win, 2) {
+        MUSIC.clear();
+    }
 }
 pub fn playing() -> bool {
     MUSIC.busy()
@@ -128,6 +158,7 @@ pub fn tempo(bpm: i64) {
 /// Efekt: `ms` boyunca `from`dan `to`ya kayan ses.
 pub fn sweep(from: i64, to: i64, ms: i64) {
     let (from, to, ms) = (from.clamp(0, 20_000), to.clamp(0, 20_000), ms.clamp(0, 10_000));
+    own(1);
     let steps = (ms / 5).max(1);
     for i in 0..steps {
         let hz = from + (to - from) * i / (steps - 1).max(1);
@@ -188,6 +219,7 @@ pub fn play(s: &str) -> Result<(), String> {
     if out.len() > MUSIC.free() {
         return Err("Play: müzik kuyruğu dolu, PlayWait ile bekleyin".into());
     }
+    own(2);
     out.iter().for_each(|&(hz, ms)| MUSIC.push(hz, ms));
     Ok(())
 }
