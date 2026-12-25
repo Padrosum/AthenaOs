@@ -169,9 +169,8 @@ pub fn ctrl_xfer(
 
     let (xr, short_res) = res?;
     if xr.cc != CC_SUCCESS && xr.cc != CC_SHORT_PACKET {
-        if xr.cc == CC_STALL {
-            let _ = recover_ep0(ctrl_id, slot_id);
-        }
+        // STALL dışındaki aktarım hataları da uç noktayı durdurur.
+        let _ = recover_ep0(ctrl_id, slot_id);
         return Err(cc_to_err(xr.cc));
     }
 
@@ -360,13 +359,23 @@ pub fn bulk_xfer(
 }
 
 fn stop_and_reset_bulk_ep(ctrl_id: usize, slot_id: u8, dci: u8) -> Result<(), UsbError> {
-    let _ = run_cmd(
+    let stopped = run_cmd(
         ctrl_id,
         0,
         0,
         (TRB_CMD_STOP_EP << 10) | (u32::from(dci) << 16) | (u32::from(slot_id) << 24),
         CMD_TIMEOUT_MS,
     );
+    if stopped.is_err() {
+        // Bekleyen yazma sonra yürüyüp ortak tampondaki başka veriyi diske yazabilir: DMA kesilir.
+        with_ctrl(ctrl_id, |c| {
+            c.dead = true;
+            c.pci.disable_bus_master();
+            c.release_all_keys(false);
+        });
+        arch::serial("xhci: aktarim durdurulamadi, denetleyici kapatildi\n");
+        return Err(UsbError::Halted);
+    }
     let deq = with_ctrl(ctrl_id, |c| {
         c.slot(slot_id)
             .and_then(|s| s.bulk_eps.iter().find(|e| e.dci == dci))
@@ -743,7 +752,7 @@ pub fn enumerate_device(
         Some(&mut cfg_buf),
         cap_ms(CTRL_TIMEOUT_MS, deadline),
     )
-    .ok()?;
+    .unwrap_or(0);
     let Some(parsed) = parse_config(&cfg_buf[..got]) else {
         teardown_slot(ctrl_id, slot_id);
         return None;
@@ -1181,6 +1190,7 @@ fn setup_hub(
             next_poll_at: now.wrapping_add(500),
             port_slots: [0; MAX_HUB_PORTS],
             port_phase,
+            port_fails: [0; MAX_HUB_PORTS],
         });
         c.arm_hub(idx);
     });
@@ -1496,7 +1506,11 @@ fn service_root_ports(ctrl_id: usize, now: u64) {
                         c.root_slots[i] = 0;
                     }
                     c.root_phase[i] = PortPhase::Idle;
-                } else if c.root_slots[i] == 0 && c.root_phase[i] == PortPhase::Idle {
+                    c.root_fails[i] = 0;
+                } else if c.root_slots[i] == 0
+                    && c.root_phase[i] == PortPhase::Idle
+                    && c.root_fails[i] < MAX_PORT_FAILS
+                {
                     if c.is_usb3_port[i] && ped {
                         c.root_phase[i] = PortPhase::Recovery { until: now.wrapping_add(10) };
                     } else {
@@ -1601,6 +1615,8 @@ fn service_root_ports(ctrl_id: usize, now: u64) {
             with_ctrl(ctrl_id, |c| {
                 c.root_slots[usize::from(port - 1)] = slot_id;
             });
+        } else {
+            with_ctrl(ctrl_id, |c| c.root_fails[usize::from(port - 1)] += 1);
         }
     }
 }
@@ -1658,7 +1674,11 @@ fn service_hubs(ctrl_id: usize, now: u64) {
                         h.port_slots[i] = 0;
                     }
                     h.port_phase[i] = PortPhase::Idle;
-                } else if h.port_slots[i] == 0 && h.port_phase[i] == PortPhase::Idle {
+                    h.port_fails[i] = 0;
+                } else if h.port_slots[i] == 0
+                    && h.port_phase[i] == PortPhase::Idle
+                    && h.port_fails[i] < MAX_PORT_FAILS
+                {
                     if is_usb3 && (st & HUB_PORT_ENABLE) != 0 {
                         h.port_phase[i] = PortPhase::Recovery { until: now.wrapping_add(10) };
                     } else {
@@ -1796,14 +1816,15 @@ fn service_hubs(ctrl_id: usize, now: u64) {
             {
                 let spd = hub_port_speed(st, is_usb3);
                 let child_route = hub_route.child(hub_slot, p, spd);
-                if let Some(child_slot) = enumerate_device(ctrl_id, child_route, None)
-                {
-                    with_ctrl(ctrl_id, |c| {
-                        if let Some(h) = c.hubs.iter_mut().find(|h| h.slot_id == hub_slot) {
-                            h.port_slots[usize::from(p - 1)] = child_slot;
+                let child_slot = enumerate_device(ctrl_id, child_route, None);
+                with_ctrl(ctrl_id, |c| {
+                    if let Some(h) = c.hubs.iter_mut().find(|h| h.slot_id == hub_slot) {
+                        match child_slot {
+                            Some(s) => h.port_slots[usize::from(p - 1)] = s,
+                            None => h.port_fails[usize::from(p - 1)] += 1,
                         }
-                    });
-                }
+                    }
+                });
             }
         }
         None => {}
@@ -1816,7 +1837,7 @@ fn service_recoveries(ctrl_id: usize, now: u64) {
         for ep in &mut c.hid_eps {
             if ep.needs_recovery && now.wrapping_sub(ep.recovery_after) < (u64::MAX / 2) {
                 if ep.err_count >= 5 {
-                    return None;
+                    continue;
                 }
                 ep.err_count += 1;
                 return Some((ep.slot_id, ep.dci, ep.ep_addr));
@@ -1838,7 +1859,7 @@ fn service_recoveries(ctrl_id: usize, now: u64) {
                 && now.wrapping_sub(h.recovery_after) < (u64::MAX / 2)
             {
                 if h.err_count >= 5 {
-                    return None;
+                    continue;
                 }
                 h.err_count += 1;
                 return Some((h.slot_id, h.dci, h.ep_addr));

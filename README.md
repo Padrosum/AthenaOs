@@ -16,7 +16,7 @@ QEMU, OVMF (edk2), mtools, dosfstools ve xorriso gerekir.
 
 ## Kalıcı dosyalar
 
-virtio diskteki, etiketi tam olarak `RUSTTEMPLE` olan ilk FAT32 birimi `/Home` olur. `/Home`'a
+virtio, SATA (AHCI) ya da NVMe diskteki, etiketi tam olarak `RUSTTEMPLE` olan ilk FAT32 birimi `/Home` olur. `/Home`'a
 yazılan dosya, komut kabuğa döndüğünde diske yazılmıştır. `/Home` dışındaki her şey RAM diskte kalır,
 kapanınca eski hâline döner. Öteki birimlere hiç yazılmaz. Böyle bir disk yoksa her şey RAM'dedir.
 
@@ -92,7 +92,8 @@ tools/qemu_dene.py target/ekran-iso --iso dist/RustTemple.iso
 | `crates/blok/` | Blok aygıtı arayüzü, MBR ve GPT bölüm tabloları |
 | `crates/fat/` | FAT32, uzun adlar dahil |
 | `crates/redsea/` | TempleOS'un RedSea dosya sistemi ve `.Z` açma; çekirdek yalnız okur |
-| `kernel/src/{pci,virtio,disk}.rs` | PCI taraması, virtio-blk sürücüsü, `/Home`'u bağlayan kod |
+| `kernel/src/{pci,virtio,ahci,nvme,disk}.rs` | PCI taraması, disk sürücüleri, `/Home`'u bağlayan kod |
+| `kernel/src/xhci.rs`, `kernel/src/usb/`, `crates/hid/` | USB: xHCI denetleyicisi, hub, klavye, fare |
 | `kernel/src/ses.rs` | Ses modülü: arka planda müzik ve efekt; ses kartı eklenecekse yeri burası |
 | `disk/` | RAM diske gömülen dosyalar; `Adam.HC` açılışta çalışır |
 
@@ -101,9 +102,11 @@ Yeni holyp sürümü: `tools/holyp_yama.py ~/Projects/holyp`.
 ## Sınırlar
 
 - Yalnız UEFI.
-- Disk sürücüsü yalnız virtio-blk'tir (QEMU). Gerçek AHCI, NVMe ve USB diskler henüz desteklenmez.
+- SATA ve NVMe sürücüleri yalnız QEMU'da denendi. 4096 bayt sektörlü SATA diskler atlanır, 4096 bayt
+  bloklu NVMe'de hizasız yazma reddedilir. USB diskler henüz desteklenmez.
 - Dosya sistemi yalnız FAT32'dir; kalıcı olan yalnız `/Home`'dur.
-- Klavye ve fare PS/2'dir. USB klavyeli gerçek makinelerde çalışmayabilir; gerçek donanımda denenmedi.
+- Klavye ve fare PS/2 ya da USB'dir (xHCI, hub arkası dahil). USB yalnız QEMU'da denendi; yalnız EHCI/OHCI/UHCI
+  denetleyicisi olan eski bilgisayarlarda USB klavye çalışmaz.
 - Ses PC hoparlörüdür: aynı anda tek nota çıkar, çoğu yeni bilgisayarda hiç yoktur.
 - Tek görev, tek işlemci çekirdeği. HolyC bayt koduyla çalışır, JIT yoktur; satır içi assembly yoktur.
 - Bellek koruması yoktur (TempleOS gibi), ama HolyC işaretçileri VM içinde denetlenir.

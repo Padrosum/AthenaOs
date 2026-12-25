@@ -15,6 +15,8 @@ pub const MAX_SLOTS: usize = 64;
 pub const MAX_ROOT_PORTS: usize = 64;
 pub const MAX_HUB_PORTS: usize = 15;
 pub const MAX_PENDING_HID: usize = 16;
+/// Tanınamayan aygıt, çıkarılana dek bu kadar denenir; her deneme ekranı kısa süre bekletir.
+pub const MAX_PORT_FAILS: u8 = 3;
 
 /// Caps Lock LED durumu: `on_tick()` değiştirir, `tick()` tüm USB klavyelere yazar.
 pub static CAPS_LED_ON: AtomicBool = AtomicBool::new(false);
@@ -101,6 +103,7 @@ pub struct HubState {
     pub next_poll_at: u64,
     pub port_slots: [u8; MAX_HUB_PORTS],
     pub port_phase: [PortPhase; MAX_HUB_PORTS],
+    pub port_fails: [u8; MAX_HUB_PORTS],
 }
 
 /// Tek bir xHCI aygıt yuvasının (Slot) kaynakları.
@@ -143,6 +146,7 @@ pub struct Controller {
     pub is_usb3_port: [bool; MAX_ROOT_PORTS],
     pub root_slots: [u8; MAX_ROOT_PORTS],
     pub root_phase: [PortPhase; MAX_ROOT_PORTS],
+    pub root_fails: [u8; MAX_ROOT_PORTS],
     pub port_change_pending: bool,
     pub next_root_scan: u64,
 
@@ -418,6 +422,7 @@ impl Controller {
             is_usb3_port,
             root_slots: [0; MAX_ROOT_PORTS],
             root_phase: [PortPhase::Idle; MAX_ROOT_PORTS],
+            root_fails: [0; MAX_ROOT_PORTS],
             port_change_pending: false,
             next_root_scan: 0,
             slots,
