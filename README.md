@@ -42,6 +42,23 @@ mcopy -i target/home.img@@1048576 ::/Ad.HC .       # /Home/Ad.HC dosyasını Lin
 mcopy -i target/home.img@@1048576 Ad.HC ::/        # Linux'tan /Home'a koy
 ```
 
+## Editör
+
+`Ed("/Home/Oyun.HC");` tam ekran editörü açar; `Ed;` `/Home/Adsiz.HC` ile başlar, klasörsüz ad
+`/Home`'da aranır. Editör, yazılan komut bitince açılır.
+
+| Tuş | İş |
+|---|---|
+| F5 | Kaydeder ve çalıştırır; hata olursa imleç o yere gider |
+| Ctrl+S, Esc | Kaydet, çık |
+| Ctrl+F, F3 | Ara (harf boyu önemsiz), sonrakini bul |
+| Ctrl+G | Satıra git |
+| Ctrl+Z, Ctrl+Y | Geri al, yinele |
+| Shift+oklar, Ctrl+A C X V | Seçim ve pano |
+
+F5 her seferinde yalnız kabuk komutları yüklü yeni bir oturum açar: program kabukta tanımlananları
+görmez, tanımladıkları da kabuğa geçmez.
+
 ## Ses
 
 ```c
@@ -70,6 +87,8 @@ tools/qemu_dene.py target/ekran-iso --iso dist/RustTemple.iso
 | `kernel/` | Açılış, kesmeler, klavye/fare, ekran, kabuk, HolyC'ye açılan işlevler (`api.rs`) |
 | `crates/holyp/` | HolyP'nin çekirdek kopyası; farklar `DEGISIKLIKLER.md` içinde |
 | `crates/hstd/` | holyp'nin gördüğü `std`: RAM disk, konsol, saat |
+| `crates/metin/` | Editörün metin arabelleği: seçim, geri alma, arama |
+| `kernel/src/ed.rs` | Editörün tuşları ve çizimi |
 | `crates/blok/` | Blok aygıtı arayüzü, MBR ve GPT bölüm tabloları |
 | `crates/fat/` | FAT32, uzun adlar dahil |
 | `kernel/src/{pci,virtio,disk}.rs` | PCI taraması, virtio-blk sürücüsü, `/Home`'u bağlayan kod |

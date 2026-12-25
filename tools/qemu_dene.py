@@ -266,7 +266,7 @@ def kapat(vm):
 
 def komutlar(vm):
     vm.case("Clear", "Clear;", no=["error"])
-    vm.case("Ver", "Ver;", "RustTemple 0.2")
+    vm.case("Ver", "Ver;", "RustTemple 0.4")
     vm.case("Date", "Date;", ".2026 " if time.gmtime().tm_year == 2026 else ":")
     vm.case("Uptime", "Uptime;", "0 sa 0 dk")
     vm.case("Mem", "Mem;", "KB toplam")
@@ -435,12 +435,13 @@ def kalici(r):
 
 
 def oyun(vm):
+    n = int(os.environ.get("KARE", 600))  # 10 dakika: KARE=36000 GRUP=oyun
     def oyna():
-        vm.type('I64 YilanOto = 600; #include "Yilan.HC"\n')
+        vm.type(f'I64 YilanOto = {n}; #include "Yilan.HC"\n')
         time.sleep(7)
         vm.shot("6-yilan")
     start = len(vm.out())
-    vm.check("yılan kendi kendine", oyna, "YILAN kare=600 ", t=30, no=["error"])
+    vm.check("yılan kendi kendine", oyna, f"YILAN kare={n} ", t=20 + n / 50, no=["error"])
     m = re.search(r"YILAN kare=(\d+) ms=(\d+) bellek=(-?\d+) puan=(\d+)", vm.out()[start:])
     if m:
         kare, ms, bellek, puan = map(int, m.groups())
@@ -526,6 +527,187 @@ def motor(vm):
     vm.check("sprite gösterisi", gosteri, no=["error"])
 
 
+def editor(vm):
+    # Editör açıkken istem yoktur; ilerleme "[Ed] ..." satırlarından izlenir.
+    def adim(m, name, act, *want, no=(), t=8):
+        start = len(m.out())
+        try:
+            act()
+            for w in want:
+                m.wait(w, start, t)
+            for w in no:
+                assert w not in m.out()[start:], f"olmamalıydı: {w!r}"
+            m.say(f"tamam  {name}")
+        except AssertionError as e:
+            m.fails += 1
+            m.shot(f"hata-{m.name}-{m.fails}")
+            m.say(f"HATA   {name}: {e}")
+
+    def bas(*tuslar):
+        for t in tuslar:
+            vm.key(*t.split("-"))
+
+    def f5(name, *want, donus, no=()):
+        adim(vm, name, lambda: bas("f5"), *want, "bir tuşa bas]", no=no)
+        adim(vm, f"{name}: dönüş", lambda: bas("spc"), f"[Ed] {donus}")
+
+    oyun = 'Ed("/Home/Oyun.HC");\n'
+    adim(vm, "yeni dosya", lambda: vm.type(oyun), "[Ed] Yeni dosya")
+
+    def yaz():
+        # Girintiyi ve `}` hizasını editör koyar.
+        vm.type("// Türkçe açıklama: ığüşöç\nI64 Kare(I64 x)\n{\nreturn x * y;\n}\n")
+        vm.type('"kare %d\\n", Kare(7);\n')
+        bas("ctrl-s")
+    adim(vm, "yazma ve kaydetme", yaz, "[Ed] Kaydedildi: 7 satır")
+    f5("F5 hatayı gösteriyor", "undefined", "return x * y;", donus="4:14 undefined", no=["Terry"])
+    vm.shot("6-editor")
+    # İmleç `y`nin üstünde: silip doğrusunu yazmak yeterli olmalı.
+    adim(vm, "hata yerinde düzeltme", lambda: (bas("delete"), vm.type("x"), bas("ctrl-s")), "[Ed] Kaydedildi")
+    f5("F5 çalıştırıyor", "kare 49\n", donus="Program bitti", no=["error"])
+    f5("F5 ikinci kez", "kare 49\n", donus="Program bitti", no=["error"])
+
+    def ara():
+        bas("ctrl-home", "ctrl-f")
+        vm.type("AÇIKLAMA\nnot")
+        bas("ctrl-s")
+    adim(vm, "Türkçe arama", ara, "[Ed] Kaydedildi")
+    adim(vm, "bulunamayan", lambda: (bas("ctrl-f"), vm.type("yokki\n")), "[Ed] Bulunamadı")
+
+    def geri():
+        vm.type("silinecek")
+        bas("ctrl-z", "ctrl-g")
+        vm.type("6\n")
+        bas("shift-end", "ctrl-c", "end", "ret", "ctrl-v", "ctrl-s")
+    adim(vm, "geri alma, satıra gitme, kopyalama", geri, "[Ed] Kaydedildi: 8 satır")
+    vm.check("Esc kabuğa döner", lambda: bas("esc"))
+    vm.case("kabuktan okuma", 'Type("/Home/Oyun.HC");',
+            "// Türkçe not: ığüşöç\nI64 Kare(I64 x)\n{\n  return x * x;\n}\n"
+            '"kare %d\\n", Kare(7);\n"kare %d\\n", Kare(7);\n', no=["silinecek"])
+    vm.case("kabuk oturumu ayrı", "I64 Kare = 5;", no=["error"])
+
+    vm.case("bellek ölçüsü", "I64 m0=MemUsed;", no=["error"])
+    vm.type(oyun)
+    for _ in range(10):
+        start = len(vm.out())
+        bas("f5")
+        vm.wait("bir tuşa bas]", start)
+        bas("spc")
+        vm.wait("[Ed] Program bitti", start)
+    vm.check("on kez F5", lambda: bas("esc"))
+    vm.case("F5 bellek biriktirmiyor", '"artan %d KB\\n", (MemUsed-m0)/1024; "%d\\n", MemUsed-m0<500000;', "\n1\n")
+
+    # İçe alınan dosyadaki hata o dosyanın adıyla bildirilir, imleç oynamaz.
+    vm.case("bozuk ek dosya", 'Write("/Home/Ek.HC","I64 Ek()\\n{\\n  return yok;\\n}\\n");', no=["error"])
+    adim(vm, "ikinci dosya", lambda: vm.type('Ed("Ana.HC");\n'), "[Ed] Yeni dosya")
+    vm.type('#include "Ek.HC"\nEk;\n')
+    f5("içe alınan dosyada hata", "undefined", donus="/Home/Ek.HC:3 undefined")
+
+    # Takılan program ve ekrana çizen program editörü bozmaz.
+    vm.type("GrRect(0,0,640,480,4); while(1);")
+    def kes():
+        bas("ctrl-home", "shift-down", "shift-down", "delete", "f5")
+        time.sleep(1)
+        vm.key("ctrl", "alt", "c")
+    adim(vm, "takılan program kesiliyor", kes, "interrupted", "bir tuşa bas]")
+    adim(vm, "kesilince editöre dönüş", lambda: bas("spc"), "[Ed] ", "interrupted")
+
+    # Kaydetmeden çıkış: vazgeç, sonra at.
+    adim(vm, "çıkışta vazgeçme", lambda: (vm.type("zzz"), bas("esc", "v", "ctrl-z", "ctrl-s")), "[Ed] Kaydedildi", no=["/> "])
+    vm.check("çıkışta atma", lambda: (vm.type("zzz"), bas("esc", "a")))
+    vm.case("atılan yazılmadı", 'Type("/Home/Ana.HC");', "while(1);\n", no=["zzz"])
+
+    def fare():
+        vm.type(oyun)
+        time.sleep(0.3)
+        # İmleç (320,240)'ta başlar; 1. metin satırının 4. sütununa götürülür.
+        for dx, dy in ((-200, -200), (-88, -28)):
+            vm("input-send-event", events=[{"type": "rel", "data": {"axis": "x", "value": dx}},
+                                           {"type": "rel", "data": {"axis": "y", "value": dy}}])
+            time.sleep(0.05)
+        for down in (True, False):
+            vm("input-send-event", events=[{"type": "btn", "data": {"down": down, "button": "left"}}])
+            time.sleep(0.1)
+        vm.type("F")
+        bas("ctrl-s", "esc")
+    vm.check("fareyle imleç", fare, "[Ed] Kaydedildi")
+    vm.case("fareyle konan harf", 'Type("/Home/Oyun.HC");', "// TFürkçe not")
+
+    # Bayt bayt koruma: CRLF, son satır sonu yok, yazı tipinde olmayan karakter.
+    vm.case("CRLF dosya", 'U8 *q=MAlloc(16); StrCpy(q,"a\\r\\nb...\\r\\nc"); q[4]=0xE2; q[5]=0x86; q[6]=0x92; FileWrite("/Home/crlf.txt",q,10);', no=["error"])
+    vm.check("CRLF düzenleme", lambda: (vm.type('Ed("/Home/crlf.txt");\n'), time.sleep(0.3), vm.type("x\n"),
+                                       bas("ctrl-s", "esc")), "[Ed] Kaydedildi: 4 satır")
+    vm.case("CRLF korundu", 'Hex("/Home/crlf.txt");', "0000  78 0D 0A 61 0D 0A 62 E2 86 92 0D 0A 63\n")
+
+    vm.case("olmayan klasör", 'Ed("/Yok/a.HC");', "Ed: Klasör yok: /Yok")
+    vm.case("ikili dosya", 'q[0]=0xFF; FileWrite("/Home/i.bin",q,3); Ed("/Home/i.bin");', "Ed: Metin dosyası değil")
+    vm.case("klasör açılmaz", 'Ed("/Home");', "Ed: Bu bir klasör")
+
+    # 10.000 satır: sonda yazmak küçük dosyadakinden belirgin yavaş olmamalı.
+    vm.case("büyük dosya", 'I64 i; U8 *b=MAlloc(400000); *b=0; U8 *p=b; for(i=0;i<10000;i++) { StrCpy(p,"  x = 1; /* a */\\n"); p+=17; }'
+            ' FileWrite("/Home/b.HC",b,170000);', no=["error"], t=30)
+    vm.type('Ed("/Home/b.HC");\n')
+    time.sleep(0.5)
+
+    def buyuk():
+        vm.type("/*")
+        bas("ctrl-end")
+        vm.type("son satir")
+        bas("ctrl-s")
+    t0 = time.time()
+    adim(vm, "10.000 satırda yazma", buyuk, "[Ed] Kaydedildi: 10001 satır")
+    vm.say(f"10.000 satır, 14 tuş: {(time.time() - t0) * 1000:.0f} ms")
+    vm.shot("7-editor-buyuk")
+
+    def surukle():
+        # Düğme basılı, fare alt kenarda: seçim ekran boyunu (58 satır) aşana kadar kaymalı.
+        def dugme(down):
+            vm("input-send-event", events=[{"type": "btn", "data": {"down": down, "button": "left"}}])
+        bas("ctrl-home")
+        dugme(True)
+        time.sleep(0.1)
+        for _ in range(4):
+            vm("input-send-event", events=[{"type": "rel", "data": {"axis": "y", "value": 120}}])
+            time.sleep(0.05)
+        time.sleep(1.5)
+        dugme(False)
+        time.sleep(0.1)
+        bas("delete", "ctrl-s")
+    adim(vm, "kenarda sürükleyince kayıyor", surukle, "[Ed] Kaydedildi: ")
+    kalan = int(vm.out().rsplit("[Ed] Kaydedildi: ", 1)[1].split()[0])
+    vm.denetle("sürükleme bir ekrandan çok seçti", 5000 < kalan < 10001 - 70, kalan)
+    vm.check("büyük dosyadan çıkış", lambda: bas("esc"))
+    vm.case("adsız çağrı ve koyu tema", "Color(14,1);", no=["error"])
+    adim(vm, "Ed;", lambda: vm.type("Ed;\n"), "[Ed] Yeni dosya")
+    # Uzun satır yatay kayar.
+    vm.type("// koyu tema\nI64 a = 42;\n" + "0123456789" * 9)
+    vm.shot("8-editor-uzun")
+    bas("shift-up")
+    vm.shot("8-editor-koyu")
+    vm.check("Ed; çıkış", lambda: bas("esc", "a"))
+
+    # Disk dolunca kayıt başarısız olur, metin durur; yer açılınca kaydedilir.
+    with tempfile.TemporaryDirectory(prefix="rt-editor-") as d:
+        img = pathlib.Path(d) / "dolu.img"
+        part = yeni_disk(img, "64")
+        dolgu = pathlib.Path(d) / "dolgu"
+        for boy in (1 << 20, 1 << 16, 1 << 12, 1):  # son küme de dolana kadar
+            dolgu.write_bytes(bytes(boy))
+            n = 0
+            while linux("mcopy", "-i", part, str(dolgu), f"::d{boy}-{n}").returncode == 0:
+                n += 1
+        with makine(vm, "editor-dolu", img) as m:
+            adim(m, "dolu diskte açma", lambda: m.type('Ed("/Home/dolu.txt");\n'), "[Ed] Yeni dosya")
+            adim(m, "dolu diske kayıt", lambda: (m.type("kaybolmasin"), m.key("ctrl", "s")), "[Ed] Diske yazılamadı!")
+            m.shot("9-editor-dolu")
+            m.check("metin duruyor, atıp çıkılıyor", lambda: (m.key("esc"), m.key("a")))
+            adim(m, "yer açıp yeniden kaydetme", lambda: (m.type('Rm("/Home/d1048576-0");\nEd("/Home/dolu.txt");\n'),
+                 time.sleep(0.5), m.type("a"), m.key("ctrl", "s")), "[Ed] Kaydedildi")
+            m.q.kill()
+            m.q.wait()
+        icerik(vm, part, "dolu.txt", "akaybolmasin")
+
+
 def acilis(vm):
     pass
 
@@ -547,7 +729,7 @@ def run(name, fn):
 
 
 # Her grup ayrı makinede ve aynı anda; "acilis" kopyaları açılışın kararlılığını yoklar.
-jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses), ("kalici", kalici), ("oyun", oyun), ("motor", motor)]
+jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses), ("kalici", kalici), ("oyun", oyun), ("motor", motor), ("editor", editor)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]

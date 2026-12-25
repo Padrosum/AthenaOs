@@ -26,19 +26,17 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 - FAT32: `RUSTTEMPLE` etiketli birim `/Home` olur, Linux da aynı bölümü okur. Öteki birimlere yazılmaz.
 - `DskInfo` ve `Sync` komutları; `tools/disk.sh` ile disk imajı.
 
-## Sıradakiler
-
 ### 0.3 Editör
-- `Ed("/Home/Oyun.HC");`: tam ekran düzenleme, kaydetme, arama, geri alma.
-- F5 ile çalıştırma; hata olursa imleç o satıra gider.
-- HolyC renklendirmesi.
-- **Bitti:** Sistemden hiç çıkmadan bir program yazılıp kaydediliyor ve çalışıyor.
+- `Ed("/Home/Oyun.HC");`: tam ekran düzenleme, arama, geri alma, HolyC renklendirmesi.
+- F5 kaydedip çalıştırır; hata olursa imleç o yere gider.
 
 ### 0.4 Oyun yapılabilir
-- Sprite, doldurma, kaydırma; tuş basılı/bırakıldı bilgisi.
-- `/Demo` içinde bir oyun (yılan), HolyC ile yazılmış.
-- Uzun süre çalışan programda dizgi sabitlerinin belleği biriktirmesi giderilir (holyp tarafı).
-- **Bitti:** Oyun 60 kare/sn ile 10 dakika çalışıyor, bellek kullanımı artmıyor.
+- `GrSprite GrFill GrScroll GrPeek KeyEvent`; ekran yalnız değişen yerleri çizer.
+- `/Demo/Yilan.HC`: 60 kare/sn yılan. `/Demo/Sprite.HC`: aynalanan sprite'lar.
+- holyp: yazı sabitleri ve yinelenen tanımlar bellekte birikmez, sınıflar kabukta satırlar arası tanınır.
+- ACPI ile kapatma ve yeniden başlatma yedeği (0.7'den öne alındı).
+
+## Sıradakiler
 
 ### 0.5 Görevler ve pencereler
 - İş birlikli görevler: her pencere kendi HolyC oturumu. Bir program takılınca ötekiler çalışır.
@@ -53,7 +51,7 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 ### 0.7 Gerçek bilgisayar
 - USB klavye ve fare (xHCI + HID). Yeni makinelerde bunsuz yazı yazılamaz.
 - HD Audio: yeni bilgisayarlarda PC hoparlörü yok; `ses.rs` arkasına takılır.
-- ACPI ile kapatma, farklı ekran kipleri.
+- Farklı ekran kipleri.
 - Gerçek diskler: AHCI, NVMe ve USB bellek; 0.2'de yalnız virtio-blk var.
 - RedSea dosya sistemi; 0.2'de yalnız FAT32 var.
 - **Bitti:** ISO USB bellekten en az iki farklı bilgisayarda açılıyor, yazılıyor ve kapanıyor.

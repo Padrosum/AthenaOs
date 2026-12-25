@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "acpi-tablo"
-version = "0.2.0"
+version = "0.4.0"
 
 [[package]]
 name = "allocator-api2"
@@ -26,7 +26,7 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
 name = "blok"
-version = "0.2.0"
+version = "0.4.0"
 
 [[package]]
 name = "cfg-if"
@@ -42,7 +42,7 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
 name = "fat"
-version = "0.2.0"
+version = "0.4.0"
 dependencies = [
  "blok",
 ]
@@ -73,7 +73,7 @@ dependencies = [
 
 [[package]]
 name = "hstd"
-version = "0.2.0"
+version = "0.4.0"
 dependencies = [
  "blok",
  "fat",
@@ -92,6 +92,10 @@ name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+
+[[package]]
+name = "metin"
+version = "0.4.0"
 
 [[package]]
 name = "proc-macro2"
@@ -133,17 +137,18 @@ dependencies = [
 
 [[package]]
 name = "renk"
-version = "0.2.0"
+version = "0.4.0"
 
 [[package]]
 name = "rusttemple"
-version = "0.2.0"
+version = "0.4.0"
 dependencies = [
  "acpi-tablo",
  "blok",
  "fat",
  "holyp",
  "hstd",
+ "metin",
  "renk",
  "uefi",
 ]

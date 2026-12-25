@@ -5,7 +5,7 @@
 
 U0 Clear() { Cls; }
 
-U0 Ver() { "RustTemple 0.2.0, HolyP 1.10 Veronica\n"; }
+U0 Ver() { "RustTemple 0.4.0, HolyP 1.10 Veronica\n"; }
 
 U0 Uptime()
 {
@@ -90,6 +90,9 @@ U0 Append(U8 *file, U8 *text)
     Write(file, text);
 }
 
+// Komut bitince açılır; adsız çağrı /Home/Adsiz.HC dosyasını açar.
+U0 Ed(U8 *file = "") { EdOpen(file); }
+
 U0 Hex(U8 *file)
 {
   I64 i, n = FileSize(file);
@@ -109,21 +112,24 @@ U0 Hex(U8 *file)
 U0 Help()
 {
   "$FG,4$Kabuk HolyC'dir; yazdığın her satır derlenip çalışır.$FG$\n";
-  "Dene: \"Merhaba %%d\\n\", 6*7;    #include \"Cizgi.HC\"    #include \"Muzik.HC\"\n\n";
+  "Dene: \"Merhaba %%d\\n\", 6*7;    #include \"Sprite.HC\"    #include \"Muzik.HC\"\n\n";
   "$FG,5$Ekran$FG$    Clear;  Color(15,1);  History;\n";
   "$FG,5$Sistem$FG$   Ver;  Date;  Uptime;  Mem;  KbdUS(1);  Reboot;  ShutDown;\n";
   "$FG,5$Dosya$FG$    Ls(\"/Demo\");  Tree;  Find(\"*.HC\");  Type(d);  Hex(d);\n";
   "         Write(d,yazı);  Append(d,yazı);  Cp(d,d2);  Mv(d,d2);  Rm(d);\n";
+  "         Ed(d);  tam ekran editör, F5 çalıştırır\n";
   "$FG,5$Disk$FG$     DskInfo;  Sync;\n";
   "$FG,5$Müzik$FG$    Play(\"4qCDEFGAB5C\");  Tempo(150);  PlayWait;  PlayStop;  Mute(1);\n";
   "$FG,5$Efekt$FG$    Beep;  Coin;  Jump;  Laser;  Boom;  Error;\n";
   "         Sweep(hz1,hz2,ms);  Snd(hz);\n";
-  "$FG,5$Çizim$FG$    GrPlot GrLine GrRect GrCircle GrPrint GrCls GrFlip\n";
-  "$FG,5$Girdi$FG$    KeyGet KeyScan KeyDown MsX MsY MsBtn\n\n";
+  "$FG,5$Çizim$FG$    GrPlot GrLine GrRect GrCircle GrPrint GrSprite GrFill GrScroll\n";
+  "         GrPeek GrCls GrFlip\n";
+  "$FG,5$Girdi$FG$    KeyGet KeyScan KeyDown KeyEvent MsX MsY MsBtn\n";
+  "$FG,5$Oyun$FG$     #include \"Yilan.HC\"\n\n";
   "RUSTTEMPLE etiketli virtio disk varsa /Home kalıcıdır; kalan her şey RAM'de,\n";
   "kapanınca sıfırlanır. Ctrl+Alt+C programı ve müziği keser, PgUp/PgDn ekranı\n";
   "kaydırır.\n";
 }
 
-"$FG,4$RustTemple 0.2.0$FG$  Rust çekirdeği, HolyP 1.10 (Veronica)\n";
+"$FG,4$RustTemple 0.4.0$FG$  Rust çekirdeği, HolyP 1.10 (Veronica)\n";
 "Terry A. Davis'in TempleOS'una saygıyla. Yardım için $FG,5$Help;$FG$ yaz.\n\n";

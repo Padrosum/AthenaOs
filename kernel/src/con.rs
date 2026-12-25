@@ -30,6 +30,8 @@ pub struct Con {
 static CON: Global<Option<Con>> = Global::new(None);
 /// Program `GrFlip` kullanıyorsa kare zamanını o belirler.
 static MANUAL: AtomicBool = AtomicBool::new(false);
+/// `print` susar; F5'in açılış dosyasını yeniden yüklerken karşılama yazısı çıkmasın diye.
+pub static MUTED: AtomicBool = AtomicBool::new(false);
 static LAST_DRAW: AtomicU64 = AtomicU64::new(0);
 
 pub fn init() {
@@ -117,6 +119,10 @@ pub fn reset_color() {
     (c.fg, c.bg) = c.theme;
 }
 
+pub fn theme() -> (u8, u8) {
+    con().theme
+}
+
 /// Varsayılan renkleri değiştirir; ekrandaki varsayılan renkli yazılar da döner.
 pub fn set_theme(fg: u8, bg: u8) {
     let c = con();
@@ -149,6 +155,9 @@ pub fn print_raw(s: &str) {
 /// DolDoc'un renk kodlarını tanır: `$FG,4$`, `$BG,14$`, sayısız hali varsayılana
 /// döner, `$$` tek `$` yazar. Tanınmayan kod metin olarak kalır.
 pub fn print(s: &str) {
+    if MUTED.load(Relaxed) {
+        return;
+    }
     let mut rest = s;
     while let Some(i) = rest.find('$') {
         print_raw(&rest[..i]);

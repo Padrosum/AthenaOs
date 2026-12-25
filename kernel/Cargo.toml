@@ -18,6 +18,7 @@ blok = { path = "../crates/blok" }
 fat = { path = "../crates/fat" }
 renk = { path = "../crates/renk" }
 acpi-tablo = { path = "../crates/acpi" }
+metin = { path = "../crates/metin" }
 uefi = "0.35"
 
 [features]
