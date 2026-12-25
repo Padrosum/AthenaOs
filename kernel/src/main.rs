@@ -4,10 +4,12 @@
 
 extern crate alloc;
 
+mod acpi;
 mod api;
 mod arch;
 mod con;
 mod disk;
+mod ed;
 mod gfx;
 mod global;
 mod heap;

@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["crates/blok", "crates/fat", "crates/hstd", "crates/holyp", "kernel"]
-default-members = ["crates/blok", "crates/fat", "crates/hstd", "crates/holyp"]
+members = ["crates/renk", "crates/blok", "crates/fat", "crates/hstd", "crates/holyp", "kernel"]
+default-members = ["crates/renk", "crates/blok", "crates/fat", "crates/hstd", "crates/holyp"]
 
 [workspace.package]
 edition = "2024"
