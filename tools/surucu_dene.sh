@@ -33,8 +33,10 @@ for tur; do
     -drive if=none,id=acilis,format=raw,file=fat:rw:$d/esp -device virtio-blk-pci,drive=acilis,bootindex=0 \
     -drive if=none,id=sinama,format=raw,file=$d/bos.img "${aygit[@]}" \
     -net none -display none -serial stdio)
-  kill $! 2>/dev/null || true
-  wait $! 2>/dev/null || true
+  if [ -n "${!:-}" ]; then
+    kill "$!" 2>/dev/null || true
+    wait "$!" 2>/dev/null || true
+  fi
   [[ $sonuc == "DISK-DENE TAMAM"* ]] || { hata=1; continue; }
   # İmaj, yazılan bloklar dışında sıfır kalmalı.
   python3 - $d/bos.img $adim <<'PY' || hata=1

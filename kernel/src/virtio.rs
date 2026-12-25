@@ -653,7 +653,9 @@ pub fn disk_dene() {
     report("hizasiz okuma", pass);
 
     if n > 1 {
-        let pass = dev.write(1, &zero) == Err(Error::Align) && dev.write(0, &zero) == Err(Error::Align);
+        let pass = dev.write(1, &zero) == Err(Error::Align)
+            && dev.write(0, &zero) == Err(Error::Align)
+            && dev.write(n, &zero) == Err(Error::Align);
         report("hizasiz yazma reddi", pass);
     }
 

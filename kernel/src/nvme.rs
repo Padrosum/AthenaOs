@@ -66,6 +66,8 @@ struct Ctrl {
     cid: u16,
     /// En büyük aktarım (bayt), MDTS'ye göre.
     max: usize,
+    /// Denetleyicinin bildirdiği ad alanı sayısı (NN).
+    nn: u32,
     dead: bool,
 }
 
@@ -103,8 +105,15 @@ impl Ctrl {
     /// Denetleyiciyi kapatır (CC.EN = 0); dönüş doğruysa DMA yapamaz.
     fn disable(&self, ms: u64) -> bool {
         let cc = self.reg(CC);
+        if cc == u32::MAX {
+            return false;
+        }
+        let csts = self.reg(CSTS);
+        if cc & CC_EN == 0 && csts != u32::MAX && csts & CSTS_RDY == 0 {
+            return true;
+        }
         // Açılmakta olan denetleyici önce hazır olmalı.
-        if cc & CC_EN != 0 && self.reg(CSTS) & (CSTS_RDY | CSTS_CFS) == 0 {
+        if cc & CC_EN != 0 && csts != u32::MAX && csts & (CSTS_RDY | CSTS_CFS) == 0 {
             self.wait_ready(true, ms);
         }
         write32(self.regs + CC, cc & !CC_EN);
@@ -140,9 +149,13 @@ impl Ctrl {
         let entry = unsafe { self.page_ptr(2 * q + 1).add(self.head[q] * 16) } as *const u32;
         let status = || unsafe { entry.add(3).read_volatile() };
         let phase = self.phase[q];
-        wait(ms, || status() >> 16 & 1 == phase || self.reg(CSTS) & CSTS_CFS != 0);
+        let mut csts = 0;
+        wait(ms, || {
+            csts = self.reg(CSTS);
+            status() >> 16 & 1 == phase || csts == u32::MAX || csts & CSTS_CFS != 0
+        });
         let dw3 = status();
-        if dw3 >> 16 & 1 != phase {
+        if csts == u32::MAX || csts & CSTS_CFS != 0 || dw3 >> 16 & 1 != phase {
             self.kill();
             return Err(Error::Io);
         }
@@ -165,6 +178,9 @@ impl Ctrl {
 
     /// `bytes` kadarlık veri tamponunu PRP ile gösteren komut.
     fn data_command(&mut self, q: usize, opcode: u8, nsid: u32, bytes: usize, cdw: [u32; 3], ms: u64) -> Result<()> {
+        if bytes == 0 || bytes > self.max || bytes > CHUNK {
+            return Err(Error::Io);
+        }
         let data = self.page_phys(5);
         let second = if bytes <= self.page {
             0
@@ -216,10 +232,10 @@ impl Ctrl {
             phase: [1; 2],
             cid: 0,
             max: CHUNK,
+            nn: 0,
             dead: false,
         };
         if !c.disable(ready_ms) {
-            pci.disable_bus_master();
             return None;
         }
         c.mem = Some(mem);
@@ -230,9 +246,11 @@ impl Ctrl {
             write32(c.regs + r, phys as u32);
             write32(c.regs + r + 4, (phys >> 32) as u32);
         }
+        pci.enable_mmio_dma();
         fence(Ordering::SeqCst);
         write32(c.regs + CC, CC_EN | (min_page as u32) << 7 | CC_IOSQES_64 | CC_IOCQES_16);
         if !c.wait_ready(true, ready_ms) || c.reg(CSTS) & CSTS_CFS != 0 {
+            c.kill();
             return None;
         }
 
@@ -241,6 +259,7 @@ impl Ctrl {
         if mdts != 0 && mdts < 16 {
             c.max = CHUNK.min(page << mdts);
         }
+        c.nn = u32::from_le_bytes(id[516..520].try_into().unwrap());
 
         // Kuyruk sayısı Set Features ile istenmez (ayar değiştiren komut); tek çift varsayılır.
         let qsize = 1 | size << 16;
@@ -255,12 +274,18 @@ impl Ctrl {
     fn namespaces(&mut self) -> Vec<u32> {
         let word = |b: &[u8], at: usize| u32::from_le_bytes(b[at..at + 4].try_into().unwrap());
         if let Ok(list) = self.identify(CNS_ACTIVE_LIST, 0) {
-            let ids = (0..1024).map(|i| word(&list, i * 4)).take_while(|&n| n != 0);
-            return ids.take(MAX_NAMESPACES).collect();
+            return (0..1024)
+                .map(|i| word(&list, i * 4))
+                .take_while(|&n| n != 0)
+                .filter(|&n| n != u32::MAX && (self.nn == 0 || n <= self.nn))
+                .take(MAX_NAMESPACES)
+                .collect();
+        }
+        if self.dead {
+            return Vec::new();
         }
         // NVMe 1.0: liste yok, 1..=NN denenir.
-        let count = self.identify(CNS_CONTROLLER, 0).map_or(0, |id| word(&id, 516));
-        (1..=count.min(MAX_NAMESPACES as u32)).collect()
+        (1..=self.nn.min(MAX_NAMESPACES as u32)).collect()
     }
 }
 
@@ -334,6 +359,9 @@ impl BlockDev for Namespace {
     fn read(&mut self, lba: u64, mut buf: &mut [u8]) -> Result<()> {
         check(self.sectors, lba, buf.len())?;
         let mut c = self.ctrl.borrow_mut();
+        if c.dead {
+            return Err(Error::Io);
+        }
         let mut at = lba;
         while !buf.is_empty() {
             let skip = at % self.per_block;
@@ -356,6 +384,9 @@ impl BlockDev for Namespace {
             return Err(Error::Align);
         }
         let mut c = self.ctrl.borrow_mut();
+        if c.dead {
+            return Err(Error::Io);
+        }
         let mut at = lba;
         // `max` en az bir sayfadır, yani blok katıdır.
         for chunk in buf.chunks(c.max) {
@@ -392,7 +423,7 @@ pub fn find() -> Vec<Box<dyn BlockDev>> {
         }
         pci::enable_bridges_for(&devs, d.addr.bus);
         d.addr.disable_msi();
-        d.addr.enable_mmio_dma();
+        d.addr.enable_mmio();
         let Some(mut ctrl) = Ctrl::open(d.addr, bar) else {
             arch::serial("nvme: denetleyici başlatılamadı\n");
             continue;

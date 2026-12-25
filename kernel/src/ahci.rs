@@ -46,6 +46,7 @@ const CMD_CLO: u32 = 1 << 3;
 const CMD_FRE: u32 = 1 << 4;
 const CMD_FR: u32 = 1 << 14;
 const CMD_CR: u32 = 1 << 15;
+const CMD_PMA: u32 = 1 << 17;
 const CMD_ALPE: u32 = 1 << 26;
 const CMD_ICC: u32 = 0xF << 28;
 const CMD_ICC_ACTIVE: u32 = 1 << 28;
@@ -88,8 +89,8 @@ pub(crate) fn wait(ms: u64, mut done: impl FnMut() -> bool) -> bool {
         }
         iters += 1;
         let dc = arch::tsc().wrapping_sub(c0);
-        if arch::ticks().wrapping_sub(t0) > ms
-            || arch::tsc_us(dc) > ms.saturating_mul(1000)
+        if arch::ticks().wrapping_sub(t0) >= ms
+            || arch::tsc_us(dc) >= ms.saturating_mul(1000)
             || dc == 0 && iters >= 50_000_000
         {
             return done();
@@ -121,18 +122,21 @@ pub fn find() -> Vec<Box<dyn BlockDev>> {
         }
         pci::enable_bridges_for(&devs, d.addr.bus);
         d.addr.disable_msi();
-        d.addr.enable_mmio_dma();
+        d.addr.enable_mmio();
         let hba = bar.base;
-        write32(hba + GHC, read32(hba + GHC) | GHC_AE);
+        if read32(hba + CAP) == u32::MAX || read32(hba + GHC) == u32::MAX {
+            continue;
+        }
         if !take_from_bios(hba) {
             arch::serial("ahci: BIOS denetleyiciyi bırakmadı\n");
             continue;
         }
         write32(hba + GHC, (read32(hba + GHC) | GHC_AE) & !GHC_IE);
         let (cap, implemented) = (read32(hba + CAP), read32(hba + PI));
-        if cap == u32::MAX {
+        if cap == u32::MAX || implemented == 0 {
             continue;
         }
+        d.addr.enable_mmio_dma();
         for n in 0..32 {
             let at = PORT_BASE + n * PORT_LEN;
             if implemented & 1 << n != 0
@@ -148,13 +152,39 @@ pub fn find() -> Vec<Box<dyn BlockDev>> {
 
 /// BIOS/OS devri (CAP2.BOH).
 fn take_from_bios(hba: u64) -> bool {
-    if read32(hba + CAP2) & 1 == 0 {
+    let cap2 = read32(hba + CAP2);
+    if cap2 == u32::MAX {
+        return false;
+    }
+    if cap2 & 1 == 0 {
         return true;
     }
-    write32(hba + BOHC, read32(hba + BOHC) | BOHC_OOS);
-    let released = || read32(hba + BOHC) & (BOHC_BOS | BOHC_BB) == 0;
+    let mut bohc = read32(hba + BOHC);
+    if bohc == u32::MAX {
+        return false;
+    }
+    write32(hba + BOHC, bohc | BOHC_OOS);
+    if bohc & BOHC_BOS == 0 {
+        return true;
+    }
+    let ok = wait(25, || {
+        bohc = read32(hba + BOHC);
+        bohc == u32::MAX || bohc & BOHC_BOS == 0
+    });
+    if bohc == u32::MAX {
+        return false;
+    }
+    if ok && bohc & BOHC_BB == 0 {
+        return true;
+    }
     // BIOS 25 ms içinde "meşgulüm" derse 2 saniyesi daha vardır.
-    wait(25, released) || wait(2000, released)
+    if bohc & BOHC_BB == 0 {
+        return false;
+    }
+    wait(2000, || {
+        bohc = read32(hba + BOHC);
+        bohc == u32::MAX || bohc & (BOHC_BOS | BOHC_BB) == 0
+    }) && bohc != u32::MAX
 }
 
 struct Disk {
@@ -164,6 +194,8 @@ struct Disk {
     sectors: u64,
     /// Zaman aşımı ya da aygıt değişimi: bir daha komut gönderilmez.
     dead: bool,
+    /// Port DMA motoru güvenle durduruldu mu; değilse tampon geri verilmez.
+    stopped: bool,
     /// Başarısız bir flush'tan sonra önbellekteki veri yitmiş olabilir; sonraki flush da hata verir.
     flush_failed: bool,
 }
@@ -197,6 +229,13 @@ impl Disk {
     }
 
     fn start(&self) -> bool {
+        let ssts = self.read_reg(SSTS);
+        if ssts == u32::MAX || ssts & 0xF != 3 {
+            return false;
+        }
+        if !wait(STOP_MS, || self.read_reg(CMD) & CMD_CR == 0) {
+            return false;
+        }
         self.write_reg(CMD, self.command_reg() | CMD_FRE);
         if !wait(BUSY_MS, || self.read_reg(TFD) & TFD_BUSY == 0) {
             return false;
@@ -212,17 +251,32 @@ impl Disk {
         self.write_reg(SCTL, sctl | 1);
         wait(2, || false);
         self.write_reg(SCTL, sctl);
-        let up = wait(1000, || self.read_reg(SSTS) & 0xF == 3);
+        let mut ssts = 0;
+        let up = wait(1000, || {
+            ssts = self.read_reg(SSTS);
+            ssts == u32::MAX || ssts & 0xF == 3
+        }) && ssts != u32::MAX;
         self.clear_status();
-        up
+        up && wait(BUSY_MS, || self.read_reg(TFD) & TFD_BUSY == 0)
     }
 
     fn open(pci: pci::Addr, regs: u64, cap: u32) -> Option<Disk> {
-        let mem = DmaBuf::new_zeroed(MEM_SIZE, 4096)?;
-        if cap & CAP_S64A == 0 && mem.phys() + MEM_SIZE as u64 > 1 << 32 {
+        if read32(regs + CMD) == u32::MAX {
             return None;
         }
-        let mut d = Disk { pci, regs, mem: None, sectors: 0, dead: false, flush_failed: false };
+        let mem = DmaBuf::new_zeroed(MEM_SIZE, 4096)?;
+        if cap & CAP_S64A == 0 && mem.phys().checked_add(MEM_SIZE as u64).is_none_or(|end| end > 1 << 32) {
+            return None;
+        }
+        let mut d = Disk {
+            pci,
+            regs,
+            mem: None,
+            sectors: 0,
+            dead: false,
+            stopped: true,
+            flush_failed: false,
+        };
         // Motor durmadan adresler değiştirilmez.
         if !d.stop() {
             return None;
@@ -238,9 +292,19 @@ impl Disk {
         let spun_down = cap & CAP_SSS != 0 && d.read_reg(CMD) & CMD_SUD == 0;
         d.write_reg(CMD, (d.command_reg() & !CMD_ALPE) | CMD_SUD | CMD_POD | CMD_FRE | CMD_ICC_ACTIVE);
         // Boş port: aygıt izi yoksa bekleme kısa tutulur.
-        if !wait(if spun_down { 100 } else { 10 }, || d.read_reg(SSTS) & 0xF != 0)
-            || !wait(1000, || d.read_reg(SSTS) & 0xF == 3)
-        {
+        let mut ssts = 0;
+        let seen = wait(if spun_down { 100 } else { 10 }, || {
+            ssts = d.read_reg(SSTS);
+            ssts == u32::MAX || ssts & 0xF != 0
+        });
+        if !seen || ssts == u32::MAX {
+            return None;
+        }
+        let up = wait(1000, || {
+            ssts = d.read_reg(SSTS);
+            ssts == u32::MAX || ssts & 0xF == 3
+        });
+        if !up || ssts == u32::MAX {
             return None;
         }
         d.clear_status();
@@ -248,7 +312,10 @@ impl Disk {
         if (!ready || d.read_reg(SIG) == u32::MAX) && !(d.stop() && d.reset_link()) {
             return None;
         }
-        if !d.start() || d.read_reg(SIG) != SIG_ATA {
+        if !wait(BUSY_MS, || d.read_reg(TFD) & TFD_BUSY == 0) {
+            return None;
+        }
+        if d.read_reg(SIG) != SIG_ATA || d.read_reg(CMD) & CMD_PMA != 0 || !d.start() {
             return None;
         }
         d.clear_status();
@@ -274,8 +341,15 @@ impl Disk {
         if self.dead || !self.pci.bus_master() {
             return Err(Error::Io);
         }
-        // Aygıt arada sıfırlandıysa önbelleğindeki yazmalar yitmiş olabilir.
-        if self.read_reg(IS) & IS_PCS != 0 {
+        // Aygıt arada sıfırlandıysa ya da port hazır değilse önbellekteki yazmalar yitmiş olabilir.
+        let ssts = self.read_reg(SSTS);
+        if self.read_reg(IS) & IS_PCS != 0
+            || ssts == u32::MAX
+            || ssts & 0xF != 3
+            || self.read_reg(CI) & 1 != 0
+            || self.read_reg(TFD) & TFD_BUSY != 0
+            || self.read_reg(CMD) & (CMD_ST | CMD_FRE) != CMD_ST | CMD_FRE
+        {
             self.kill();
             return Err(Error::Io);
         }
@@ -309,15 +383,19 @@ impl Disk {
         fence(Ordering::SeqCst);
         self.write_reg(CI, 1);
 
-        let finished = wait(ms, || self.read_reg(IS) & IS_ERRORS != 0 || self.read_reg(CI) & 1 == 0);
-        if !finished {
+        let mut is = 0;
+        let finished = wait(ms, || {
+            is = self.read_reg(IS);
+            is == u32::MAX || is & (IS_ERRORS | IS_PCS) != 0 || self.read_reg(CI) & 1 == 0
+        });
+        if !finished || is == u32::MAX {
             arch::serial("ahci: zaman aşımı\n");
             self.kill();
             return Err(Error::Io);
         }
         fence(Ordering::SeqCst);
         let done = unsafe { (base.add(4) as *const u32).read_volatile() };
-        let failed = self.read_reg(IS) & IS_ERRORS != 0
+        let failed = is & (IS_ERRORS | IS_PCS) != 0
             || self.read_reg(CI) & 1 != 0
             || self.read_reg(TFD) & (TFD_BUSY | TFD_FAULT) != 0
             || done as usize != bytes;
@@ -336,6 +414,10 @@ impl Disk {
             return self.kill();
         }
         self.clear_status();
+        let ssts = self.read_reg(SSTS);
+        if ssts == u32::MAX || ssts & 0xF != 3 {
+            return self.kill();
+        }
         if self.read_reg(TFD) & TFD_BUSY != 0 && !self.reset_link() {
             return self.kill();
         }
@@ -347,7 +429,8 @@ impl Disk {
     /// DMA'yı keser. Port durmuyorsa denetleyicinin bütün DMA'sı kapatılır.
     fn kill(&mut self) {
         self.dead = true;
-        if !self.stop() {
+        self.stopped = self.stop();
+        if !self.stopped {
             self.pci.disable_bus_master();
         }
     }
@@ -387,6 +470,9 @@ impl BlockDev for Disk {
     }
 
     fn write(&mut self, lba: u64, buf: &[u8]) -> Result<()> {
+        if self.dead {
+            return Err(Error::Io);
+        }
         check(self.sectors, lba, buf.len())?;
         let mut at = lba;
         for chunk in buf.chunks(CHUNK) {
@@ -411,12 +497,14 @@ impl BlockDev for Disk {
 impl Drop for Disk {
     fn drop(&mut self) {
         let Some(mem) = self.mem.take() else { return };
-        let stopped = self.stop();
-        if !stopped {
+        if !self.dead {
+            self.stopped = self.stop();
+        }
+        if !self.stopped {
             self.pci.disable_bus_master();
         }
         // Aygıt hâlâ yazıyor olabilirse bellek geri verilmez.
-        if self.dead || !stopped {
+        if self.dead || !self.stopped {
             mem.leak();
         }
     }
