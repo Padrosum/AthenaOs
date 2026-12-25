@@ -4,7 +4,7 @@
 Kullanım: tools/qemu_dene.py [ekran görüntüsü klasörü] [--iso dosya]
 QEMU_EK: her makineye eklenecek seçenekler, ör. "-netdev user,id=a -device e1000e,netdev=a".
 """
-import concurrent.futures, contextlib, gzip, hashlib, json, os, pathlib, re, shutil, socket, ssl, subprocess, sys, struct, tempfile, threading, time, array
+import concurrent.futures, contextlib, gzip, hashlib, json, os, pathlib, re, shutil, signal, socket, ssl, subprocess, sys, struct, tempfile, threading, time, array
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 args = sys.argv[1:]
@@ -53,11 +53,13 @@ class Rapor:
 class Vm(Rapor):
     """Kendi QEMU'su olan bağımsız bir oturum."""
 
-    def __init__(self, name, diskler=(), ek=(), kart=("-vga", "std"), bellek="512M", bekle="/> "):
+    def __init__(self, name, diskler=(), ek=(), kart=("-vga", "std"), bellek="512M", bekle="/> ", esp=True):
         super().__init__(name)
         self.tmp = tmp = pathlib.Path(tempfile.mkdtemp(prefix=f"rt-{name}-"))
         shutil.copy(str(FW).replace("_CODE", "_VARS"), tmp / "vars.fd")
-        if iso:
+        if not esp:  # açılış diskini `ek` veriyor
+            disk = []
+        elif iso:
             disk = ["-device", "virtio-scsi-pci", "-drive", f"if=none,id=cd,media=cdrom,readonly=on,file={iso}",
                     "-device", "scsi-cd,drive=cd"]
         else:
@@ -342,11 +344,11 @@ def icerik(r, part, yol, want):
 
 
 @contextlib.contextmanager
-def makine(r, name, *diskler, ek=()):
+def makine(r, name, *diskler, ek=(), **kw):
     """Grubun içinde bir açılış; hatası gruba yazılır, sonraki senaryo yine çalışır."""
     vm = Vm.__new__(Vm)
     try:
-        vm.__init__(name, diskler, ek)
+        vm.__init__(name, diskler, ek, **kw)
         yield vm
     except Exception as e:
         vm.fails += 1
@@ -433,6 +435,57 @@ def kalici(r):
             vm.case("başka diskin dosyası görünmüyor", 'Type("/Home/benim.txt");', "Dosya yok")
             kapat(vm)
         r.denetle("başka etiketli disk bayt bayt aynı", ozet(img) == once, "imaj değişmiş")
+
+
+def kurulum(r):
+    """tools/kurulum.rb'nin imajı USB bellek olarak açılır: sistem ondan başlar, /Home onda kalır."""
+    arac = ["ruby", str(ROOT / "tools/kurulum.rb")]
+    efi = ROOT / "target/x86_64-unknown-uefi/release/athenaos.efi"
+
+    def calistir(name, *args):
+        c = linux(*arac, *args)
+        r.denetle(name, c.returncode == 0, c.stdout + c.stderr)
+
+    with tempfile.TemporaryDirectory(prefix="rt-kurulum-") as d:
+        d = pathlib.Path(d)
+        img, koy, al = d / "bellek.img", d / "koy", d / "al"
+        # Kısa Türkçe adlar: mtools'un bozduğu, aracın korumak zorunda olduğu adlar.
+        dosyalar = {"ş.txt": "kısa ad", "ışık": "noktasız", "Klasör/İğde çiçeği.txt": "ağaç"}
+        for ad, metin in dosyalar.items():
+            (koy / ad).parent.mkdir(parents=True, exist_ok=True)
+            (koy / ad).write_text(metin, encoding="utf-8")
+        calistir("imaj", "imaj", str(img), "--boyut", "256", "--efi", str(efi))
+        calistir("geri-yukle", "geri-yukle", str(img), str(koy))
+
+        usb = ["-device", "qemu-xhci,id=x", "-drive", f"if=none,id=s,format=raw,file={img}",
+               "-device", "usb-storage,drive=s,bus=x.0,bootindex=0"]
+        with makine(r, "kurulum-usb", ek=usb, esp=False) as vm:
+            vm.case("/Home bellekte", "DskInfo;", "/Home diskte: ATHENAOS")
+            for ad, metin in dosyalar.items():
+                vm.case(f"çekirdek okuyor: {ad}", f'Type("/Home/{ad}");', metin + "\n")
+            vm.case("yazma", 'Write("/Home/yeni.txt","bellekte kalır");', no=["Yazılamadı", "error"])
+            kapat(vm)
+        calistir("denetle", "denetle", str(img))
+        calistir("yedekle", "yedekle", str(img), str(al))
+        for ad, metin in {**dosyalar, "yeni.txt": "bellekte kalır"}.items():
+            yol = al / ad
+            r.denetle(f"bellekte: {ad}", yol.is_file() and yol.read_text(encoding="utf-8") == metin, "yok ya da farklı")
+
+        # `dene` salt okunur dosyayla da açılmalı ve tek bayt değiştirmemeli.
+        once = ozet(img)
+        img.chmod(0o444)
+        with open(d / "dene.log", "w+b") as log:
+            q = subprocess.Popen([*arac, "dene", str(img), "--ekransiz"], stdin=subprocess.DEVNULL,
+                                 stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+            son = time.time() + (30 if KVM else 180)
+            while time.time() < son and q.poll() is None and b"/> " not in (d / "dene.log").read_bytes():
+                time.sleep(0.2)
+            r.denetle("dene açılıyor", b"/> " in (d / "dene.log").read_bytes(),
+                      (d / "dene.log").read_text(errors="replace"))
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(q.pid, signal.SIGTERM)  # yalnız bu başlatılan süreç öbeği
+            q.wait(10)
+        r.denetle("dene imajı değiştirmedi", ozet(img) == once, "imaj değişmiş")
 
 
 def oyun(vm):
@@ -2112,7 +2165,7 @@ def ag_kart(r, d, net):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, diskler, usb, ders, ekran, bellek, ayarlar, ag, web)
+    kendi = fn in (kalici, diskler, usb, ders, ekran, bellek, ayarlar, ag, web, kurulum)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -2133,7 +2186,7 @@ jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("bellek", bellek)]
 jobs += [("ders", ders)]
-jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web)]
+jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("kurulum", kurulum)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
 with concurrent.futures.ThreadPoolExecutor(len(jobs)) as ex:
