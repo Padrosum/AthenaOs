@@ -30,5 +30,5 @@ exec qemu-system-x86_64 -M q35 -nodefaults -vga std -m 1G -rtc base=localtime "$
   -drive if=pflash,format=raw,readonly=on,file="$kod" \
   -drive if=pflash,format=raw,file=target/vars.fd \
   -drive if=none,id=acilis,format=raw,file=fat:rw:$d -device virtio-blk-pci,drive=acilis,bootindex=0 \
-  -drive if=none,id=ev,format=raw,file="$ev" "${aygit[@]}" -net none -serial stdio \
+  -drive if=none,id=ev,format=raw,file="$ev" "${aygit[@]}" -nic user,model=virtio-net-pci -serial stdio \
   -audiodev pipewire,id=ses -machine pcspk-audiodev=ses "$@"

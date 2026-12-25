@@ -12,6 +12,7 @@ rustup target add x86_64-unknown-uefi
 tools/calistir.sh      # derler, QEMU'da açar; disk imajı yoksa oluşturup bağlar
 tools/kalici.sh usb    # aynısı, /Home diski USB bellek olarak (virtio, sata, nvme de olur)
 tools/iso.sh           # dist/RustTemple.iso
+tools/virt-manager.sh  # virt-manager'a makine olarak ekler ve açar (kök yetkisi istemez)
 ```
 
 QEMU, OVMF (edk2), mtools, dosfstools ve xorriso gerekir.
