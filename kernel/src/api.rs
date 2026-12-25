@@ -1,6 +1,6 @@
 //! HolyC'den çağrılabilen çekirdek işlevleri.
 use crate::gfx::{self, TRANSPARENT};
-use crate::{arch, con, heap, kbd};
+use crate::{arch, con, heap, kbd, ses};
 use core::sync::atomic::Ordering::Relaxed;
 use holyp::host::HostFn;
 use holyp::{Error, Result, Value, Vm};
@@ -56,10 +56,33 @@ host! {
     "MsX", 0, |_, _| Ok(I64(kbd::MOUSE_X.load(Relaxed) as i64));
     "MsY", 0, |_, _| Ok(I64(kbd::MOUSE_Y.load(Relaxed) as i64));
     "MsBtn", 0, |_, _| Ok(I64(kbd::MOUSE_B.load(Relaxed) as i64));
-    // Ses ve sistem
-    "Snd", 1, |_, a| { arch::sound(int(a, 0).clamp(0, 20_000) as u32); Ok(Nil) };
+    // Ses
+    "Snd", 1, |_, a| { ses::tone(int(a, 0)); Ok(Nil) };
+    "Sweep", 3, |_, a| { ses::sweep(int(a, 0), int(a, 1), int(a, 2)); Ok(Nil) };
+    "Play", 1, |vm: &mut Vm, a: &[Value]| {
+        ses::play(&vm.stringify(&a[0])).map(|_| Nil).map_err(Error::msg)
+    };
+    "PlayWait", 0, |_, _| {
+        while ses::playing() && !kbd::break_pending() {
+            con::tick();
+            arch::idle();
+        }
+        Ok(Nil)
+    };
+    "PlayStop", 0, |_, _| { ses::stop(); Ok(Nil) };
+    "Playing", 0, |_, _| Ok(Bool(ses::playing()));
+    "Tempo", 1, |_, a| { ses::tempo(int(a, 0)); Ok(Nil) };
+    "Mute", 1, |_, a| { ses::mute(int(a, 0) != 0); Ok(Nil) };
+    // Sistem
+    "Date", 0, |_, _| { con::print_raw(&con::clock()); con::print_raw("\n"); Ok(Nil) };
+    "History", 0, |_, _| { con::print_history(); Ok(Nil) };
+    "Color", 2, |_, a| match (color(a, 0), color(a, 1)) {
+        (fg, bg) if fg < 16 && bg < 16 && fg != bg => { con::set_theme(fg, bg); Ok(Nil) }
+        _ => Err(Error::msg("Color: iki farklı renk ister, 0-15")),
+    };
     "Ticks", 0, |_, _| Ok(I64(arch::ticks() as i64));
     "MemUsed", 0, |_, _| Ok(I64(heap::HEAP.used() as i64));
+    "MemTotal", 0, |_, _| Ok(I64(heap::HEAP.total() as i64));
     "DskUsed", 0, |_, _| Ok(I64(hstd::fs::used() as i64));
     "Reboot", 0, |_, _| -> R { crate::reset(false) };
     "ShutDown", 0, |_, _| -> R { crate::reset(true) };

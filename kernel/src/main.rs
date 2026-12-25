@@ -11,6 +11,7 @@ mod gfx;
 mod global;
 mod heap;
 mod kbd;
+mod ses;
 
 use alloc::string::String;
 use core::arch::asm;
@@ -137,6 +138,7 @@ fn shell() -> ! {
         con::print(if buf.is_empty() { "$FG,4$/>$FG$ " } else { "$FG,4$..$FG$ " });
         let Some(line) = con::read_line(true) else {
             buf.clear();
+            ses::stop();
             continue;
         };
         buf.push_str(&line);
@@ -154,8 +156,8 @@ fn run(s: &mut holyp::ReplSession, src: &str, show: bool) {
     let t0 = arch::tsc();
     let r = s.eval(src);
     let us = arch::tsc_us(arch::tsc() - t0);
-    // Program ne bıraktıysa toparla: ses, renk, elle yenileme, bekleyen kesme.
-    arch::sound(0);
+    // Program ne bıraktıysa toparla: ton, renk, elle yenileme, bekleyen kesme.
+    ses::tone(0);
     con::reset_color();
     con::auto_draw();
     kbd::take_break();
@@ -169,7 +171,10 @@ fn run(s: &mut holyp::ReplSession, src: &str, show: bool) {
         Ok(_) => {}
         Err(e) if e.message == holyp::EXIT_MSG => {}
         Err(e) => {
-            con::set_color(4, 15);
+            if e.message.starts_with("interrupted") {
+                ses::stop();
+            }
+            con::set_fg(4);
             con::print_raw(&alloc::format!("{e}\n"));
             con::reset_color();
         }
@@ -194,6 +199,7 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
         }
     }
     unsafe { asm!("cli") };
+    ses::speaker(0);
     if AGAIN.swap(true, Ordering::Relaxed) {
         arch::halt();
     }

@@ -229,6 +229,8 @@ pub enum Op {
     AddrGlobal(u16),
     Load,
     Store,
+    /// Reinterpret the 8 bytes just loaded as an F64.
+    AsF64,
     PtrIdx,
     PtrOff(u16),
     SetWidth {

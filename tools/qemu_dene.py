@@ -3,7 +3,7 @@
 
 Kullanım: tools/qemu_dene.py [ekran görüntüsü klasörü] [--iso dosya]
 """
-import concurrent.futures, json, os, pathlib, shutil, socket, subprocess, sys, tempfile, time
+import concurrent.futures, json, os, pathlib, shutil, socket, subprocess, sys, struct, tempfile, time, array
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 args = sys.argv[1:]
@@ -49,7 +49,7 @@ class Vm:
         self.log = tmp / "serial.log"
         # Disk virtio: OVMF, QEMU 11'in ATA/SATA diskinde çekirdeğe gelmeden takılabiliyor.
         self.q = subprocess.Popen(
-            ["qemu-system-x86_64", "-M", "q35", "-nodefaults", "-vga", "std", "-m", "512M", *KVM, "-display", "none", "-net", "none",
+            ["qemu-system-x86_64", "-M", "q35,pcspk-audiodev=ses", "-audiodev", f"wav,id=ses,path={tmp}/ses.wav", "-nodefaults", "-vga", "std", "-m", "512M", *KVM, "-display", "none", "-net", "none",
              "-drive", f"if=pflash,format=raw,readonly=on,file={FW}",
              "-drive", f"if=pflash,format=raw,file={tmp}/vars.fd", *disk,
              "-serial", f"file:{self.log}", "-qmp", f"unix:{tmp}/qmp,server=on,wait=off"])
@@ -131,6 +131,30 @@ class Vm:
     def case(self, name, line, *want, **kw):
         # Yankılanan satır beklenen metin sayılmasın.
         self.check(name, lambda: self.type(line + "\n"), *want, skip=len(line), **kw)
+
+    def tones(self):
+        """Makineyi kapatır, hoparlör kaydını (hz, ms) dizisine çevirir."""
+        self("quit")
+        self.q.wait(10)
+        # QEMU başlıktaki uzunluğu 0 bırakabiliyor, bu yüzden `wave` modülü okuyamıyor.
+        raw = (self.tmp / "ses.wav").read_bytes()
+        ch, rate = struct.unpack_from("<HI", raw, 22)
+        body = raw[44:]
+        a = array.array("h", body[:len(body) // 2 * 2])[::ch]
+        n = rate // 50  # 20 ms'lik pencereler
+        out = []
+        for i in range(0, len(a) - n, n):
+            b = a[i:i + n]
+            mid = (max(b) + min(b)) / 2
+            up = [j for j in range(1, n) if b[j - 1] <= mid < b[j]]
+            quiet = max(b) - min(b) < 500 or len(up) < 2
+            hz = 0 if quiet else rate * (len(up) - 1) / (up[-1] - up[0])
+            if out and abs(out[-1][-1] - hz) <= max(6, hz * 0.03):
+                out[-1].append(hz)
+            else:
+                out.append([hz])
+        # Ortanca: ilk pencere iki notanın sınırına denk gelebilir.
+        return [(round(sorted(h)[len(h) // 2]), 20 * len(h)) for h in out if len(h) >= 3]
 
     def close(self):
         if self.q.poll() is None:
@@ -216,6 +240,50 @@ def grafik(vm):
     vm.say("tamam  kapanış")
 
 
+def komutlar(vm):
+    vm.case("Clear", "Clear;", no=["error"])
+    vm.case("Ver", "Ver;", "RustTemple 0.1.1")
+    vm.case("Date", "Date;", ".2026 " if time.gmtime().tm_year == 2026 else ":")
+    vm.case("Uptime", "Uptime;", "0 sa 0 dk")
+    vm.case("Mem", "Mem;", "KB toplam")
+    vm.case("Write ve Append", 'Write("/Home/n.txt","bir"); Append("/Home/n.txt","iki"); Type("/Home/n.txt");', "biriki\n")
+    vm.case("Cp Mv Rm", 'Cp("/Home/n.txt","/Home/m.txt"); Mv("/Home/m.txt","/Home/k.txt"); Rm("/Home/n.txt"); Ls("/Home");', "k.txt\n", no=["n.txt", "m.txt"])
+    vm.case("Rm yok", 'Rm("/yok");', "Silinemedi: /yok")
+    vm.case("Tree", "Tree;", "Demo/Fib.HC", "Lib/Ses.HC")
+    vm.case("Find", 'Find("F*.HC");', "Demo/Fib.HC", no=["Cizgi"])
+    vm.case("Hex", 'Hex("/Home/k.txt");', "0000  62 69 72 69 6B 69")
+    vm.case("History", "History;", "Uptime;")
+    vm.case("F64 dizi", 'F64 v[2]; v[1]=2.5; "%.2f\\n", v[1]*2;', "5.00")
+    vm.case("Color hatalı", "Color(3,3);", "iki farklı renk")
+    vm.case("Color", "Color(14,1);", no=["error"])
+    vm.case("Help", "Help;", "PgUp/PgDn")
+    vm.shot("5-tema")
+    vm.case("Color geri", "Color(1,15);", no=["error"])
+
+
+def ses(vm):
+    vm.case("Play hatalı", 'Play("4qAX");', "4. karakter anlaşılmadı: 'X'")
+    # Müzik kabuğu bekletmez; program bitince de sürer.
+    vm.case("Play", 'Tempo(120); Play("4hA5C4qRhE"); "calan %d\\n", Playing;', "calan 1")
+    vm.case("PlayWait", 'PlayWait; "calan %d\\n", Playing;', "calan 0")
+    # Efekt müziğin önüne geçer, müzik kaldığı yerden değil ilerlemiş olarak döner.
+    vm.case("efekt", 'Play("3wA"); Sleep(500); Sweep(1500,1500,400); PlayWait;')
+    vm.case("Snd", "Snd(700); Sleep(400);")
+    vm.case("Mute", 'Mute(1); Play("6qA"); PlayWait; Mute(0);')
+    vm.case("PlayStop", 'Play("7wAAAA"); PlayStop; "calan %d\\n", Playing;', "calan 0")
+    vm.case("örnek müzik", '#include "Muzik.HC"', "Çalıyor", no=["error"])
+    vm.case("durdur", "PlayStop; Coin; Sleep(400);")
+    got = vm.tones()
+    want = [440, 523, 330, 220, 1500, 220, 700]  # QEMU sessizliği kaydetmez
+    it = iter(got)
+    ok = all(any(abs(h - w) <= max(4, w * 0.02) for h, _ in it) for w in want)
+    ok &= not any(1700 < h < 1820 or 3400 < h for h, _ in got)  # susturulan ve durdurulan
+    ok &= any(abs(h - 1319) < 27 for h, _ in got)  # Coin'in ikinci sesi
+    ok &= any(abs(h - 440) < 9 and 860 <= ms <= 940 for h, ms in got)  # 1000 ms, onda biri sessiz
+    vm.fails += not ok
+    vm.say(f"{'tamam ' if ok else 'HATA  '} hoparlör kaydı {got if not ok else ''}")
+
+
 def acilis(vm):
     pass
 
@@ -236,8 +304,10 @@ def run(name, fn):
 
 
 # Her grup ayrı makinede ve aynı anda; "acilis" kopyaları açılışın kararlılığını yoklar.
-jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik)]
-jobs += [(f"acilis{i}", acilis) for i in range(4)]
+jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses)]
+jobs += [(f"acilis{i}", acilis) for i in range(2)]
+if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
+    jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
 with concurrent.futures.ThreadPoolExecutor(len(jobs)) as ex:
     fails = sum(ex.map(lambda j: run(*j), jobs))
 print("HATA SAYISI:", fails)

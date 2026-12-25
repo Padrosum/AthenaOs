@@ -1,4 +1,25 @@
 // Açılışta çalışır; buradaki her şey kabukta hazır durur.
+#include "/Lib/Ses.HC"
+
+// ---- Ekran ve sistem
+
+U0 Clear() { Cls; }
+
+U0 Ver() { "RustTemple 0.1.1, HolyP 1.10 Veronica\n"; }
+
+U0 Uptime()
+{
+  I64 s = Ticks / 1000;
+  "%d sa %d dk %d sn\n", s / 3600, s / 60 % 60, s % 60;
+}
+
+U0 Mem()
+{
+  "Bellek   %d KB dolu, %d KB toplam\n", MemUsed / 1024, MemTotal / 1024;
+  "RAM disk %d bayt\n", DskUsed;
+}
+
+// ---- Dosyalar
 
 U0 Ls(U8 *path = "/")
 {
@@ -18,27 +39,89 @@ U0 Type(U8 *file)
     "%s\n", s;
 }
 
-U0 Beep()
+U0 Tree(U8 *path = "/")
 {
-  Snd(880);
-  Sleep(120);
-  Snd(0);
+  U8 *s = Dir(path, TRUE);
+  if (!s)
+    "Klasör yok: %s\n", path;
+  else
+    "%s\n", s;
+}
+
+U0 Find(U8 *pat)
+{
+  U8 *s = Dir(StrPrint("/%s", pat), TRUE);
+  if (!s || !*s)
+    "Bulunamadı: %s\n", pat;
+  else
+    "%s\n", s;
+}
+
+U0 Rm(U8 *file)
+{
+  if (Del(file))
+    "Silinemedi: %s\n", file;
+}
+
+U0 Cp(U8 *src, U8 *dst)
+{
+  if (Copy(src, dst) < 0)
+    "Kopyalanamadı: %s\n", src;
+}
+
+U0 Mv(U8 *src, U8 *dst)
+{
+  if (Move(src, dst))
+    "Taşınamadı: %s\n", src;
+}
+
+U0 Write(U8 *file, U8 *text)
+{
+  if (FileWrite(file, text, StrLen(text)) < 0)
+    "Yazılamadı: %s\n", file;
+}
+
+U0 Append(U8 *file, U8 *text)
+{
+  U8 *old = FileRead(file);
+  if (old)
+    Write(file, StrPrint("%s%s", old, text));
+  else
+    Write(file, text);
+}
+
+U0 Hex(U8 *file)
+{
+  I64 i, n = FileSize(file);
+  U8 *s = FileRead(file);
+  if (!s) {
+    "Dosya yok: %s\n", file;
+    return;
+  }
+  if (n > 256) n = 256;
+  for (i = 0; i < n; i++) {
+    if (i % 16 == 0) "%04X ", i;
+    " %02X", s[i];
+    if (i % 16 == 15 || i == n - 1) "\n";
+  }
 }
 
 U0 Help()
 {
-  "$FG,4$Kabuk HolyC'dir; yazdığın her satır derlenip çalışır.$FG$\n\n";
-  "  \"Merhaba %%d\\n\", 6*7;          yazdırır\n";
-  "  #include \"Cizgi.HC\"          /Demo'dan program çalıştırır\n";
-  "  Ls; Ls(\"/Demo\");             klasör listeler\n";
-  "  Type(\"/Demo/Fib.HC\");        dosyayı gösterir\n";
-  "  Cls;  Beep;                  ekranı siler, öter\n";
-  "  KbdUS(1);                    ABD klavyesi, KbdUS(0) Türkçe Q\n";
-  "  Reboot;  ShutDown;           yeniden başlatır, kapatır\n\n";
-  "Çizim: GrPlot GrLine GrRect GrCircle GrPrint GrCls GrFlip\n";
-  "Girdi: KeyGet KeyScan KeyDown MsX MsY MsBtn    Ses: Snd\n\n";
-  "Ctrl+Alt+C programı keser, PgUp/PgDn geçmişi kaydırır.\n";
+  "$FG,4$Kabuk HolyC'dir; yazdığın her satır derlenip çalışır.$FG$\n";
+  "Dene: \"Merhaba %%d\\n\", 6*7;    #include \"Cizgi.HC\"    #include \"Muzik.HC\"\n\n";
+  "$FG,5$Ekran$FG$    Clear;  Color(15,1);  History;\n";
+  "$FG,5$Sistem$FG$   Ver;  Date;  Uptime;  Mem;  KbdUS(1);  Reboot;  ShutDown;\n";
+  "$FG,5$Dosya$FG$    Ls(\"/Demo\");  Tree;  Find(\"*.HC\");  Type(d);  Hex(d);\n";
+  "         Write(d,yazı);  Append(d,yazı);  Cp(d,d2);  Mv(d,d2);  Rm(d);\n";
+  "$FG,5$Müzik$FG$    Play(\"4qCDEFGAB5C\");  Tempo(150);  PlayWait;  PlayStop;  Mute(1);\n";
+  "$FG,5$Efekt$FG$    Beep;  Coin;  Jump;  Laser;  Boom;  Error;\n";
+  "         Sweep(hz1,hz2,ms);  Snd(hz);\n";
+  "$FG,5$Çizim$FG$    GrPlot GrLine GrRect GrCircle GrPrint GrCls GrFlip\n";
+  "$FG,5$Girdi$FG$    KeyGet KeyScan KeyDown MsX MsY MsBtn\n\n";
+  "Dosyalar RAM'dedir, kapanınca silinir. Ctrl+Alt+C programı ve müziği keser,\n";
+  "PgUp/PgDn ekranı kaydırır.\n";
 }
 
-"$FG,4$RustTemple 0.1$FG$  Rust çekirdeği, HolyP 1.10 (Veronica)\n";
+"$FG,4$RustTemple 0.1.1$FG$  Rust çekirdeği, HolyP 1.10 (Veronica)\n";
 "Terry A. Davis'in TempleOS'una saygıyla. Yardım için $FG,5$Help;$FG$ yaz.\n\n";

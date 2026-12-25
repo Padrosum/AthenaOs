@@ -1,6 +1,6 @@
 # Yukarı akıştan farklar
 
-Kaynak: https://github.com/padrosum/holyp, v1.10.0 sonrası `main` (`e841b94`), GPL-3.0-or-later.
+Kaynak: https://github.com/padrosum/holyp, v1.10.0 sonrası `main` (`0d0e3b1`), GPL-3.0-or-later.
 RustTemple için 2026-12-25'te değiştirildi. Yamalar elle değil `tools/holyp_yama.py` ile uygulanır;
 yeni holyp sürümünü almak için aynı betik yeniden çalıştırılır.
 

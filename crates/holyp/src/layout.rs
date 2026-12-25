@@ -89,7 +89,12 @@ impl Overlay {
     }
 }
 
+/// Whether loads through this type sign-extend. For a pointer or an array that
+/// is about the element, since the slot's flag ends up in the pointer.
 pub fn ty_signed(ty: &Ty) -> bool {
+    if let Ty::Ptr(elem) | Ty::Array(elem, _) = ty {
+        return !matches!(**elem, Ty::Ptr(_)) && ty_signed(elem);
+    }
     matches!(
         ty,
         Ty::I8 | Ty::I16 | Ty::I32 | Ty::I64 | Ty::Bool | Ty::F64

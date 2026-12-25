@@ -11,8 +11,6 @@ use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 const CW: usize = COLS - 2;
 const CH: usize = ROWS - 3;
 const KEEP: usize = 1000;
-const BLUE: u8 = 1;
-const WHITE: u8 = 15;
 
 pub struct Con {
     lines: VecDeque<[Cell; CW]>,
@@ -22,12 +20,12 @@ pub struct Con {
     col: usize,
     fg: u8,
     bg: u8,
+    /// Tema: varsayılan yazı ve zemin rengi.
+    theme: (u8, u8),
     /// Geçmişe bakarken alttan kaç satır yukarıdayız.
     scroll: usize,
     history: Vec<String>,
 }
-
-const BLANK: Cell = Cell { ch: b' ', fg: BLUE, bg: WHITE };
 
 static CON: Global<Option<Con>> = Global::new(None);
 /// Program `GrFlip` kullanıyorsa kare zamanını o belirler.
@@ -36,15 +34,20 @@ static LAST_DRAW: AtomicU64 = AtomicU64::new(0);
 
 pub fn init() {
     *CON.get() = Some(Con {
-        lines: VecDeque::from([[BLANK; CW]]),
+        lines: VecDeque::from([[blank((1, 15)); CW]]),
         dropped: 0,
         row: 0,
         col: 0,
-        fg: BLUE,
-        bg: WHITE,
+        fg: 1,
+        bg: 15,
+        theme: (1, 15),
         scroll: 0,
         history: Vec::new(),
     });
+}
+
+fn blank((fg, bg): (u8, u8)) -> Cell {
+    Cell { ch: b' ', fg, bg }
 }
 
 fn con() -> &'static mut Con {
@@ -56,7 +59,7 @@ impl Con {
         self.col = 0;
         self.row += 1;
         if self.row - self.dropped == self.lines.len() {
-            self.lines.push_back([BLANK; CW]);
+            self.lines.push_back([blank(self.theme); CW]);
             if self.lines.len() > KEEP {
                 self.lines.pop_front();
                 self.dropped += 1;
@@ -90,7 +93,7 @@ impl Con {
     fn rewind(&mut self, at: (usize, usize)) {
         let (r, c) = if at.0 < self.dropped { (self.dropped, 0) } else { at };
         self.lines.truncate(r - self.dropped + 1);
-        self.lines[r - self.dropped][c..].fill(BLANK);
+        self.lines[r - self.dropped][c..].fill(blank(self.theme));
         (self.row, self.col) = (r, c);
     }
 }
@@ -98,16 +101,41 @@ impl Con {
 pub fn clear() {
     let c = con();
     c.lines.clear();
-    c.lines.push_back([BLANK; CW]);
+    c.lines.push_back([blank(c.theme); CW]);
     (c.dropped, c.row, c.col, c.scroll) = (0, 0, 0, 0);
     gfx::get().dc.fill(gfx::TRANSPARENT);
 }
 
-pub fn set_color(fg: u8, bg: u8) {
-    (con().fg, con().bg) = (fg, bg);
+/// Koyu temada koyu renkler okunmaz, parlak eşleri kullanılır.
+pub fn set_fg(fg: u8) {
+    let c = con();
+    let dark = c.bg < 7 || c.bg == 8;
+    c.fg = if dark { fg | 8 } else { fg };
 }
 pub fn reset_color() {
-    set_color(BLUE, WHITE);
+    let c = con();
+    (c.fg, c.bg) = c.theme;
+}
+
+/// Varsayılan renkleri değiştirir; ekrandaki varsayılan renkli yazılar da döner.
+pub fn set_theme(fg: u8, bg: u8) {
+    let c = con();
+    let old = core::mem::replace(&mut c.theme, (fg, bg));
+    for cell in c.lines.iter_mut().flatten() {
+        if cell.fg == old.0 {
+            cell.fg = fg;
+        }
+        if cell.bg == old.1 {
+            cell.bg = bg;
+        }
+    }
+    reset_color();
+}
+
+pub fn print_history() {
+    for (i, l) in con().history.iter().enumerate() {
+        print_raw(&format!("{:4}  {l}\n", i + 1));
+    }
 }
 
 /// Olduğu gibi yazar.
@@ -135,8 +163,9 @@ pub fn print(s: &str) {
         let c = con();
         match name {
             "" if arg.is_empty() => print_raw("$"),
-            "FG" if n.is_some() || arg.is_empty() => c.fg = n.unwrap_or(BLUE),
-            "BG" if n.is_some() || arg.is_empty() => c.bg = n.unwrap_or(WHITE),
+            "FG" if arg.is_empty() => c.fg = c.theme.0,
+            "FG" if n.is_some() => set_fg(n.unwrap_or(0)),
+            "BG" if n.is_some() || arg.is_empty() => c.bg = n.unwrap_or(c.theme.1),
             _ => {
                 print_raw("$");
                 continue;
@@ -153,40 +182,51 @@ pub fn fresh_line() {
     }
 }
 
-fn status() -> String {
+/// "Cum 25.12.2026 19:05:12"
+pub fn clock() -> String {
     const DAYS: [&str; 7] = ["Per", "Cum", "Cmt", "Paz", "Pzt", "Sal", "Çar"];
     let s = arch::unix_ms() / 1000;
     let (y, m, d) = arch::civil(s / 86400);
     let t = s % 86400;
-    let kb = if kbd::LAYOUT_US.load(Relaxed) { "US" } else { "TR" };
     format!(
-        " {} {d:02}.{m:02}.{y} {:02}:{:02}:{:02}  Bellek {}/{} MB  Klavye {kb}",
+        "{} {d:02}.{m:02}.{y} {:02}:{:02}:{:02}",
         DAYS[(s / 86400 % 7) as usize],
         t / 3600,
         t / 60 % 60,
         t % 60,
+    )
+}
+
+fn status() -> String {
+    format!(
+        " {}  Bellek {}/{} MB  Klavye {}{}",
+        clock(),
         heap::HEAP.used() >> 20,
         heap::HEAP.total() >> 20,
+        if kbd::LAYOUT_US.load(Relaxed) { "US" } else { "TR" },
+        if crate::ses::playing() { "  ♪" } else { "" },
     )
 }
 
 pub fn draw() {
     LAST_DRAW.store(arch::ticks(), Relaxed);
     let (c, g) = (con(), gfx::get());
-    g.text(0, 0, &format!("{:<COLS$}", status()), WHITE, BLUE);
-    g.text(COLS - 11, 0, "RustTemple ", 14, BLUE);
+    let (fg, bg) = c.theme;
+    g.text(0, 0, &format!("{:<COLS$}", status()), bg, fg);
+    g.text(COLS - 11, 0, "RustTemple ", bg, fg);
     let bar: String = core::iter::repeat_n('═', CW).collect();
-    g.text(0, 1, &format!("╔{bar}╗"), BLUE, WHITE);
-    g.text(0, ROWS - 1, &format!("╚{bar}╝"), BLUE, WHITE);
+    g.text(0, 1, &format!("╔{bar}╗"), fg, bg);
+    g.text(0, ROWS - 1, &format!("╚{bar}╝"), fg, bg);
     let title = if c.scroll > 0 { format!(" Uçbirim (-{}) ", c.scroll) } else { " Uçbirim ".into() };
-    g.text(3, 1, &title, WHITE, BLUE);
+    g.text(3, 1, &title, bg, fg);
     let first = (c.lines.len()).saturating_sub(CH + c.scroll);
+    let empty = [blank(c.theme); CW];
     for y in 0..CH {
         let at = (y + 2) * COLS;
-        let side = Cell { ch: glyph('║'), fg: BLUE, bg: WHITE };
+        let side = Cell { ch: glyph('║'), fg, bg };
         g.cells[at] = side;
         g.cells[at + COLS - 1] = side;
-        let row = c.lines.get(first + y).unwrap_or(&[BLANK; CW]);
+        let row = c.lines.get(first + y).unwrap_or(&empty);
         g.cells[at + 1..][..CW].copy_from_slice(row);
     }
     let cy = c.row - c.dropped;

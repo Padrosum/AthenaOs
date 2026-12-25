@@ -1,4 +1,4 @@
-//! x86_64 donanımı: GDT/IDT, 8259, PIT, RTC, seri port, hoparlör.
+//! x86_64 donanımı: GDT/IDT, 8259, PIT, RTC, seri port.
 use crate::global::Global;
 use core::arch::{asm, global_asm};
 use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
@@ -132,6 +132,7 @@ extern "sysv64" fn on_interrupt(f: &Frame) {
         }
         32 => {
             TICKS.fetch_add(1, Relaxed);
+            crate::ses::on_tick();
         }
         33 | 44 => crate::kbd::on_irq(),
         // 7 ve 15 sahte olabilir; sahte kesmede EOI verilmez.
@@ -299,7 +300,7 @@ pub fn civil(days: i64) -> (i64, i64, i64) {
     (yoe + era * 400 + i64::from(m <= 2), m, doy - (153 * mp + 2) / 5 + 1)
 }
 
-// -------------------------------------------------------- Seri port ve ses
+// -------------------------------------------------------- Seri port
 
 const COM1: u16 = 0x3F8;
 static SERIAL: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
@@ -327,17 +328,4 @@ pub fn serial(s: &str) {
         }
         outb(COM1, b);
     }
-}
-
-/// PC hoparlörü; 0 susturur.
-pub fn sound(hz: u32) {
-    if hz < 20 {
-        outb(0x61, inb(0x61) & !3);
-        return;
-    }
-    let d = (1_193_182 / hz).max(1);
-    outb(0x43, 0xB6);
-    outb(0x42, d as u8);
-    outb(0x42, (d >> 8) as u8);
-    outb(0x61, inb(0x61) | 3);
 }

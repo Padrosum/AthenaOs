@@ -58,7 +58,7 @@ dependencies = [
 
 [[package]]
 name = "hstd"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hashbrown",
  "libm",
@@ -116,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "rusttemple"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "holyp",
  "hstd",

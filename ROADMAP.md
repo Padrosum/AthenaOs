@@ -16,6 +16,11 @@ RAM disk, holyp kabuğu, çizim ve ses işlevleri, ISO.
 holyp'ye sık işlemler için dar bir döngü eklendi; değişiklik holyp'nin kendi deposunda yapıldı.
 QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 
+### 0.1.1 Ses ve komutlar
+- Ses modülü: arkada çalan müzik (`Play`), öne geçen efektler, susturma. 0.4'ten öne alındı.
+- Kabuk komutları: `Clear Color History Ver Date Uptime Mem Tree Find Write Append Cp Mv Rm Hex`.
+- holyp'de gösterici, dizi ve sınıf alanlarında işaret ve `F64` düzeltmesi.
+
 ## Sıradakiler
 
 ### 0.2 Kalıcı dosyalar
@@ -32,7 +37,7 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 - **Bitti:** Sistemden hiç çıkmadan bir program yazılıp kaydediliyor ve çalışıyor.
 
 ### 0.4 Oyun yapılabilir
-- Sprite, doldurma, kaydırma; tuş basılı/bırakıldı bilgisi; arka planda nota çalma.
+- Sprite, doldurma, kaydırma; tuş basılı/bırakıldı bilgisi.
 - `/Demo` içinde bir oyun (yılan), HolyC ile yazılmış.
 - Uzun süre çalışan programda dizgi sabitlerinin belleği biriktirmesi giderilir (holyp tarafı).
 - **Bitti:** Oyun 60 kare/sn ile 10 dakika çalışıyor, bellek kullanımı artmıyor.
@@ -49,6 +54,7 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 
 ### 0.7 Gerçek bilgisayar
 - USB klavye ve fare (xHCI + HID). Yeni makinelerde bunsuz yazı yazılamaz.
+- HD Audio: yeni bilgisayarlarda PC hoparlörü yok; `ses.rs` arkasına takılır.
 - ACPI ile kapatma, farklı ekran kipleri.
 - **Bitti:** ISO USB bellekten en az iki farklı bilgisayarda açılıyor, yazılıyor ve kapanıyor.
 

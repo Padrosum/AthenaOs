@@ -440,6 +440,10 @@ impl Vm {
                             next = t as usize;
                         }
                     }
+                    Op::AsF64 => {
+                        let top = stack.last_mut()?;
+                        *top = Value::F64(f64::from_bits(top.as_u64()));
+                    }
                     Op::PtrIdx => {
                         let [.., p, n] = stack.as_mut_slice() else {
                             return None;
@@ -877,6 +881,10 @@ impl Vm {
                 let p = self.pop_ptr()?;
                 self.store_ptr(&p, &val)?;
                 self.push(val);
+            }
+            Op::AsF64 => {
+                let bits = self.pop()?.as_u64();
+                self.push(Value::F64(f64::from_bits(bits)));
             }
             Op::PtrIdx => {
                 let n = self.pop()?.as_i64();

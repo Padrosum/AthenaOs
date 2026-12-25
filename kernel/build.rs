@@ -44,6 +44,8 @@ fn main() {
     for (i, g) in TR.iter().enumerate() {
         font[(0xA0 + i) * 8..][..8].copy_from_slice(g);
     }
+    // ♪: yazı tipinde boş duran 0x0E yuvası
+    font[0x0E * 8..][..8].copy_from_slice(&[0x70, 0x5C, 0x44, 0x04, 0x04, 0x07, 0x07, 0x00]);
     fs::write(format!("{out}/font.bin"), font).unwrap();
 
     let root = fs::canonicalize("../disk").unwrap();

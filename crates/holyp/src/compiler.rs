@@ -977,7 +977,7 @@ impl Compiler {
             Expr::Call { callee, args, span } => self.compile_call(callee, args, span),
             Expr::Index { base, index, span } => {
                 self.compile_index_addr(base, index, span)?;
-                self.emit(Op::Load, span.clone());
+                self.emit_load(self.known_ty(expr).as_ref(), span);
                 Ok(())
             }
             Expr::Field { base, name, span } => {
@@ -1000,7 +1000,7 @@ impl Compiler {
                 if overlay_only || ty.is_aggregate() {
                     Ok(())
                 } else {
-                    self.emit(Op::Load, span.clone());
+                    self.emit_load(Some(&ty), span);
                     Ok(())
                 }
             }
@@ -1115,7 +1115,8 @@ impl Compiler {
             }
             UnOp::Deref => {
                 self.compile_expr(expr, false)?;
-                self.emit(Op::Load, span.clone());
+                let ty = self.known_ty(expr).and_then(|t| t.pointee().cloned());
+                self.emit_load(ty.as_ref(), span);
             }
             UnOp::Addr => {
                 if let Expr::Ident(name, _) = expr
@@ -1197,20 +1198,21 @@ impl Compiler {
                 op: UnOp::Deref, ..
             } => {
                 self.compile_lvalue(target)?;
+                let ty = self.known_ty(target);
                 self.emit(Op::Dup, span.clone());
-                self.emit(Op::Load, span.clone());
+                self.emit_load(ty.as_ref(), span);
                 if postfix {
                     self.emit(Op::Swap, span.clone());
                     self.emit(Op::Dup, span.clone());
-                    self.emit(Op::Load, span.clone());
+                    self.emit_load(ty.as_ref(), span);
                     self.emit_const(Value::I64(delta), span.clone());
                     self.emit(Op::Add, span.clone());
-                    self.emit(Op::Store, span.clone());
+                    self.emit_store(ty.as_ref(), span);
                     self.emit(Op::Pop, span.clone());
                 } else {
                     self.emit_const(Value::I64(delta), span.clone());
                     self.emit(Op::Add, span.clone());
-                    self.emit(Op::Store, span.clone());
+                    self.emit_store(ty.as_ref(), span);
                 }
                 Ok(())
             }
@@ -1365,7 +1367,7 @@ impl Compiler {
             } => {
                 self.compile_lvalue(target)?;
                 self.compile_expr(&rhs, false)?;
-                self.emit(Op::Store, span.clone());
+                self.emit_store(self.known_ty(target).as_ref(), span);
                 Ok(())
             }
             _ => Err(Error::at(span.clone(), "invalid assignment target")),
@@ -1696,6 +1698,68 @@ impl Compiler {
         ))
     }
 
+    fn emit_load(&mut self, ty: Option<&Ty>, span: &Span) {
+        self.emit(Op::Load, span.clone());
+        if ty == Some(&Ty::F64) {
+            self.emit(Op::AsF64, span.clone());
+        }
+    }
+
+    /// Store through a pointer, converting to the target's type like a plain
+    /// variable does. Without a known scalar type the value goes in as it is.
+    fn emit_store(&mut self, ty: Option<&Ty>, span: &Span) {
+        let tag = ty.map_or(TypeTag::None, TypeTag::from_ty);
+        if tag != TypeTag::None {
+            self.emit(Op::Truncate(tag), span.clone());
+        }
+        self.emit(Op::Store, span.clone());
+    }
+
+    /// Type of an lvalue-like expression, or `None` where `expr_ty` would only
+    /// be guessing `I64`.
+    fn known_ty(&self, expr: &Expr) -> Option<Ty> {
+        match expr {
+            Expr::Ident(name, _) => {
+                if let Some(slot) = self.resolve_local(name) {
+                    return self.local_ty(slot).cloned();
+                }
+                self.resolve_upvalue(name)
+                    .map(|(_, _, ty)| ty)
+                    .or_else(|| self.this_field_ty(name))
+                    .or_else(|| self.global_types.get(name).cloned())
+            }
+            Expr::Unary {
+                op: UnOp::Addr,
+                expr,
+                ..
+            } => Some(Ty::Ptr(Box::new(self.known_ty(expr)?))),
+            Expr::Unary {
+                op: UnOp::Deref,
+                expr,
+                ..
+            } => self.known_ty(expr)?.pointee().cloned(),
+            Expr::Unary {
+                op: UnOp::PreInc | UnOp::PreDec | UnOp::PostInc | UnOp::PostDec,
+                expr,
+                ..
+            } => self.known_ty(expr),
+            Expr::Index { base, .. } => self.known_ty(base)?.pointee().cloned(),
+            Expr::Field { base, name, .. } => self
+                .class_member_ty(base, name)
+                .or_else(|| layout::overlay(name).map(|ov| Ty::Ptr(Box::new(ov.ty())))),
+            Expr::Binary {
+                op: BinOp::Add | BinOp::Sub,
+                left,
+                right,
+                ..
+            } => [left, right]
+                .into_iter()
+                .filter_map(|e| self.known_ty(e))
+                .find(|t| t.pointee().is_some()),
+            _ => None,
+        }
+    }
+
     fn expr_ty(&self, expr: &Expr) -> Ty {
         match expr {
             Expr::Int(_, _) | Expr::Char(_, _) => Ty::I64,
@@ -1800,7 +1864,7 @@ impl Compiler {
         self.compile_this_ptr(span)?;
         let ty = self.apply_field(&Ty::Class(class), name, span)?;
         if load && !ty.is_aggregate() {
-            self.emit(Op::Load, span.clone());
+            self.emit_load(Some(&ty), span);
         }
         Ok(())
     }
