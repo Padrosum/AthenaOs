@@ -24,7 +24,7 @@ use hstd::hal::Hal;
 use uefi::boot::{self, AllocateType, MemoryType};
 use uefi::prelude::*;
 use uefi::proto::console::gop::{GraphicsOutput, PixelFormat};
-use uefi::runtime::{self, ResetType};
+use uefi::runtime::ResetType;
 
 const STACK: usize = 16 << 20;
 
@@ -90,6 +90,7 @@ fn pick_mode() -> gfx::Fb {
 fn main() -> Status {
     let _ = boot::set_watchdog_timer(0, 0x10000, None);
     let fb = pick_mode();
+    acpi::init();
     let mut size = 512usize << 20;
     let base = loop {
         match boot::allocate_pages(AllocateType::AnyPages, MemoryType::LOADER_DATA, size >> 12) {
@@ -190,9 +191,33 @@ fn run(s: &mut holyp::ReplSession, src: &str, show: bool) {
     }
 }
 
+/// Önce UEFI, olmazsa ACPI; kapatma hiç olmazsa kullanıcıya bırakılır.
 pub fn reset(off: bool) -> ! {
+    uefi_reset(off);
+    unsafe { asm!("cli") };
+    ses::speaker(0);
+    if !off {
+        acpi::reboot();
+    }
+    acpi::power_off();
+    con::fresh_line();
+    con::print("$FG,4$Makine kapatılamadı. Güç düğmesinden elle kapatabilirsiniz.$FG$\n");
+    con::draw();
+    arch::halt()
+}
+
+/// `runtime::reset` hiç dönmez sayılır (`-> !`); çalışmayan ürün yazılımında dönülebilsin diye
+/// ResetSystem, sistem tablosundan dönüş türü boş bir işlev olarak çağrılır. `!` türüyle
+/// çağrılsaydı derleyici çağrıdan sonrasını silerdi.
+fn uefi_reset(off: bool) {
+    type Reset = unsafe extern "efiapi" fn(ResetType, Status, usize, *const u8);
     let ty = if off { ResetType::SHUTDOWN } else { ResetType::COLD };
-    runtime::reset(ty, Status::SUCCESS, None)
+    let Some(st) = uefi::table::system_table_raw() else { return };
+    unsafe {
+        let Some(rt) = st.as_ref().runtime_services.as_ref() else { return };
+        let f: Reset = core::mem::transmute(rt.reset_system as *const ());
+        f(ty, Status::SUCCESS, 0, core::ptr::null());
+    }
 }
 
 #[panic_handler]

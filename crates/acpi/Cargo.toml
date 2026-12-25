@@ -1,0 +1,8 @@
+[package]
+name = "acpi-tablo"
+description = "ACPI tablolarından kapatma ve yeniden başlatma bilgisini çıkarır"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
