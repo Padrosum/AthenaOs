@@ -72,6 +72,12 @@ impl Addr {
         (self.read_u32(offset) >> ((offset & 3) * 8)) as u8
     }
 
+    /// (sınıf, alt sınıf, arayüz) üçlüsü.
+    pub fn class_code(self) -> (u8, u8, u8) {
+        let v = self.read_u32(0x08);
+        ((v >> 24) as u8, (v >> 16) as u8, (v >> 8) as u8)
+    }
+
     /// Bellek erişimi ve DMA'yı açar; eski INTx kesmesini kapatır.
     pub fn enable_mmio_dma(self) {
         let cmd = self.read_u16(0x04);
@@ -216,6 +222,11 @@ pub struct Device {
 }
 
 impl Device {
+    /// (sınıf, alt sınıf, arayüz) üçlüsü.
+    pub fn class_code(self) -> (u8, u8, u8) {
+        self.addr.class_code()
+    }
+
     /// PCI-to-PCI köprüsüyse (ikincil, alt) veri yolu aralığını döner.
     pub fn bridge_buses(self) -> Option<(u8, u8)> {
         if self.header_type != 1 {
