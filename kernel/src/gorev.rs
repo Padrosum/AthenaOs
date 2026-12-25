@@ -14,7 +14,7 @@ use core::ptr::null_mut;
 use core::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 
 /// HolyC özyinelemesi yığında değil VM'in kendi listesinde durur (en çok 1024 çağrı). Yığını
-/// derleyici kullanır; onun derinliğini `Parser::deeper` sınırlar.
+/// derleyici kullanır; onun derinliğini holyp'deki `derinlik` sınırlar.
 pub const STACK: usize = 1 << 20;
 /// Yığının dibinde hiç kullanılmaması gereken bölge.
 const GUARD: usize = 4096;
@@ -161,7 +161,8 @@ pub fn check() {
     }
 }
 
-/// Saat kesmesinden: süren bir taşmayı, başka belleğe uzamadan yakalamak için.
+/// Saat kesmesinden: süren bir taşmayı, başka belleğe uzamadan yakalamak için. `LOW` değiştikten
+/// sonra, yığın değişmeden de kesme gelebilir; ilk yığın bellek havuzunun altındadır, taşma değildir.
 pub fn check_stack(rsp: usize) {
-    assert!(rsp >= LOW.load(Relaxed), "Görev yığını taştı");
+    assert!(rsp >= LOW.load(Relaxed) || rsp < HEAP.start(), "Görev yığını taştı");
 }

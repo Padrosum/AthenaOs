@@ -501,14 +501,14 @@ pub fn unsaved() -> bool {
 
 /// Görev listesi, `TaskRep` için.
 pub fn list() -> String {
-    let mut out = String::from("  No  Durum      İşlemci ms  Yığın KB  Pencere\n");
+    let mut out = String::from("  No      ms  Yığın  Durum     Pencere\n");
     let (me, focus) = (cur().id, top().id);
     let mut wins: Vec<_> = WINS.get().iter().collect();
     wins.sort_by_key(|w| w.id);
     for w in wins {
         let state = if w.id == me || w.task.wake == 0 { "çalışıyor" } else { "bekliyor " };
         out += &format!(
-            "{} {:<3} {state}  {:>10}  {:>8}  {}{}\n",
+            "{} {:<2} {:>7} {:>4}KB  {state} {}{}\n",
             if w.id == focus { '*' } else { ' ' },
             w.id,
             arch::tsc_us(w.task.cpu) / 1000,

@@ -7,6 +7,7 @@ extern crate hstd as std;
 
 mod ast;
 mod compiler;
+mod derinlik;
 mod error;
 pub mod host;
 mod include;
@@ -55,6 +56,7 @@ pub(crate) fn parse_source_with(
         .map(|t| t.span.clone())
         .unwrap_or_else(|| error::Span::new(file, 1, 1));
     tokens.push(Token::new(TokenKind::Eof, span));
+    derinlik::check(&tokens).map_err(|e| with_source_of(e, src, file))?;
     Parser::new(tokens)
         .with_types(types)
         .parse()
@@ -102,20 +104,24 @@ fn tokenize(src: &str, file: &str, dir: &str, seen: &mut HashSet<String>) -> Res
 }
 
 pub fn compile_program(program: &ast::Program) -> Result<Compiled> {
-    let (expanded, exe_stdout) = expand_exe(program)?;
+    let (expanded, exe_stdout) = expand_exe(program, 0)?;
     let mut compiled = Compiler::compile(&expanded)?;
     compiled.exe_stdout = exe_stdout;
     Ok(compiled)
 }
 
-fn expand_exe(program: &ast::Program) -> Result<(ast::Program, String)> {
+/// `depth`: `#exe`nin ürettiği kaynakta yine `#exe` olabilir.
+fn expand_exe(program: &ast::Program, depth: usize) -> Result<(ast::Program, String)> {
+    if depth > 8 {
+        return Err(Error::msg("#exe çok iç içe"));
+    }
     let mut items = Vec::new();
     let mut exe_out = String::new();
     for item in &program.items {
         match item {
             ast::Item::Exe { items: inner, span: _ } => {
                 let inner_prog = ast::Program { items: inner.clone() };
-                let (inner_exp, inner_out) = expand_exe(&inner_prog)?;
+                let (inner_exp, inner_out) = expand_exe(&inner_prog, depth + 1)?;
                 exe_out.push_str(&inner_out);
                 let compiled = Compiler::compile(&inner_exp)?;
                 let mut vm = Vm::new_capture();
@@ -126,7 +132,7 @@ fn expand_exe(program: &ast::Program) -> Result<(ast::Program, String)> {
                 exe_out.push_str(&vm.captured);
                 if !vm.stream_buf.is_empty() {
                     let injected = parse_source(&vm.stream_buf, "<#exe>")?;
-                    let (inj, inj_out) = expand_exe(&injected)?;
+                    let (inj, inj_out) = expand_exe(&injected, depth + 1)?;
                     exe_out.push_str(&inj_out);
                     items.extend(inj.items);
                 }
