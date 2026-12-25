@@ -1850,6 +1850,9 @@ impl Vm {
             if bits == 0 {
                 return Ok(Value::Nil);
             }
+            if let Some(fun) = self.resolve_handle(bits as i64) {
+                return Ok(fun);
+            }
             let mut q = Ptr::unpack(bits);
             q.width = p.width;
             q.signed = p.signed;

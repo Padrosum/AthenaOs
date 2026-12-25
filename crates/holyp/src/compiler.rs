@@ -977,7 +977,9 @@ impl Compiler {
             Expr::Call { callee, args, span } => self.compile_call(callee, args, span),
             Expr::Index { base, index, span } => {
                 self.compile_index_addr(base, index, span)?;
-                self.emit_load(self.known_ty(expr).as_ref(), span);
+                let ty = self.known_ty(expr);
+                self.mark_ptr_target(ty.as_ref(), span);
+                self.emit_load(ty.as_ref(), span);
                 Ok(())
             }
             Expr::Field { base, name, span } => {
@@ -1116,6 +1118,7 @@ impl Compiler {
             UnOp::Deref => {
                 self.compile_expr(expr, false)?;
                 let ty = self.known_ty(expr).and_then(|t| t.pointee().cloned());
+                self.mark_ptr_target(ty.as_ref(), span);
                 self.emit_load(ty.as_ref(), span);
             }
             UnOp::Addr => {
@@ -1126,7 +1129,18 @@ impl Compiler {
                     self.emit(Op::AddrFun(i), span.clone());
                     return Ok(());
                 }
-                self.compile_lvalue(expr)?;
+                // The address of a pointer steps over whole pointers, not over
+                // what they point to.
+                if let Ty::Ptr(_) = self.compile_lvalue(expr)? {
+                    self.emit(
+                        Op::SetWidth {
+                            width: 8,
+                            signed: false,
+                            packed: false,
+                        },
+                        span.clone(),
+                    );
+                }
             }
             UnOp::PreInc | UnOp::PreDec => {
                 let delta: i64 = if op == UnOp::PreInc { 1 } else { -1 };
@@ -1573,11 +1587,15 @@ impl Compiler {
                 ..
             } => {
                 self.compile_expr(expr, false)?;
-                Ok(self.expr_ty(expr).pointee().cloned().unwrap_or(Ty::I64))
+                let ty = self.expr_ty(expr).pointee().cloned().unwrap_or(Ty::I64);
+                self.mark_ptr_target(Some(&ty), &span);
+                Ok(ty)
             }
             Expr::Index { base, index, span } => {
                 self.compile_index_addr(base, index, span)?;
-                Ok(self.expr_ty(expr))
+                let ty = self.expr_ty(expr);
+                self.mark_ptr_target(Some(&ty), span);
+                Ok(ty)
             }
             Expr::Field { base, name, span } => self.compile_field_addr(base, name, span),
             _ => Err(Error::at(span, "cannot take address of this expression")),
@@ -1696,6 +1714,19 @@ impl Compiler {
             span.clone(),
             format!("no field `{name}` on {base_ty}"),
         ))
+    }
+
+    /// The address on the stack holds a pointer: loads and stores through it
+    /// must keep the type of what that pointer points to.
+    fn mark_ptr_target(&mut self, ty: Option<&Ty>, span: &Span) {
+        if let Some(ty @ Ty::Ptr(inner)) = ty {
+            let op = Op::SetWidth {
+                width: layout::ty_stride(ty, &self.layouts).clamp(1, 255) as u8,
+                signed: layout::ty_signed(inner),
+                packed: true,
+            };
+            self.emit(op, span.clone());
+        }
     }
 
     fn emit_load(&mut self, ty: Option<&Ty>, span: &Span) {
