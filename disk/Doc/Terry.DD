@@ -1,0 +1,33 @@
+$TX+CX,"Terry A. Davis"$
+$TX+CX,"15 Aralık 1969 - 11 Ağustos 2018"$
+
+RustTemple, Terry A. Davis'in $FG,4$TempleOS$FG$'undan doğdu. Bu sayfa onun anısına.
+
+$FG,5$Kimdi?$FG$
+Terrence Andrew Davis, ABD'nin Wisconsin eyaletinde, sekiz kardeşin yedincisi olarak doğdu. Okulda bir Apple II ile tanıştı. Gençliğinde Commodore 64'te assembly öğrendi. Arizona Eyalet Üniversitesi'nde elektrik mühendisliği yüksek lisansı yaptı, birkaç yıl Ticketmaster'da çalıştı.
+
+$FG,5$Ne yaptı?$FG$
+On yıldan uzun bir süre boyunca tek başına bir işletim sistemi yazdı. Çekirdeği, derleyicisi, editörü ve programlama dili kendi eseriydi; toplamı 100.000 satırı geçti. Sistemin adı yıllar içinde değişti:
+
+  2004   J Operating System
+  2006   LoseThos
+  2012   SparrowOS
+  2013   TempleOS
+
+Commodore 64 günlerinin havasını geri getirmek istiyordu: bilgisayarı açarsın ve hemen program yazarsın. Ekran 640x480 ve 16 renktir. Ağ yoktur. Dilinin adı HolyC'dir. Eserini kamu malı olarak herkese bıraktı.
+
+Terry inançlı biriydi. TempleOS'u, Tanrı'nın isteğiyle yaptığı bir tapınak olarak görüyordu. Sistemin adı da buradan gelir.
+
+$FG,5$Zor yıllar$FG$
+1996'dan sonra ağır ruhsal hastalık nöbetleri yaşadı, şizofreni tanısı aldı. Hastalığı sözlerini ve insanlarla ilişkisini de etkiledi; kırıcı sözleri oldu. Son aylarında zaman zaman evsiz kaldı. 11 Ağustos 2018'de Oregon'da bir trenin çarpmasıyla, 48 yaşında öldü.
+
+$FG,5$Ondan kalan$FG$
+Bir insanın, baştan sona anlayabildiği bir bilgisayar kurabileceğini gösterdi. RustTemple onun kodunu çevirmez, fikrini sürdürür: 640x480 ekran, 16 renk, açılır açılmaz programlama, çekirdekle aynı yerde çalışan programlar. Ekrandaki harfler de TempleOS'un kendi yazı tipidir.
+
+Buradaki programlar $FG,4$HolyP$FG$ ile çalışır. HolyP, Terry'nin HolyC'sinden yola çıkan, Rust ile yazılmış bir dildir.
+
+$BT,"Onun için bir ezgi",LM="#include \"/Demo/Terry.HC\";"$  $LK,"kodu",A="FA:/Demo/Terry.HC"$
+
+$TX+CX,"Huzur içinde yat, Terry."$
+
+$LK,"Başlangıç",A="FI:/Doc/Baslangic.DD"$

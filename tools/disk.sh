@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Kalıcı disk imajı üretir: MBR ve tek FAT32 bölümü, etiketi RUSTTEMPLE (çekirdek /Home yapar).
-# Kullanım: tools/disk.sh [dosya] [MB]    (varsayılan: target/home.img, 256)
+# Kullanım: tools/disk.sh [dosya] [MB]    (varsayılan: kalici/home.img, 256)
 # Kök yetkisi istemez; var olan bir yola ve /dev altına dokunmaz.
 set -euo pipefail
 dur() { echo "disk.sh: $*" >&2; exit 1; }
 
 [ $# -le 2 ] || dur "kullanım: tools/disk.sh [dosya] [MB]"
-img=${1:-$(cd "$(dirname "$0")/.." && pwd)/target/home.img}
+img=${1:-$(cd "$(dirname "$0")/.." && pwd)/kalici/home.img}
 mb=${2:-256}
 [[ $mb =~ ^[1-9][0-9]{0,6}$ ]] && [ "$mb" -le 2097151 ] || dur "boyut 1-2097151 arası MB olmalı: $mb"
 [ "$mb" -ge 34 ] || dur "$mb MB ile FAT32 olmaz (en az 65525 küme); en az 34 MB ver"

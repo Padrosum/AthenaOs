@@ -119,7 +119,7 @@ U0 Hex(U8 *file)
 
 U0 HelpText()
 {
-  "$FG,4$Kabuk HolyC'dir; yazdığın her satır derlenip çalışır.$FG$\n";
+  "$FG,4$Kabuğun dili HolyP'dir; yazdığın her satır derlenip çalışır.$FG$\n";
   "Dene: \"Merhaba %%d\\n\", 6*7;    #include \"Sprite.HC\"    #include \"Muzik.HC\"\n\n";
   "$FG,5$Ekran$FG$    Clear;  Color(15,1);  History;\n";
   "$FG,5$Sistem$FG$   Ver;  Date;  Uptime;  Mem;  KbdUS(1);  Reboot;  ShutDown;\n";
