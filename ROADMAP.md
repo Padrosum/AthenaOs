@@ -62,8 +62,19 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 - HolyP ile yazılmış tarayıcı: bağlantı, geri, form, arama. JavaScript yok.
 - **Bitti:** virt-manager'daki makinede Vikipedi'de bir sayfa açılıp bağlantısına tıklanabiliyor.
 
+### 0.9 USB'den çalışan sistem
+- `tools/kurulum.rb` USB belleğe kurar, günceller, yedekler.
+- Sistemdeki bütün değişiklikler (yalnız `/Home` değil) bellekte kalır; yeni sürüm onları silmez.
+- `pvim`: vim benzeri editör, HolyP ile.
+- **Bitti:** Gerçek bir bilgisayarda USB'den açılıp değiştirilen bir dosya yeniden açılışta duruyor.
+
 ### 1.0
 Yukarıdakiler sınanmış, Türkçe kullanım kılavuzu ve HolyP başlangıç dersi sistemin içinde.
+
+## İleride
+
+- **Araç dili:** Ruby'ye benzeyen, okunması kolay, küçük araçların kolayca yazılabildiği yeni bir dil.
+  HolyP'nin yanında çalışır, onun yerini almaz. Tasarımı 1.0'dan sonra.
 
 ## Karar bekleyenler
 
