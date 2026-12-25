@@ -354,6 +354,29 @@ sinama "--veri: eski MBR disk imajındaki dosyalar taşınır (RUSTTEMPLE etiket
   esit d, dosyalar(imaj("t2.img", 200, "--veri", eski))
 end
 
+PAROLA = "Şifreli ığöç 1"
+
+sinama "--sifreli: LUKS2, düz metin sızmaz; güncelleme parolasız, ötekiler parolayla" do
+  img = yol("gizli.img")
+  efi = efi_dosyasi("g.efi")
+  # Kısa, uyuşmayan ve AthenaOs'ta yazılamayan parolalar yeniden sorulur.
+  girdi = "kisa\nparola日本語x\n#{PAROLA}\nbaşka bir şey\n#{PAROLA}\n#{PAROLA}\n"
+  basarili("imaj", img, "--boyut", "200", "--efi", efi, "--sifreli", girdi: girdi)
+  Dir.mkdir(yol("koy"))
+  File.binwrite(yol("koy/ş.txt"), "COK-GIZLI-METIN" * 300)
+  basarili("geri-yukle", img, yol("koy"), girdi: "#{PAROLA}\n")
+  ham = File.binread(img)
+  ["COK-GIZLI", "FAT32   ATH", "g.efi" * 3].each_with_index do |iz, i|
+    dogrula(ham.byteslice(K::MIB, 200 * K::MIB - 66 * K::MIB).include?(iz.b) == false, "sızdı: #{i}")
+  end
+  dogrula basarili("denetle", img, girdi: "yanlış parola\n#{PAROLA}\n").include?("şifreli (LUKS2)")
+  basarili("guncelle", img, "--efi", efi_dosyasi("g2.efi"))
+  esit 1, arac("yedekle", img, yol("olmaz"), girdi: "a\nb\nc\n")[0]
+  dogrula !File.exist?(yol("olmaz"))
+  basarili("yedekle", img, yol("al"), girdi: "#{PAROLA}\n")
+  esit "COK-GIZLI-METIN" * 300, File.binread(yol("al/ş.txt"))
+end
+
 # --- aygıt yolu (komut kaydıyla) --------------------------------------------
 
 # Üstünde eski bir şeyler olan sahte bellek.
@@ -398,6 +421,19 @@ sinama "kur (aygıt yolu): onay, sıra, sonuç denetimden geçer; güncelleme, y
   esit "geri", dosyalar(img)["yeni dosya.txt"]
   t2 = "#{img}@@#{tablo(img)["partitions"][1]["start"] * 512}"
   esit File.binread(yeni), mtools("mtype", "-i", t2, "::/EFI/BOOT/BOOTX64.EFI")
+end
+
+sinama "kur --sifreli (aygıt yolu): tablo en son, parola komut satırına düşmez" do
+  img, komut, = sahte_bellek
+  eski = yol("eski.img")
+  dogrula system(File.join(__dir__, "disk.sh"), eski, "64", out: File::NULL)
+  koy(eski, TURKCE)
+  basarili("kur", "--sifreli", "--veri", eski, "--efi", efi_dosyasi("k.efi"), komut: komut,
+           girdi: "1\nsdz\n#{PAROLA}\n#{PAROLA}\n")
+  esit "sfdisk", komut.yazanlar.last
+  dogrula komut.kayit.none? { |a| a.any? { |x| x.include?("Şifreli ığ") } }, "parola komut satırında"
+  basarili("yedekle", img, yol("cikan"), girdi: "#{PAROLA}\n")
+  TURKCE.each { |ad, veri| esit veri.b, File.binread(yol("cikan/#{ad}")) }
 end
 
 sinama "onay yanlışsa ya da girdi biterse hiçbir şey yazılmaz" do

@@ -17,6 +17,7 @@ ayirici = { path = "../crates/ayirici" }
 holyp = { path = "../crates/holyp" }
 blok = { path = "../crates/blok" }
 fat = { path = "../crates/fat" }
+luks = { path = "../crates/luks" }
 redsea = { path = "../crates/redsea" }
 renk = { path = "../crates/renk" }
 doldoc = { path = "../crates/doldoc" }

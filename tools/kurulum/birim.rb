@@ -29,6 +29,9 @@ module Kurulum
   EFI_DOSYASI = "#{EFI_KLASORU}/BOOTX64.EFI"
   EFI_OZETI = "#{EFI_KLASORU}/BOOTX64.SHA" # kurulan dosyanın SHA-256'sı
 
+  class SifreGerek < Hata; end
+  class SifreYanlis < Hata; end
+
   Yerlesim = Struct.new(:veri_boyu) do
     # Veri bölümü diskin kalanı; `tumu` değilse en çok 4 GB.
     def self.sec(disk_boyu, tumu:)
@@ -40,9 +43,9 @@ module Kurulum
 
     def esp_basi = VERI_BASI + veri_boyu
 
-    def sfdisk_betigi
+    def sfdisk_betigi(sifreli: false)
       "label: gpt\n" \
-        "start=#{VERI_BASI / 512}, size=#{veri_boyu / 512}, type=#{VERI_TURU}, name=\"#{ETIKET}\"\n" \
+        "start=#{VERI_BASI / 512}, size=#{veri_boyu / 512}, type=#{sifreli ? LUKS_TURU : VERI_TURU}, name=\"#{ETIKET}\"\n" \
         "start=#{esp_basi / 512}, size=#{ESP_BOYU / 512}, type=#{ESP_TURU}, name=\"#{ESP_ETIKET}\"\n"
     end
   end
@@ -72,12 +75,20 @@ module Kurulum
   end
 
   # /Home olacak FAT32 birimi: AthenaOs belleği, eski disk imajı (MBR) ya da tablosuz FAT32.
-  def self.veri_birimi(komut, blok, kok: false)
+  # Şifreliyse `parola` ile açılır.
+  def self.veri_birimi(komut, blok, parola: nil, kok: false)
     tablo = bolum_tablosu(komut, blok.yol, kok: kok)
     konumlar = tablo ? tablo.fetch("partitions", []).map { |p| p["start"] * 512 } : [0]
     konumlar.each do |konum|
+      if sifreli?(blok, konum)
+        raise SifreGerek, "#{blok.yol} şifreli." unless parola
+
+        return Fat32.new(luks_ac(komut, blok, konum, parola))
+      end
       birim = Fat32.new(blok, konum)
       return birim if [ETIKET, ESKI_ETIKET].include?(birim.etiket)
+    rescue SifreGerek, SifreYanlis
+      raise
     rescue Hata
       next
     end
@@ -85,8 +96,9 @@ module Kurulum
   end
 
   # Kurulu bir AthenaOs belleğinin (ya da imajının) iki bölümü.
-  Kurulu = Struct.new(:veri, :veri_boyu, :esp_konumu, :esp_boyu, :esp) do
-    def self.ac(komut, blok, kok: false)
+  # `veri`, bölüm şifreliyse ve `parola` verilmediyse nil.
+  Kurulu = Struct.new(:veri, :veri_blok, :veri_boyu, :esp_konumu, :esp_boyu, :esp, :sifreli) do
+    def self.ac(komut, blok, parola: nil, kok: false)
       tablo = Kurulum.bolum_tablosu(komut, blok.yol, kok: kok)
       bolumler = tablo ? tablo.fetch("partitions", []) : []
       yabanci = "#{blok.yol} bir AthenaOs belleği değil"
@@ -95,24 +107,29 @@ module Kurulum
       end
 
       veri_konumu, esp_konumu = bolumler.map { |p| p["start"] * 512 }
-      veri = Fat32.new(blok, veri_konumu)
-      raise Hata, "#{yabanci}: ilk bölümün etiketi #{veri.etiket.inspect}." unless veri.etiket == ETIKET
+      sifreli = Kurulum.sifreli?(blok, veri_konumu)
+      ic, ic_bas = blok, veri_konumu
+      ic, ic_bas = parola && Kurulum.luks_ac(komut, blok, veri_konumu, parola), 0 if sifreli
+      veri = ic && Fat32.new(ic, ic_bas)
+      raise Hata, "#{yabanci}: ilk bölümün etiketi #{veri.etiket.inspect}." if veri && veri.etiket != ETIKET
 
       esp = Mtools.new(komut, blok.yol, esp_konumu, kok: kok)
       raise Hata, "#{yabanci}: EFI bölümünün etiketi #{ESP_ETIKET} değil." unless esp.etiket == ESP_ETIKET
 
-      new(veri, bolumler[0]["size"] * 512, esp_konumu, bolumler[1]["size"] * 512, esp)
+      new(veri, [ic, ic_bas], bolumler[0]["size"] * 512, esp_konumu, bolumler[1]["size"] * 512, esp, sifreli)
     end
   end
 
   # Sıfırdan kurulum: hazırla (yetkisiz), sonra hedefe yaz.
   class Kurucu
-    def initialize(komut, ekran, yerlesim:, efi:, veri_kaynagi: nil)
+    def initialize(komut, ekran, yerlesim:, efi:, veri_kaynagi: nil, parola: nil, kaynak_parolasi: nil)
       @komut = komut
       @ekran = ekran
       @yerlesim = yerlesim
       @efi = efi
       @veri_kaynagi = veri_kaynagi
+      @parola = parola
+      @kaynak_parolasi = kaynak_parolasi
     end
 
     # Geçici klasörde iki bölümü kurar. /tmp çoğu sistemde RAM olduğundan /var/tmp.
@@ -121,6 +138,10 @@ module Kurulum
       Dir.mktmpdir("athena-kurulum-", ust) do |dizin|
         @veri = veriyi_hazirla(File.join(dizin, "veri.img"))
         @esp = esp_hazirla(File.join(dizin, "esp.img"))
+        if @parola
+          @ekran.adim("şifreleme anahtarı üretiliyor (LUKS2, AES-256, Argon2id)")
+          Kurulum.anahtar_dizini { |d| @baslik, @anahtar = Kurulum.luks_olustur(@komut, d, @parola) }
+        end
         yield self
       end
     end
@@ -131,17 +152,24 @@ module Kurulum
       veri = DosyaBlok.new(@veri)
       esp = DosyaBlok.new(@esp)
       uzunluk = Fat32.new(veri).dolu_uzunluk
-      parcalar = [["veri bölümü", veri, VERI_BASI, uzunluk], ["EFI bölümü", esp, @yerlesim.esp_basi, ESP_BOYU]]
-      ozetler = parcalar.map do |ad, kaynak, konum, n|
+      veri_hedefi, veri_basi = hedef, VERI_BASI
+      veri_hedefi, veri_basi = SifreliBlok.new(hedef, VERI_BASI, @anahtar), 0 if @parola
+      parcalar = [["veri bölümü", veri, veri_hedefi, veri_basi, uzunluk],
+                  ["EFI bölümü", esp, hedef, @yerlesim.esp_basi, ESP_BOYU]]
+      hedef.yaz(VERI_BASI, @baslik) if @parola
+      ozetler = parcalar.map do |ad, kaynak, yer, konum, n|
         @ekran.adim("#{ad} yazılıyor (#{Kurulum.boyut(n)})")
-        Kurulum.kopyala(kaynak, 0, hedef, konum, n, seyrek: !aygit)
+        # Şifreli bölümde sıfırlar da yazılır: atlanan sektör sıfır diye çözülmez.
+        Kurulum.kopyala(kaynak, 0, yer, konum, n, seyrek: !aygit && yer.equal?(hedef))
       end
       hedef.bosalt
 
       # Geri okuma, bölüm tablosundan önce: masaüstü henüz hiçbir şeyi bağlayamaz.
-      parcalar.zip(ozetler) do |(ad, _, konum, n), ozet|
+      raise Hata, "şifre başlığı doğrulanamadı." if @parola && hedef.oku(VERI_BASI, LUKS_BASLIK) != @baslik
+
+      parcalar.zip(ozetler) do |(ad, _, yer, konum, n), ozet|
         @ekran.adim("#{ad} geri okunup karşılaştırılıyor")
-        next if Kurulum.ozet(hedef, konum, n) == ozet
+        next if Kurulum.ozet(yer, konum, n) == ozet
 
         raise Hata, "#{ad}: okunan, yazılanla aynı değil. Bellek bozuk olabilir; başka bir bellek deneyin."
       end
@@ -166,7 +194,7 @@ module Kurulum
     def tabloyu_yaz(hedef, aygit)
       @ekran.adim("bölüm tablosu (GPT) yazılıyor")
       @komut.calistir("sfdisk", "-q", "--wipe", "never", "--wipe-partitions", "never", hedef.yol,
-                      girdi: @yerlesim.sfdisk_betigi, kok: aygit)
+                      girdi: @yerlesim.sfdisk_betigi(sifreli: !@parola.nil?), kok: aygit)
       @komut.calistir("udevadm", "settle", serbest: true) if aygit
       hedef.bosalt
       tablo = Kurulum.bolum_tablosu(@komut, hedef.yol, kok: aygit)
@@ -181,7 +209,7 @@ module Kurulum
 
     def veriyi_hazirla(yol)
       @ekran.adim("veri bölümü hazırlanıyor (FAT32, #{Kurulum.boyut(@yerlesim.veri_boyu)})")
-      bicimle(yol, @yerlesim.veri_boyu, ETIKET, VERI_BASI)
+      bicimle(yol, @yerlesim.veri_boyu - (@parola ? LUKS_BASLIK : 0), ETIKET, VERI_BASI)
       blok = DosyaBlok.new(yol, yazilir: true)
       birim = Fat32.new(blok) # küme sayısını da denetler
       tasi(birim) if @veri_kaynagi
@@ -193,7 +221,7 @@ module Kurulum
     # Eski diskteki her şeyi yeni veri bölümüne kopyalar.
     def tasi(birim)
       kaynak_blok = DosyaBlok.new(@veri_kaynagi)
-      kaynak = Kurulum.veri_birimi(@komut, kaynak_blok)
+      kaynak = Kurulum.veri_birimi(@komut, kaynak_blok, parola: @kaynak_parolasi)
       adet = bayt = 0
       kaynak.gez do |yol, g|
         next birim.klasor_ac(yol, g.zaman) if g.klasor?

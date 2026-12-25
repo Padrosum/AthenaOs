@@ -65,6 +65,9 @@ module Kurulum
 
     def bos_bayt = (2...(@kume_sayisi + 2)).count { |k| @fat[k].nobits?(SON) } * kume_boyu
 
+    # Aynı birimi aygıttan yeniden okur.
+    def yeniden_ac = self.class.new(@blok, @konum)
+
     # Birimin başından, dolu son kümenin sonuna kadar olan bayt: yeni biçimlenmiş
     # birimi taşımak için yalnız bu kadarını kopyalamak yeter.
     def dolu_uzunluk

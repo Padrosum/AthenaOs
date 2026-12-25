@@ -1,0 +1,15 @@
+[package]
+name = "luks"
+description = "LUKS2 birimini açar: Argon2id ya da PBKDF2, AES-XTS. Başlığa hiç yazmaz"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+blok = { path = "../blok" }
+aes = { version = "=0.9.4", default-features = false }
+sha2 = { version = "=0.11.3", default-features = false }
+argon2 = { version = "=0.6.0", default-features = false }
+pbkdf2 = { version = "=0.13.0", default-features = false, features = ["hmac"] }
+serde_json = { version = "1", default-features = false, features = ["alloc"] }
+zeroize = { version = "1", default-features = false, features = ["alloc"] }

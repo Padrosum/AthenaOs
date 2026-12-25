@@ -66,6 +66,8 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 ### 0.9 USB'den çalışan sistem
 Üçü de yazıldı ve QEMU'da sınandı; gerçek bilgisayar denemesi bekliyor.
 - `tools/kurulum.rb` USB belleğe kurar, günceller, yedekler.
+- Bellekteki dosyalar istenirse LUKS2 ile şifrelenir; açılışta parola sorulur.
+- USB'den açılınca dahili disklere dokunulmaz.
 - Sistemdeki bütün değişiklikler (yalnız `/Home` değil) USB'de kalır; yeni sürüm onları silmez, `FileReset` ilk hâline döndürür.
 - `pvim`: vim benzeri editör, HolyP ile.
 - **Bitti:** Gerçek bir bilgisayarda USB'den açılıp değiştirilen bir dosya yeniden açılışta duruyor.

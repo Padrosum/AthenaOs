@@ -1,0 +1,191 @@
+# AthenaOs: teknik ayrıntılar
+
+Genel bakış ve kurulum [README](../README.md)'dedir.
+
+## Kalıcı dosyalar
+
+virtio, SATA (AHCI), NVMe diskteki ya da USB bellekteki, etiketi tam olarak `ATHENAOS` olan FAT32 birimi
+kullanılır; birden çoksa sistemin açıldığı diskteki, o bulunamazsa ilki. Sistem USB bellekten açıldıysa
+yalnız USB'ye bakılır, dahili disklerin denetleyicileri kurulmaz. FAT32 birimi, başlık etiketi de `ATHENAOS`
+olan bir LUKS2 bölümünün içinde olabilir; o zaman açılışta parola sorulur. Sistemdeki her değişiklik orada kalır ve komut kabuğa
+döndüğünde diske yazılmıştır. Öteki birimlere hiç yazılmaz. Böyle bir disk yoksa her şey RAM'dedir.
+
+Birimin kökü `/Home`'dur. `/Home` dışında yalnız sistemle gelenden farklı olanlar, birimdeki `Sistem/`
+klasöründe durur (`/Demo/Fib.HC` → `Sistem/Demo/Fib.HC`); silinen sistem dosyalarının listesi
+`Sistem/.athenaos` dosyasıdır. Yeni sürüm değişmemiş dosyaları yeniler, değiştirdiklerinize dokunmaz.
+Birimde sizin `Sistem` adlı bir klasörünüz zaten varsa ona dokunulmaz, `AthenaOs-Sistem` kullanılır.
+
+Diskteki dosyalar açılışta belleğe yüklenir; belleğe sığmazlarsa disk bağlanmaz ve kırmızı uyarı
+çıkar, dosyalara dokunulmaz. Elektrik yazma sırasında kesilirse dosyanın ya eski ya yeni hâli kalır;
+`fsck.fat` sahipsiz kalan yeri geri kazanır.
+
+```c
+DskInfo;               // birim etiketi, boyut, boş alan; disk yoksa dosyalar RAM'de der
+Sync;
+FileReset("/Adam.HC"); // sistemle gelen dosyayı ya da klasörü ilk hâline döndürür
+SysDiff;               // /Home dışında ilk hâlinden farklı dosya sayısı
+```
+
+```bash
+tools/disk.sh                      # kalici/home.img, 256 MB; var olan dosyanın üstüne yazmaz
+tools/disk.sh yedek.img 512        # dosya ve MB cinsinden boyut
+```
+
+AthenaOs kapalıyken Linux aynı bölümü okuyup yazabilir. Bölüm 2048. sektörde, yani 1048576.
+baytta başlar:
+
+```bash
+tools/kalici.sh al Ad.HC       # /Home/Ad.HC dosyasını Linux'a al
+tools/kalici.sh koy Ad.HC      # Linux'tan /Home'a koy
+```
+
+## Editör
+
+`Ed("/Home/Oyun.HC");` editörü kendi penceresinde açar; `Ed;` `/Home/Adsiz.HC` ile başlar, klasörsüz
+ad `/Home`'da aranır. Açık bir dosyayı yeniden açmak onun penceresini öne getirir.
+
+| Tuş | İş |
+|---|---|
+| F5 | Kaydeder ve çalıştırır; hata olursa imleç o yere gider |
+| Ctrl+S, Esc | Kaydet, çık |
+| Ctrl+F, F3 | Ara (harf boyu önemsiz), sonrakini bul |
+| Ctrl+G | Satıra git |
+| Ctrl+Z, Ctrl+Y | Geri al, yinele |
+| Shift+oklar, Ctrl+A C X V | Seçim ve pano |
+
+F5 her seferinde yalnız kabuk komutları yüklü yeni bir oturum açar: program kabukta tanımlananları
+görmez, tanımladıkları da kabuğa geçmez. Program ayrı pencerede çalışır, editör o sırada da
+kullanılır; yeni F5 aynı pencereyi kullanır ve süren programı keser.
+
+## Pencereler
+
+Her pencerenin kendi HolyP oturumu, metni, geçmişi ve çizim katmanı vardır; biri takılsa da ötekiler
+çalışır. En çok 8 pencere açılır. İlk uçbirim bütün ekranı kaplar, yanına açılan pencere ekranı ikiye
+böler.
+
+| Tuş | İş |
+|---|---|
+| Ctrl+Alt+T | Yeni uçbirim |
+| Alt+Tab, Ctrl+Alt+Tab | Sonraki pencere |
+| Ctrl+Alt+F | Tam pencere ve geri |
+| Ctrl+Alt+X | Pencereyi kapat; kaydedilmemiş editör sorar |
+| Ctrl+Alt+C | Yalnız odaktaki pencerenin programını kes |
+
+Fareyle: başlıktan taşınır, yan ve alt kenarlardan boyutlanır, tıklanan pencere öne gelir, `[X]`
+kapatır. Uçbirimde sol düğmeyle sürükleyerek metin seçilir; `Ctrl+Shift+C` (ya da seçim varken
+`Ctrl+C`) kopyalar, `Ctrl+V` / `Ctrl+Shift+V` / orta düğme yapıştırır. Pano editörle ortaktır.
+
+```c
+Spawn("#include \"Yilan.HC\"", "Yılan");   // yeni pencerede çalıştırır, numarasını döndürür
+WinTitle("Oyunum");  WinMax(1);             // başlık; tam pencere aç/kapa
+"%d x %d\n", WinW, WinH;                    // çizilebilen görünür alan, piksel
+TaskRep;  Kill(3);                          // pencere listesi; 3 numarayı kapat
+```
+
+`Gr*` katmanı her pencerede 640x480'dir ve sol üstü 0,0'dır; `MsX`, `MsY` aynı noktadan ölçülür. Tam
+pencerede bu, ekranın tamamıdır. Küçük pencere katmanın sol üstünden sığanı gösterir; 640x480'e göre
+yazılmış oyunun tamamını görmek için pencereyi tam yapın. Tuşlar ve fare düğmeleri yalnız odaktaki
+pencereye gider.
+
+Ses ortaktır: Ctrl+Alt+C ve pencere kapatma yalnız o pencerenin başlattığı sesi keser, `PlayStop`
+hepsini.
+
+## Ses
+
+```c
+Tempo(150);                 // dakikada dörtlük
+Play("4qCDEFGAB5C");        // arkada çalar; TempleOS nota yazımı
+Coin; Laser; Boom;          // hazır efektler, müziğin önüne geçer (/Lib/Ses.HC)
+Sweep(200, 900, 150);       // kendi efektin: başlangıç hz, bitiş hz, ms
+PlayWait; PlayStop; Mute(1);
+```
+
+`0`-`9` oktav, `w h q e s` süre, `.` noktalı, `t` üçleme, `#` diyez, `b` bemol, `R` es, `(` bağ.
+
+## Ağ
+
+virtio-net, e1000 ve e1000e kartları tanınır; bunlar QEMU'nun ve virt-manager'ın kartlarıdır.
+`tools/calistir.sh` kartı kendi takar (`AG_KARTI=e1000e` başkasını, `AG_KARTI=yok` hiçbirini);
+virt-manager'ın öntanımlı ağı da yeter. Adres DHCP ile arkada alınır, açılış beklemez.
+
+```c
+NetRep;                                            // kart, adres, DNS
+Wget("https://example.com/", "/Home/ornek.html");  // Ctrl+Alt+C keser
+```
+
+Programlar `HttpOpen` ile istek açar, hiçbir işlev beklemez. İşlevlerin tamamı sistemin içindeki
+`Doc/Ag.DD` sayfasındadır.
+
+- Her isteğin kendi görevi vardır. Bir dilimi 1 ms'dir ama ortasında durulamayan bir şifreleme işlemi
+  onu uzatabilir: QEMU'da en uzun dilim 2-4 ms, el sıkışırken öteki pencerenin en uzun durağı 1-3 ms
+  ölçüldü (ana makine yüklüyken bir kez 14,6 ms). `NetRep` açılıştan beri en uzun dilimi yazar.
+- QEMU kullanıcı ağında 5 MB dosya 21-32 MB/sn ile iner. Boştayken tur başına maliyet yaklaşık 0,1 µs'dir.
+- HTTPS: TLS 1.2 ve 1.3. Sertifika zinciri (Mozilla kökleri), sunucu adı ve tarih hep denetlenir,
+  atlatılamaz.
+
+| Dış crate | İş | Lisans |
+|---|---|---|
+| `smoltcp` 0.14.0 | Ethernet, ARP, IPv4, DHCP, DNS, TCP | 0BSD |
+| `rustls` 0.23.49, `rustls-webpki` | TLS ve sertifika denetimi | Apache-2.0/ISC/MIT, ISC |
+| `rustls-rustcrypto` 0.1.0-pre.0 ve RustCrypto, dalek | Şifreler, saf Rust | Apache-2.0/MIT, BSD-3-Clause |
+| `webpki-roots` 1.0.12 | Mozilla kök sertifikaları | CDLA-Permissive-2.0 |
+| `miniz_oxide` 0.9.1 | gzip açma | MIT/Zlib/Apache-2.0 |
+
+## Yapı
+
+| Yer | İş |
+|---|---|
+| `kernel/` | Açılış, kesmeler, klavye/fare, ekran, kabuk, HolyP'ye açılan işlevler (`api.rs`) |
+| `crates/holyp/` | HolyP'nin çekirdek kopyası; farklar `DEGISIKLIKLER.md` içinde |
+| `crates/hstd/` | holyp'nin gördüğü `std`: RAM disk, konsol, saat |
+| `kernel/src/ayar.rs` | Kalıcı ayarlar |
+| `kernel/src/ekran.rs` | Açılışta ekran ve kip seçimi (UEFI GOP) |
+| `crates/ayirici/` | Bellek ayırıcısı: eş bloklar, küçük nesne sayfaları |
+| `crates/metin/` | Editörün metin arabelleği: seçim, geri alma, arama |
+| `kernel/src/ed.rs` | Editörün tuşları ve çizimi |
+| `kernel/src/gorev.rs` | Görev yığınları ve geçiş; sıranın nerede değişebileceği `global.rs`'te yazılı |
+| `kernel/src/pencere.rs` | Pencere yöneticisi, girdinin dağıtımı, zamanlayıcı döngüsü |
+| `crates/blok/` | Blok aygıtı arayüzü, MBR ve GPT bölüm tabloları |
+| `crates/luks/` | LUKS2 şifreli bölüm: Argon2id, AES-XTS; gerçek `cryptsetup` ile sınanır |
+| `crates/fat/` | FAT32, uzun adlar dahil |
+| `crates/redsea/` | TempleOS'un RedSea dosya sistemi ve `.Z` açma; çekirdek yalnız okur |
+| `kernel/src/{pci,virtio,ahci,nvme,disk}.rs` | PCI taraması, disk sürücüleri, kalıcı diski bağlayan kod |
+| `kernel/src/xhci.rs`, `kernel/src/usb/`, `crates/hid/` | USB: xHCI denetleyicisi, hub, klavye, fare |
+| `kernel/src/usbdisk.rs`, `crates/usbbellek/` | USB bellek (Bulk-Only, SCSI) |
+| `kernel/src/net/{virtio,e1000}.rs` | Ağ kartı sürücüleri |
+| `kernel/src/net/yigin.rs` | smoltcp'nin karta ve zamanlayıcıya bağlanması, DHCP, DNS, TCP |
+| `kernel/src/net/istemci.rs` | HTTP istekleri: görevler, yönlendirme, sınırlar |
+| `kernel/src/net/rastgele.rs` | Şifreleme için rastgele sayılar |
+| `crates/http/` | Adres, HTTP/1.1, gzip, harf kodlaması; donanımsız sınanır |
+| `crates/tls/` | rustls istemcisi; sertifika reddi burada özel bir kökle sınanır |
+| `kernel/src/ses.rs` | Ses modülü: arka planda müzik ve efekt |
+| `disk/` | RAM diske gömülen dosyalar; `Adam.HC` açılışta çalışır |
+
+Yeni holyp sürümü: `tools/holyp_yama.py ~/Projects/holyp`.
+
+## Sınırlar
+
+- Yalnız UEFI. Ekran en az 640x480 ve 32 bit doğrusal olmalı; görüntü tam katla büyütülüp ortalanır. Kip
+  açılışta seçilir, sonra değişmez. Farklı çözünürlükler yalnız QEMU'da denendi.
+- Belleğin sekizde biri sisteme ayrılır. Bundan fazlasını isteyen program `OutMem` hatası alır.
+- SATA, NVMe ve USB bellek sürücüleri yalnız QEMU'da denendi. 4096 bayt sektörlü SATA diskler atlanır,
+  4096 bayt bloklu NVMe ve USB'de hizasız yazma reddedilir. USB bellek yalnız açılışta aranır; açıkken
+  çıkarılırsa dosyalar yazılamaz, yeniden başlatmak gerekir.
+- Dosya sistemi yalnız FAT32'dir.
+- Şifreli bölümde yalnız `aes-xts-plain64` (512 bit anahtar, 512 bayt sektör) açılır. XTS içeriği gizler ama
+  değiştirildiğini fark ettirmez. EFI bölümü şifresizdir. Anahtar, sistem açıkken bellekte durur.
+- Klavye ve fare PS/2 ya da USB'dir (xHCI, hub arkası dahil). USB yalnız QEMU'da denendi; yalnız EHCI/OHCI/UHCI
+  denetleyicisi olan eski bilgisayarlarda USB klavye çalışmaz.
+- Aynı anda tek nota çıkar. Ses HD Audio kartından, o yoksa PC hoparlöründen gelir.
+- HTTPS'e para ya da parola emanet etme. rustls 2020'de bağımsız denetimden geçti, RustCrypto'nun yalnız
+  bir bölümü geçti; ikisini bağlayan `rustls-rustcrypto` ise ön sürümdür ve denetlenmedi. Bu çekirdekteki
+  bağlantı kodu ve rastgele sayı üreteci de denetlenmedi.
+- Sertifika iptali (CRL, OCSP) sorulmaz. Kök listesi derleme anındakidir, yenilemek için `webpki-roots`
+  yükseltilir.
+- Sertifika tarihi bilgisayarın saatine göre denetlenir ve saat UTC sayılır; yerel saatli makinede saat
+  farkı kadar kayar. İşlemcide RDRAND yoksa HTTPS açılmaz.
+- Ağ kartları yalnız QEMU'da denendi. IPv6, HTTP/2, çerez, vekil sunucu ve Türkçe harfli alan adı yoktur.
+- Tek işlemci çekirdeği; görevler iş birliklidir, büyük bir dosya derlenirken ötekiler bekler. HolyP bayt koduyla çalışır, JIT yoktur; satır içi assembly yoktur.
+- Bellek koruması yoktur (TempleOS gibi), ama HolyP işaretçileri VM içinde denetlenir.
+- QEMU 11 + OVMF, ATA/SATA diskte çekirdeğe gelmeden takılabiliyor; betikler bu yüzden virtio kullanır.
+

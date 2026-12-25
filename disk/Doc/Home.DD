@@ -3,10 +3,13 @@ $TX+CX,"Kalıcı dosyalar"$
 AthenaOs kalıcı bir diskle açıldıysa yaptığın her değişiklik saklanır: $FG,19$/Home$FG$ klasörü, /Demo, /Doc, /Adam.HC, kök dizinde açtığın klasörler. Disk yoksa her şey bellektedir ve kapanınca silinir.
 
 $FG,18$Ne zaman kalıcı?$FG$
-Bilgisayarda etiketi tam olarak $FG,19$ATHENAOS$FG$ olan bir FAT32 birim varsa o birim kullanılır. Birden çoksa sistemin açıldığı diskteki seçilir. virtio, SATA ve NVMe diskler ile USB bellekler olur. USB bellek bilgisayar açılmadan önce takılı olmalıdır. Açıkken çıkarırsan dosyalar yazılamaz; yeniden başlatman gerekir.
+Bilgisayarda etiketi tam olarak $FG,19$ATHENAOS$FG$ olan bir FAT32 birim varsa o birim kullanılır. Birden çoksa sistemin açıldığı diskteki seçilir. virtio, SATA ve NVMe diskler ile USB bellekler olur. Sistem USB bellekten açıldıysa bilgisayarın kendi disklerine hiç bakılmaz. USB bellek bilgisayar açılmadan önce takılı olmalıdır. Açıkken çıkarırsan dosyalar yazılamaz; yeniden başlatman gerekir.
 
 Durumu öğrenmek için:
 $HL,1$  DskInfo;$HL,0$
+
+$FG,18$Şifreli bellek$FG$
+USB bellek şifreli kurulduysa açılışta parola sorulur. Klavye o ekranda her zaman Türkçe Q'dur. Yanlış yazarsan yeniden sorar. $FG,19$Esc$FG$ belleği açmadan devam eder; o zaman dosyaların görünmez ve yaptıkların kapanınca silinir. Parolayı unutursan dosyalar geri gelmez.
 
 $FG,18$Ne zaman yazılır?$FG$
 Komut bitip istem geri geldiğinde değişen dosyalar diske yazılmıştır. Uzun süren bir programda hemen yazdırmak için:

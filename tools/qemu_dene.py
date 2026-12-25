@@ -479,6 +479,43 @@ def kurulum(r):
             yol = al / ad
             r.denetle(f"bellekte: {ad}", yol.is_file() and yol.read_text(encoding="utf-8") == metin, "yok ya da farklı")
 
+        # Şifreli bellek; yanında ATHENAOS etiketli bir "ana SSD" (NVMe) dururken ona dokunulmaz.
+        gizli, ssd, parola = d / "gizli.img", d / "ssd.img", "Şifre ığüşöç 1"
+        yeni_disk(ssd, "64")
+        ssd_once = ozet(ssd)
+        c = linux(*arac, "imaj", str(gizli), "--boyut", "256", "--efi", str(efi), "--sifreli", girdi=f"{parola}\n{parola}\n")
+        r.denetle("şifreli imaj", c.returncode == 0, c.stdout + c.stderr)
+        usb2 = [a.replace(str(img), str(gizli)) for a in usb]
+        usb2 += ["-drive", f"if=none,id=nv,format=raw,file={ssd}", "-device", "nvme,drive=nv,serial=ana"]
+        with makine(r, "sifreli", ek=usb2, esp=False, dene=5, bekle="Parola: ") as vm:
+            vm.shot("p1-parola")
+            vm.type("yanlış parola\n")
+            vm.wait("parola yanlış", 0, 15)
+            vm.type("abc")
+            tus(vm, "backspace", "backspace", "backspace")
+            vm.shot("p2-yanlis")
+            t = time.time()
+            vm.check("doğru parola", lambda: vm.type(parola + "\n"), "Kalıcı disk: ATHENAOS (şifreli)", t=20, no=["RAM"])
+            r.say(f"parola {time.time() - t:.1f} sn")
+            vm.shot("p3-acildi")
+            vm.case("şifreliye yazma", 'Write("/Home/sır.txt","CokGizliMetin"); Append("/Demo/Fib.HC","// CokGizliMetin\\n");', no=["Yazılamadı", "error"])
+            r.denetle("parola seri çıktıda yok", "ığüş" not in vm.out(), "sızdı")
+            kapat(vm)
+        with makine(r, "sifreli2", ek=usb2, esp=False, dene=5, bekle="Parola: ") as vm:
+            vm.check("yeniden açılış", lambda: vm.type(parola + "\n"), "(şifreli)", t=20)
+            vm.case("dosya duruyor", 'Type("/Home/sır.txt"); "fark=%d\\n", SysDiff;', "CokGizliMetin\n", "fark=1\n")
+            kapat(vm)
+        with makine(r, "sifreli3", ek=usb2, esp=False, dene=5, bekle="Parola: ") as vm:
+            vm.check("Esc ile RAM'de", lambda: tus(vm, "esc"), "dosyalar RAM'de")
+            vm.case("dosya görünmüyor", 'Type("/Home/sır.txt");', "Dosya yok")
+            kapat(vm)
+        r.denetle("düz metin bellekte yok", b"CokGizliMetin" not in gizli.read_bytes(), "sızdı")
+        r.denetle("ana SSD aynı", ozet(ssd) == ssd_once, "değişmiş")
+        c = linux(*arac, "denetle", str(gizli), girdi=f"{parola}\n")
+        r.denetle("şifreli denetle", c.returncode == 0, c.stdout + c.stderr)
+        c = linux(*arac, "yedekle", str(gizli), str(d / "al2"), girdi=f"{parola}\n")
+        r.denetle("şifreli yedek", c.returncode == 0 and (d / "al2/sır.txt").read_text() == "CokGizliMetin", c.stderr)
+
         # `dene` salt okunur dosyayla da açılmalı ve tek bayt değiştirmemeli.
         once = ozet(img)
         img.chmod(0o444)

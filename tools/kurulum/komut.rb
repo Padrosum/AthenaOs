@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 # Kullanıcıyla konuşma ve dış program çalıştırma.
+require "io/console"
 require "open3"
 require "shellwords"
 
@@ -41,6 +42,17 @@ module Kurulum
       @cikis.print("#{soru} ")
       @cikis.flush
       @giris.gets&.strip
+    end
+
+    # Yazılan görünmez.
+    def gizli_sor(soru)
+      @cikis.print("#{soru} ")
+      @cikis.flush
+      return @giris.gets&.chomp unless uctan_uca?
+
+      cevap = @giris.noecho(&:gets)&.chomp
+      @cikis.puts
+      cevap
     end
 
     def uctan_uca? = @giris.tty?

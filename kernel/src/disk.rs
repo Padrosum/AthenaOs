@@ -2,9 +2,13 @@
 //! (bkz. `hstd::kalici`).
 //!
 //! Yalnız etiketi tam olarak `ATHENAOS` (ya da eski `RUSTTEMPLE`) olan birime yazılır; ötekiler yalnız okunur, çünkü
-//! kullanıcının gerçek diskleri takılı olabilir.
+//! kullanıcının gerçek diskleri takılı olabilir. USB bellekten açılınca dahili disklerin
+//! denetleyicileri kurulmaz bile.
+//!
+//! Birim LUKS2 ile şifreliyse (başlığının etiketi de `ATHENAOS`) açılışta parolası sorulur.
 use crate::global::Global;
-use crate::{ahci, con, ekran, gorev, heap, nvme, pencere, usbdisk, virtio};
+use crate::kbd::{self, Input};
+use crate::{ahci, arch, con, ekran, gorev, heap, nvme, pencere, usbdisk, virtio, xhci};
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::String;
@@ -13,6 +17,7 @@ use blok::{BlockDev, Part, bolum};
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use fat::Fat;
 use holyp::{Error, Result};
+use luks::Header;
 use hstd::{fs, kalici};
 use redsea::RedSea;
 use uefi::boot::image_handle;
@@ -56,10 +61,17 @@ fn red(s: &str) {
 /// yeniden aramak, bağlı diskin denetleyicisini sıfırlardı.
 static REST: Global<Vec<Box<dyn BlockDev>>> = Global::new(Vec::new());
 
-fn all() -> impl Iterator<Item = Box<dyn BlockDev>> {
+fn all() -> Vec<Box<dyn BlockDev>> {
+    let mut usb = usbdisk::find();
+    let boot = BOOT.get().as_ref();
+    if usb.iter_mut().any(|d| boot.is_some_and(|b| bolum::has(d, b))) {
+        return usb;
+    }
     let v = virtio::find().into_iter().map(|d| Box::new(d) as Box<dyn BlockDev>);
-    v.chain(ahci::find()).chain(nvme::find()).chain(usbdisk::find())
+    v.chain(ahci::find()).chain(nvme::find()).chain(usb).collect()
 }
+
+static ENCRYPTED: AtomicBool = AtomicBool::new(false);
 
 /// Sistemin açıldığı bölümün kimliği.
 static BOOT: Global<Option<bolum::Id>> = Global::new(None);
@@ -79,10 +91,15 @@ pub fn find_boot() {
     *BOOT.get() = id();
 }
 
-/// Diskteki ilk `ATHENAOS` bölümü.
-fn ours(dev: &mut Box<dyn BlockDev>) -> Option<bolum::Region> {
-    bolum::scan(dev).unwrap_or_default().into_iter().find(|r| {
-        match Fat::mount(Part { dev: ReadOnly(dev), start: r.start, len: r.len }) {
+/// Diskteki ilk `ATHENAOS` bölümü; şifreliyse başlığıyla.
+fn ours(dev: &mut Box<dyn BlockDev>) -> Option<(bolum::Region, Option<Header>)> {
+    bolum::scan(dev).unwrap_or_default().into_iter().find_map(|r| {
+        let mut part = Part { dev: ReadOnly(dev), start: r.start, len: r.len };
+        // Başkasının şifreli diski (ör. Linux'unki) etiketinden ayrılır, parolası sorulmaz.
+        if let Some(h) = luks::probe(&mut part) {
+            return (h.label == LABELS[0]).then_some((r, Some(h)));
+        }
+        let mine = match Fat::mount(part) {
             Ok(f) => LABELS.contains(&f.label()),
             Err(e) => {
                 if e == fat::Error::Corrupt {
@@ -90,22 +107,89 @@ fn ours(dev: &mut Box<dyn BlockDev>) -> Option<bolum::Region> {
                 }
                 false
             }
-        }
+        };
+        mine.then_some((r, None))
     })
+}
+
+/// Parolayı okur; Esc `None`. Görevler daha çalışmıyor, bu yüzden tuşlar doğrudan alınır.
+fn ask() -> Option<String> {
+    let mut pass = String::with_capacity(PASS_MAX);
+    loop {
+        let shown = pass.chars().count();
+        // Önce satır silinir, sonra yeniden yazılır; imleç son yıldızın yanında kalır.
+        con::print_raw(&format!("\r{:70}\rParola: {}", "", "*".repeat(shown.min(60))));
+        pencere::cur().snapshot();
+        pencere::draw();
+        loop {
+            xhci::tick();
+            match kbd::next() {
+                Some(Input::Key { press: true, key, .. }) if key != 0 => {
+                    match char::from_u32(key & 0x1F_FFFF) {
+                        Some('\n') => {
+                            con::print_raw("\n");
+                            return Some(pass);
+                        }
+                        Some('\x1b') => {
+                            luks::wipe(&mut pass);
+                            con::print_raw("\n");
+                            return None;
+                        }
+                        Some('\x08') => _ = pass.pop(),
+                        // Dizge hiç büyütülmez: eski kopyası bellekte kalmasın.
+                        Some(c) if c >= ' ' && (c as u32) < kbd::SPECIAL && pass.len() + 4 <= PASS_MAX => {
+                            pass.push(c)
+                        }
+                        _ => {}
+                    }
+                    break;
+                }
+                Some(_) => {}
+                None => arch::idle(),
+            }
+        }
+    }
+}
+
+const PASS_MAX: usize = 512;
+
+/// Şifreli bölümü parolayla açar. Vazgeçilirse aygıtı geri verir.
+fn unlock(mut part: Part<Box<dyn BlockDev>>, head: &Header) -> core::result::Result<Box<dyn BlockDev>, Box<dyn BlockDev>> {
+    con::print("$FG,18$AthenaOs$FG$\n\nBu bellek şifreli. Parolanı yaz, Enter'a bas.\n");
+    con::print("Klavye Türkçe Q. $FG,19$Esc$FG$: açmadan devam et (dosyalar RAM'de kalır).\n\n");
+    loop {
+        let Some(mut pass) = ask() else { return Err(part.dev) };
+        con::print_raw("Deneniyor...");
+        pencere::cur().snapshot();
+        pencere::draw();
+        let r = head.unlock(part, pass.as_bytes());
+        luks::wipe(&mut pass);
+        con::print_raw("\r            \r");
+        match r {
+            Ok(c) => {
+                con::clear();
+                return Ok(Box::new(c));
+            }
+            Err((back, e)) => {
+                red(&format!("Açılmadı: {e}."));
+                part = back;
+            }
+        }
+    }
 }
 
 /// `ATHENAOS` birimini bağlar; birden çoksa sistemin açıldığı disktekini, o yoksa ilkini.
 /// Disk yoksa sessizdir.
 pub fn init() {
-    let mut devs: Vec<_> = all().collect();
+    let mut devs = all();
     let found: Vec<_> =
         devs.iter_mut().enumerate().filter_map(|(i, d)| Some((i, ours(d)?))).collect();
     let boot = BOOT.get().as_ref();
-    let own = found.iter().find(|(i, _)| boot.is_some_and(|b| bolum::has(&mut devs[*i], b)));
+    let own = found.iter().position(|(i, _)| boot.is_some_and(|b| bolum::has(&mut devs[*i], b)));
     if own.is_none() && found.len() > 1 {
         red("Birden çok ATHENAOS diski takılı; ilk bulunan kullanılıyor.");
     }
-    let Some((i, r)) = own.or(found.first()).copied() else {
+    let Some((i, (r, head))) = found.into_iter().nth(own.unwrap_or(0)) else {
         *REST.get() = devs;
         return;
     };
@@ -113,7 +197,21 @@ pub fn init() {
     *REST.get() = devs;
     // Çalışırken sığan, açılışta da sığsın: `Mem::fits_file` ile aynı pay.
     let limit = heap::HEAP.free().saturating_sub(heap::HEAP.total() / 8);
-    let done = Fat::mount(Part { dev, start: r.start, len: r.len })
+    let part = Part { dev, start: r.start, len: r.len };
+    let dev = match &head {
+        None => Box::new(part) as Box<dyn BlockDev>,
+        Some(h) => match unlock(part, h) {
+            Ok(d) => d,
+            Err(back) => {
+                REST.get().push(back);
+                con::clear();
+                red("Şifreli disk açılmadı: dosyalar RAM'de, kapanınca silinir.");
+                return;
+            }
+        },
+    };
+    ENCRYPTED.store(head.is_some(), Relaxed);
+    let done = Fat::mount(dev)
         .and_then(|f| kalici::mount(f, limit, red));
     match done {
         Ok(()) => print_info(),
@@ -136,8 +234,9 @@ pub fn print_info() {
     };
     match i.free {
         Ok(free) => con::print_raw(&format!(
-            "Kalıcı disk: {}, {}, {} boş\n",
+            "Kalıcı disk: {}{}, {}, {} boş\n",
             i.label,
+            if ENCRYPTED.load(Relaxed) { " (şifreli)" } else { "" },
             size(i.total),
             size(free)
         )),

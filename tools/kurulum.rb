@@ -3,7 +3,7 @@
 # AthenaOs USB kurulum aracı. `ruby tools/kurulum.rb yardim` komutları gösterir.
 require "optparse"
 
-%w[komut aygit blok fat32 birim isler qemu].each { |d| require_relative "kurulum/#{d}" }
+%w[komut aygit blok fat32 sifre birim isler qemu].each { |d| require_relative "kurulum/#{d}" }
 
 module Kurulum
   YARDIM = <<~METIN
@@ -26,6 +26,7 @@ module Kurulum
       --aygit YOL    kur, guncelle: hedef disk (ör. /dev/sdb)
       --efi DOSYA    derlemek yerine bu EFI dosyasını kullan
       --veri İMAJ    kur, imaj: eski disk imajındaki dosyaları taşı (kalici/home.img)
+      --sifreli      kur, imaj: dosyalar parolayla şifrelenir (LUKS2); --sifresiz sormadan şifresiz kurar
       --tumu         kur: veri bölümü diskin tamamı olsun (olağan: en çok 4 GB)
       --boyut MB     imaj: toplam boy (olağan 512)
       --ekransiz     dene: pencere açma, yalnız seri çıktı
@@ -46,6 +47,8 @@ module Kurulum
       o.on("--efi DOSYA") { |v| secenekler[:efi] = v }
       o.on("--veri DOSYA") { |v| secenekler[:veri] = v }
       o.on("--boyut MB", OptionParser::DecimalInteger) { |v| secenekler[:boyut] = v }
+      o.on("--sifreli") { secenekler[:sifreli] = true }
+      o.on("--sifresiz") { secenekler[:sifreli] = false }
       o.on("--tumu") { secenekler[:tumu] = true }
       o.on("--ekransiz") { secenekler[:ekransiz] = true }
       o.on("--kuru") { secenekler[:kuru] = true }

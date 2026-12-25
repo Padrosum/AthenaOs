@@ -20,6 +20,7 @@ module Kurulum
     "mkfs.fat" => %w[dosfstools dosfstools dosfstools],
     "fsck.fat" => %w[dosfstools dosfstools dosfstools],
     "mcopy" => %w[mtools mtools mtools],
+    "cryptsetup" => %w[cryptsetup cryptsetup cryptsetup],
     "cargo" => %w[rustup rustup rustup],
     "qemu-system-x86_64" => %w[qemu-desktop qemu-system-x86 qemu-system-x86-core],
     "setfacl" => %w[acl acl acl]
@@ -63,12 +64,14 @@ module Kurulum
       aygit = aygit_sec(yol, en_az: EN_AZ_DISK)
       yerlesim = yerlesim_sec(aygit)
       kaynak_disinda!(aygit, efi, veri)
-      silinecekleri_goster(aygit, yerlesim)
+      sifreli = sifreli_mi?
+      silinecekleri_goster(aygit, yerlesim, sifreli)
       return kuru_kurulum(aygit.yol, yerlesim, aygit: true) if kuru?
 
       onayla(aygit)
+      parola = sifreli ? yeni_parola : nil
       bellegi_ayir(aygit)
-      Kurucu.new(@komut, @ekran, yerlesim: yerlesim, efi: efi, veri_kaynagi: veri).hazirla do |kurucu|
+      kurucu(yerlesim, efi, veri, parola).hazirla do |kurucu|
         aygit = yetki_al_ve_yeniden_denetle(aygit, EN_AZ_DISK)
         @durum = "#{aygit.yol} YARIM KALDI: bellek açılmaz. `kur` komutunu baştan çalıştırın."
         kurucu.yaz(AygitBlok.new(@komut, aygit.yol, aygit.boyut), aygit: true)
@@ -89,13 +92,16 @@ module Kurulum
       yerlesim = Yerlesim.sec(boyu, tumu: true)
       veri = veri_kaynagi
       efi = efi_bul
+      sifreli = sifreli_mi?
       return kuru_kurulum(hedef, yerlesim, aygit: false) if kuru?
+
+      parola = sifreli ? yeni_parola : nil
 
       FileUtils.mkdir_p(File.dirname(hedef))
       gecici = "#{hedef}.yarim-#{Process.pid}"
       begin
         File.open(gecici, File::WRONLY | File::CREAT | File::EXCL) { |f| f.truncate(boyu) }
-        Kurucu.new(@komut, @ekran, yerlesim: yerlesim, efi: efi, veri_kaynagi: veri).hazirla do |kurucu|
+        kurucu(yerlesim, efi, veri, parola).hazirla do |kurucu|
           blok = DosyaBlok.new(gecici, yazilir: true)
           kurucu.yaz(blok, aygit: false)
           blok.kapat
@@ -140,7 +146,7 @@ module Kurulum
       return plan("#{yol}: veri bölümündeki dosyaları #{klasor} klasörüne kopyala") if kuru?
 
       hedefte(aygit, yol, yaz: false) do |blok, kok|
-        birim = Kurulum.veri_birimi(@komut, blok, kok: kok)
+        birim = Kurulum.veri_birimi(@komut, blok, parola: parola_sorucu, kok: kok)
         FileUtils.mkdir_p(klasor)
         adet = 0
         birim.gez do |parcalar, g|
@@ -167,7 +173,7 @@ module Kurulum
       return plan("#{yol}: veri bölümüne kopyala ve geri okuyup karşılaştır") if kuru?
 
       hedefte(aygit, yol, yaz: true) do |blok, kok|
-        birim = Kurulum.veri_birimi(@komut, blok, kok: kok)
+        birim = Kurulum.veri_birimi(@komut, blok, parola: parola_sorucu, kok: kok)
         sigiyor_mu!(birim, girdiler)
         @durum = "Geri yükleme YARIM KALDI: aynı komutu yeniden çalıştırın."
         girdiler.each do |parcalar, kaynak, klasor_mu|
@@ -176,7 +182,7 @@ module Kurulum
         end
         birim.bitir
         blok.bosalt
-        geri_oku(Kurulum.veri_birimi(@komut, blok, kok: kok), girdiler)
+        geri_oku(birim.yeniden_ac, girdiler)
         @durum = "Geri yükleme tamamlanmıştı."
         @ekran.adim("geri yüklendi ve doğrulandı")
       end
@@ -189,9 +195,10 @@ module Kurulum
 
       sorun = 0
       hedefte(aygit, yol, yaz: false) do |blok, kok|
-        kurulu = Kurulu.ac(@komut, blok, kok: kok)
+        kurulu = Kurulu.ac(@komut, blok, parola: parola_sorucu, kok: kok)
         @ekran.tamam("GPT: veri bölümü #{Kurulum.boyut(kurulu.veri_boyu)} (#{ETIKET}), " \
                      "EFI bölümü #{Kurulum.boyut(kurulu.esp_boyu)} (#{ESP_ETIKET})")
+        @ekran.tamam("veri bölümü şifreli (LUKS2), parola doğru") if kurulu.sifreli
         @ekran.tamam("veri bölümü FAT32, #{kurulu.veri.kume_sayisi} küme, " \
                      "#{Kurulum.boyut(kurulu.veri.bos_bayt)} boş")
         sorun += efiyi_denetle(kurulu.esp)
@@ -228,6 +235,48 @@ module Kurulum
     end
 
     private
+
+    def kurucu(yerlesim, efi, veri, parola)
+      Kurucu.new(@komut, @ekran, yerlesim: yerlesim, efi: efi, veri_kaynagi: veri, parola: parola,
+                                 kaynak_parolasi: parola_sorucu)
+    end
+
+    # Seçenek verilmediyse sorar; uçbirim yoksa şifresizdir.
+    def sifreli_mi?
+      sifreli = @s[:sifreli]
+      if sifreli.nil? && !kuru? && @ekran.uctan_uca?
+        cevap = @ekran.sor("\nDosyalarınız parolayla şifrelensin mi? [E/h]").to_s.downcase
+        sifreli = !cevap.start_with?("h")
+      end
+      gereksinimler("cryptsetup") if sifreli
+      sifreli ? true : false
+    end
+
+    def yeni_parola
+      @ekran.yaz("\nParola her açılışta sorulur. UNUTURSANIZ DOSYALAR GERİ GELMEZ; kurtarma yolu yoktur.")
+      @ekran.yaz("AthenaOs açılışta Türkçe Q klavye kullanır.")
+      loop do
+        parola = @ekran.gizli_sor("Yeni parola (en az #{EN_KISA_PAROLA} karakter):")
+        raise Vazgecildi, "vazgeçildi; hiçbir şey yazılmadı." if parola.to_s.empty?
+
+        parola = parola.dup.force_encoding("UTF-8")
+        if !parola.valid_encoding? || parola.length < EN_KISA_PAROLA || parola.bytesize > 500
+          @ekran.uyari("en az #{EN_KISA_PAROLA} karakter olmalı")
+        elsif parola.match?(/[^\x20-\x7eçğıöşüÇĞİÖŞÜ]/)
+          @ekran.uyari("AthenaOs'ta yazılamayan bir karakter var; harf, rakam ve olağan işaretler kullanın")
+        elsif @ekran.gizli_sor("Bir daha:").to_s.dup.force_encoding("UTF-8") != parola
+          @ekran.uyari("iki parola aynı değil")
+        else
+          return parola
+        end
+      end
+    end
+
+    def parola_sorucu
+      lambda do
+        @ekran.gizli_sor("Bellek şifreli. Parola:") || raise(Vazgecildi, "vazgeçildi.")
+      end
+    end
 
     # "/dev/sdb", ona giden bir bağ ya da yalnızca "sdb".
     def cihaz?(yol)
@@ -329,10 +378,10 @@ module Kurulum
       @ekran.sor("Tümünü kullanmak için 'tumu' yazın, yoksa Enter:") == "tumu" ? hepsi : olagan
     end
 
-    def silinecekleri_goster(aygit, yerlesim)
+    def silinecekleri_goster(aygit, yerlesim, sifreli)
       @ekran.baslik("BU BELLEKTEKİ HER ŞEY SİLİNECEK")
       goster(aygit)
-      @ekran.yaz("Yeni hali: #{ETIKET} (FAT32, #{Kurulum.boyut(yerlesim.veri_boyu)}) + " \
+      @ekran.yaz("Yeni hali: #{ETIKET} (#{sifreli ? "ŞİFRELİ, " : ""}FAT32, #{Kurulum.boyut(yerlesim.veri_boyu)}) + " \
                  "#{ESP_ETIKET} (#{Kurulum.boyut(ESP_BOYU)})")
     end
 
@@ -458,20 +507,25 @@ module Kurulum
 
     # Aygıtta bölüm düğümleri, imajda bölümün geçici kopyası denetlenir.
     def fsck(aygit, blok, kurulu)
-      bolumler = [["veri bölümü", VERI_BASI, kurulu.veri_boyu], ["EFI bölümü", kurulu.esp_konumu, kurulu.esp_boyu]]
+      veri_blok, veri_basi = kurulu.veri_blok
+      bolumler = [["veri bölümü", veri_blok, veri_basi, kurulu.veri.dolu_uzunluk],
+                  ["EFI bölümü", blok, kurulu.esp_konumu, kurulu.esp_boyu]]
       Dir.mktmpdir("athena-denetle-", ENV["TMPDIR"] || "/var/tmp") do |dizin|
-        bolumler.each_with_index.count do |(ad, konum, boyu), i|
-          if aygit
+        bolumler.each_with_index.count do |(ad, kaynak, konum, boyu), i|
+          # Şifreli bölümün düğümü okunamaz; çözülmüş geçici kopyası denetlenir.
+          dugumden = aygit && !(kurulu.sifreli && i.zero?)
+          if dugumden
             hedef = aygit.altlar.sort_by { |a| a.ad[/\d+\z/].to_i }[i]&.yol
             raise Hata, "#{aygit.yol}: bölümler henüz görünmüyor; belleği çıkarıp takın." unless hedef
           else
             hedef = File.join(dizin, "bolum#{i}")
-            File.open(hedef, "wb") { |f| f.truncate(boyu) }
+            tam = i.zero? ? kurulu.veri_boyu - (kurulu.sifreli ? LUKS_BASLIK : 0) : boyu
+            File.open(hedef, "wb") { |f| f.truncate(tam) }
             kopya = DosyaBlok.new(hedef, yazilir: true)
-            Kurulum.kopyala(blok, konum, kopya, 0, boyu, seyrek: true)
+            Kurulum.kopyala(kaynak, konum, kopya, 0, boyu, seyrek: true)
             kopya.kapat
           end
-          temiz = @komut.calistir("fsck.fat", "-n", hedef, kok: !aygit.nil?, serbest: true)
+          temiz = @komut.calistir("fsck.fat", "-n", hedef, kok: dugumden ? true : false, serbest: true)
           if temiz
             @ekran.tamam("fsck.fat: #{ad} temiz")
           else
