@@ -1,6 +1,8 @@
 //! PS/2 klavye ve fare. Çözümleme kesmede yapılır, tuşlar halka tampona girer.
 use crate::arch::{inb, outb};
-use core::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, AtomicUsize, Ordering::*};
+use core::sync::atomic::{
+    AtomicBool, AtomicI32, AtomicU8, AtomicU16, AtomicU32, AtomicUsize, Ordering::*,
+};
 
 pub const SHIFT: u32 = 1 << 24;
 pub const CTRL: u32 = 1 << 25;
@@ -21,6 +23,15 @@ const N: usize = 256;
 static BUF: [AtomicU32; N] = [const { AtomicU32::new(0) }; N];
 static HEAD: AtomicUsize = AtomicUsize::new(0);
 static TAIL: AtomicUsize = AtomicUsize::new(0);
+/// KeyEvent kuyruğu: KeyGet'ten bağımsız basma/bırakma olayları (bit 8 = bırakma).
+const EV_N: usize = 512;
+const EV_UP: u16 = 1 << 8;
+static EV_BUF: [AtomicU16; EV_N] = [const { AtomicU16::new(0) }; EV_N];
+static EV_HEAD: AtomicUsize = AtomicUsize::new(0);
+static EV_TAIL: AtomicUsize = AtomicUsize::new(0);
+/// Olay kuyruğuna göre basılı görünen tuşlar (yalnız kesme günceller).
+static EV_DOWN: [AtomicBool; 256] = [const { AtomicBool::new(false) }; 256];
+static EV_DOWN_N: AtomicUsize = AtomicUsize::new(0);
 /// Basılı tuşlar; genişletilmiş kodlar +128.
 static DOWNS: [AtomicBool; 256] = [const { AtomicBool::new(false) }; 256];
 static EXT: AtomicBool = AtomicBool::new(false);
@@ -127,6 +138,28 @@ fn mouse_byte(b: u8) {
     MOUSE_SEEN.store(true, Relaxed);
 }
 
+fn push_event(ix: usize, press: bool, was_down: bool) {
+    let h = EV_HEAD.load(Relaxed);
+    let free = EV_N.saturating_sub(h.wrapping_sub(EV_TAIL.load(Acquire)));
+    let down_n = EV_DOWN_N.load(Relaxed);
+    if press {
+        // Yineleme yeni basma üretmez; basılı her tuşun bırakılması için bir yuva ayrılır.
+        if was_down || EV_DOWN[ix].load(Relaxed) || free < down_n + 2 {
+            return;
+        }
+        EV_DOWN[ix].store(true, Relaxed);
+        EV_DOWN_N.store(down_n + 1, Relaxed);
+        EV_BUF[h % EV_N].store(ix as u16, Relaxed);
+        EV_HEAD.store(h.wrapping_add(1), Release);
+    } else if EV_DOWN[ix].swap(false, Relaxed) {
+        EV_DOWN_N.store(down_n.saturating_sub(1), Relaxed);
+        if free > 0 {
+            EV_BUF[h % EV_N].store(ix as u16 | EV_UP, Relaxed);
+            EV_HEAD.store(h.wrapping_add(1), Release);
+        }
+    }
+}
+
 fn key_byte(b: u8) {
     if b == 0xE0 {
         EXT.store(true, Relaxed);
@@ -139,7 +172,10 @@ fn key_byte(b: u8) {
     let sc = b & 0x7F;
     let ix = sc as usize + if ext { 128 } else { 0 };
     let press = b & 0x80 == 0;
-    DOWNS[ix].store(press, Relaxed);
+    let was_down = DOWNS[ix].swap(press, Relaxed);
+    if sc != 0 {
+        push_event(ix, press, was_down);
+    }
     if !press {
         return;
     }
@@ -203,6 +239,15 @@ pub fn pop() -> Option<u32> {
     let k = BUF[t % N].load(Relaxed);
     TAIL.store(t.wrapping_add(1), Release);
     Some(k)
+}
+pub fn pop_event() -> u16 {
+    let t = EV_TAIL.load(Relaxed);
+    if t == EV_HEAD.load(Acquire) {
+        return 0;
+    }
+    let ev = EV_BUF[t % EV_N].load(Relaxed);
+    EV_TAIL.store(t.wrapping_add(1), Release);
+    ev
 }
 pub fn is_down(sc: usize) -> bool {
     DOWNS.get(sc).is_some_and(|d| d.load(Relaxed))

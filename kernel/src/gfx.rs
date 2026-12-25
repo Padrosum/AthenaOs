@@ -42,9 +42,10 @@ pub struct Gfx {
     pal: [u32; 16],
     scale: usize,
     pub cells: Vec<Cell>,
+    prev_cells: Vec<Option<Cell>>,
+    text_fb: Vec<u8>,
     /// Programların çizdiği katman; metnin üstünde durur.
     pub dc: Vec<u8>,
-    frame: Vec<u8>,
     shown: Vec<u8>,
     line: Vec<u32>,
     /// İmleç hücresi.
@@ -66,8 +67,9 @@ pub fn init(fb: Fb) {
         pal,
         scale,
         cells: vec![Cell { ch: b' ', fg: 1, bg: 15 }; COLS * ROWS],
+        prev_cells: vec![None; COLS * ROWS],
+        text_fb: vec![0; W * H],
         dc: vec![TRANSPARENT; W * H],
-        frame: vec![0; W * H],
         shown: vec![TRANSPARENT; W * H],
         line: vec![0; W * scale],
         cursor: None,
@@ -178,56 +180,276 @@ impl Gfx {
         }
     }
 
-    /// Katmanları birleştirir, yalnız değişen satır parçalarını ekrana yazar.
-    pub fn present(&mut self, blink: bool) {
-        for (i, cell) in self.cells.iter().enumerate() {
-            let (cx, cy) = (i % COLS, i / COLS);
-            let mut c = *cell;
-            if blink && self.cursor == Some((cx, cy)) {
-                (c.fg, c.bg) = (c.bg, c.fg);
-            }
-            for r in 0..8 {
-                let bits = FONT[c.ch as usize * 8 + r];
-                let at = (cy * 8 + r) * W + cx * 8;
-                for (b, px) in self.frame[at..at + 8].iter_mut().enumerate() {
-                    *px = if bits >> b & 1 != 0 { c.fg } else { c.bg };
+    /// Sprite çizer; 0-15 renk, 255 (ve >=16) saydam. flags: bit 0 yatay, bit 1 dikey ayna.
+    pub fn sprite(&mut self, x: i64, y: i64, w: usize, h: usize, pixels: &[u8], flags: i64) {
+        if w == 0 || h == 0 || pixels.len() < w.saturating_mul(h) {
+            return;
+        }
+        let x0 = x.max(0);
+        let x1 = x.saturating_add(w as i64).min(W as i64);
+        let y0 = y.max(0);
+        let y1 = y.saturating_add(h as i64).min(H as i64);
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
+        let flip_x = flags & 1 != 0;
+        let flip_y = flags & 2 != 0;
+        let ox0 = (x0 - x) as usize;
+        let dx0 = x0 as usize;
+        let count = (x1 - x0) as usize;
+        for dy in y0..y1 {
+            let oy = (dy - y) as usize;
+            let sy = if flip_y { h - 1 - oy } else { oy };
+            let src = &pixels[sy * w..(sy + 1) * w];
+            let dst = &mut self.dc[dy as usize * W + dx0..][..count];
+            if flip_x {
+                for (i, out) in dst.iter_mut().enumerate() {
+                    let c = src[w - 1 - (ox0 + i)];
+                    if c < 16 {
+                        *out = c;
+                    }
                 }
-            }
-        }
-        for (f, d) in self.frame.iter_mut().zip(&self.dc) {
-            if *d != TRANSPARENT {
-                *f = *d;
-            }
-        }
-        if kbd::MOUSE_SEEN.load(Relaxed) {
-            let mx = kbd::MOUSE_X.load(Relaxed) as usize;
-            let my = kbd::MOUSE_Y.load(Relaxed) as usize;
-            for (y, row) in ARROW.iter().enumerate() {
-                for (x, p) in row.iter().enumerate() {
-                    if *p != b' ' && mx + x < W && my + y < H {
-                        self.frame[(my + y) * W + mx + x] = if *p == b'1' { 0 } else { 15 };
+            } else {
+                for (out, &c) in dst.iter_mut().zip(&src[ox0..ox0 + count]) {
+                    if c < 16 {
+                        *out = c;
                     }
                 }
             }
         }
+    }
+
+    /// Çizim katmanında aynı renkli bitişik alanı özyinelemesiz doldurur.
+    pub fn fill(&mut self, x: i64, y: i64, c: u8) {
+        if !(0..W as i64).contains(&x) || !(0..H as i64).contains(&y) {
+            return;
+        }
+        let (x, y) = (x as usize, y as usize);
+        let target = self.dc[y * W + x];
+        if target == c {
+            return;
+        }
+        let fill_span = |dc: &mut [u8], sx: usize, sy: usize| -> (usize, usize) {
+            let row = sy * W;
+            let mut lx = sx;
+            while lx > 0 && dc[row + lx - 1] == target {
+                lx -= 1;
+            }
+            let mut rx = sx;
+            while rx + 1 < W && dc[row + rx + 1] == target {
+                rx += 1;
+            }
+            dc[row + lx..=row + rx].fill(c);
+            (lx, rx)
+        };
+        // Her şerit yığına girmeden boyandığı için en çok ~W*H/4 şerit birikebilir.
+        let (lx, rx) = fill_span(&mut self.dc, x, y);
+        let mut stack = Vec::with_capacity(256);
+        stack.push((y as u16, lx as u16, rx as u16));
+        while let Some((sy, lx, rx)) = stack.pop() {
+            let (sy, lx, rx) = (sy as usize, lx as usize, rx as usize);
+            let mut scan = |ny: usize| {
+                let row = ny * W;
+                let mut px = lx;
+                while px <= rx {
+                    if self.dc[row + px] == target {
+                        let (nlx, nrx) = fill_span(&mut self.dc, px, ny);
+                        stack.push((ny as u16, nlx as u16, nrx as u16));
+                        px = nrx + 1;
+                    } else {
+                        px += 1;
+                    }
+                }
+            };
+            if sy > 0 {
+                scan(sy - 1);
+            }
+            if sy + 1 < H {
+                scan(sy + 1);
+            }
+        }
+    }
+
+    /// Çizim katmanını kaydırır; açılan alan saydam olur.
+    pub fn scroll(&mut self, dx: i64, dy: i64) {
+        if dx == 0 && dy == 0 {
+            return;
+        }
+        if dx <= -(W as i64) || dx >= W as i64 || dy <= -(H as i64) || dy >= H as i64 {
+            self.dc.fill(TRANSPARENT);
+            return;
+        }
+        let shift_row = |dc: &mut [u8], src_y: usize, dst_y: usize| {
+            let (sr, dr) = (src_y * W, dst_y * W);
+            if dx >= 0 {
+                let ux = dx as usize;
+                dc.copy_within(sr..sr + W - ux, dr + ux);
+                dc[dr..dr + ux].fill(TRANSPARENT);
+            } else {
+                let ux = (-dx) as usize;
+                dc.copy_within(sr + ux..sr + W, dr);
+                dc[dr + W - ux..dr + W].fill(TRANSPARENT);
+            }
+        };
+        if dy >= 0 {
+            let uy = dy as usize;
+            for dst_y in (uy..H).rev() {
+                shift_row(&mut self.dc, dst_y - uy, dst_y);
+            }
+            self.dc[..uy * W].fill(TRANSPARENT);
+        } else {
+            let uy = (-dy) as usize;
+            for dst_y in 0..H - uy {
+                shift_row(&mut self.dc, dst_y + uy, dst_y);
+            }
+            self.dc[(H - uy) * W..].fill(TRANSPARENT);
+        }
+    }
+
+    /// Çizim katmanındaki piksel rengini döndürür; saydam veya ekran dışıysa -1.
+    pub fn peek(&self, x: i64, y: i64) -> i64 {
+        if (0..W as i64).contains(&x) && (0..H as i64).contains(&y) {
+            let c = self.dc[y as usize * W + x as usize];
+            if c < 16 {
+                return c as i64;
+            }
+        }
+        -1
+    }
+
+    /// Katmanları birleştirir, yalnız değişen hücre ve pikselleri ekrana yazar.
+    pub fn present(&mut self, blink: bool) {
+        for cy in 0..ROWS {
+            let base = cy * COLS;
+            for cx in 0..COLS {
+                let i = base + cx;
+                let mut c = self.cells[i];
+                if blink && self.cursor == Some((cx, cy)) {
+                    (c.fg, c.bg) = (c.bg, c.fg);
+                }
+                if self.prev_cells[i] != Some(c) {
+                    self.prev_cells[i] = Some(c);
+                    let g = &FONT[c.ch as usize * 8..][..8];
+                    for r in 0..8 {
+                        let bits = g[r];
+                        let at = (cy * 8 + r) * W + cx * 8;
+                        for (b, px) in self.text_fb[at..at + 8].iter_mut().enumerate() {
+                            *px = if bits >> b & 1 != 0 { c.fg } else { c.bg };
+                        }
+                    }
+                }
+            }
+        }
+        const ALL_TR: u64 = u64::from_ne_bytes([TRANSPARENT; 8]);
+        const ONES: u64 = 0x0101_0101_0101_0101;
+        const HIGHS: u64 = 0x8080_8080_8080_8080;
+
+        let mouse = kbd::MOUSE_SEEN.load(Relaxed).then(|| {
+            (kbd::MOUSE_X.load(Relaxed) as usize, kbd::MOUSE_Y.load(Relaxed) as usize)
+        });
         let s = self.scale;
         let (ox, oy) = (self.fb.w.saturating_sub(W * s) / 2, self.fb.h.saturating_sub(H * s) / 2);
+        let max_x = W.min(self.fb.w / s);
+        let mut row = [0u8; W];
+
         for y in 0..H.min(self.fb.h) {
-            let (new, old) = (&self.frame[y * W..][..W], &mut self.shown[y * W..][..W]);
-            let Some(a) = new.iter().zip(old.iter()).position(|(n, o)| n != o) else { continue };
-            let b = W - new.iter().rev().zip(old.iter().rev()).position(|(n, o)| n != o).unwrap();
-            old[a..b].copy_from_slice(&new[a..b]);
-            let b = b.min(self.fb.w / s);
-            if a >= b {
+            let row_off = y * W;
+            let dc_row = &self.dc[row_off..row_off + W];
+            let txt_row = &self.text_fb[row_off..row_off + W];
+            let old = &mut self.shown[row_off..row_off + W];
+            let on_mouse = mouse.is_some_and(|(_, my)| y >= my && y < my + ARROW.len());
+            let mut dirty = on_mouse;
+            for c in 0..W / 8 {
+                let off = c * 8;
+                let d = u64::from_ne_bytes(dc_row[off..off + 8].try_into().unwrap());
+                let merged = if d == ALL_TR {
+                    u64::from_ne_bytes(txt_row[off..off + 8].try_into().unwrap())
+                } else {
+                    let inv = !d;
+                    if inv.wrapping_sub(ONES) & !inv & HIGHS == 0 {
+                        d
+                    } else {
+                        let mut b = [0u8; 8];
+                        for k in 0..8 {
+                            let p = dc_row[off + k];
+                            b[k] = if p != TRANSPARENT { p } else { txt_row[off + k] };
+                        }
+                        u64::from_ne_bytes(b)
+                    }
+                };
+                row[off..off + 8].copy_from_slice(&merged.to_ne_bytes());
+                let o = u64::from_ne_bytes(old[off..off + 8].try_into().unwrap());
+                if merged != o {
+                    dirty = true;
+                }
+            }
+            if !dirty {
                 continue;
             }
-            for x in a..b {
-                self.line[(x - a) * s..][..s].fill(self.pal[new[x] as usize & 15]);
+            if let Some((mx, my)) = mouse
+                && y >= my
+                && y < my + ARROW.len()
+            {
+                for (dx, &p) in ARROW[y - my].iter().enumerate() {
+                    if p != b' ' && mx + dx < W {
+                        row[mx + dx] = if p == b'1' { 0 } else { 15 };
+                    }
+                }
             }
-            for k in 0..s {
-                unsafe {
-                    let dst = self.fb.base.add((oy + y * s + k) * self.fb.stride + ox + a * s);
-                    core::ptr::copy_nonoverlapping(self.line.as_ptr(), dst, (b - a) * s);
+            let mut x = 0;
+            while x < W {
+                while x + 8 <= W && row[x..x + 8] == old[x..x + 8] {
+                    x += 8;
+                }
+                while x < W && row[x] == old[x] {
+                    x += 1;
+                }
+                if x >= W {
+                    break;
+                }
+                let a = x;
+                let mut b = x + 1;
+                let mut same = 0;
+                x += 1;
+                while x < W && same < 16 {
+                    if row[x] != old[x] {
+                        b = x + 1;
+                        same = 0;
+                    } else {
+                        same += 1;
+                    }
+                    x += 1;
+                }
+                old[a..b].copy_from_slice(&row[a..b]);
+                let b = b.min(max_x);
+                if a >= b {
+                    continue;
+                }
+                let n = b - a;
+                match s {
+                    1 => {
+                        for (dst, &px) in self.line[..n].iter_mut().zip(&row[a..b]) {
+                            *dst = self.pal[px as usize & 15];
+                        }
+                    }
+                    2 => {
+                        for (pair, &px) in self.line[..n * 2].chunks_exact_mut(2).zip(&row[a..b]) {
+                            let c = self.pal[px as usize & 15];
+                            pair[0] = c;
+                            pair[1] = c;
+                        }
+                    }
+                    _ => {
+                        for (i, &px) in row[a..b].iter().enumerate() {
+                            self.line[i * s..][..s].fill(self.pal[px as usize & 15]);
+                        }
+                    }
+                }
+                for k in 0..s {
+                    unsafe {
+                        let dst = self.fb.base.add((oy + y * s + k) * self.fb.stride + ox + a * s);
+                        core::ptr::copy_nonoverlapping(self.line.as_ptr(), dst, n * s);
+                    }
                 }
             }
         }
