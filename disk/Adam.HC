@@ -98,6 +98,38 @@ I64 Spawn(U8 *src = "", U8 *title = "") { return WinOpen(src, title); }
 // Kendi penceresinde açılır; adsız çağrı /Home/Adsiz.HC dosyasını açar.
 U0 Ed(U8 *file = "") { EdOpen(file); }
 
+// Web tarayıcısını kendi penceresinde açar; adres verilmezse başlangıç sayfası açılır.
+I64 Web(U8 *url = "")
+{
+  if (!url || !*url)
+    return WinOpen("#include \"/Demo/Tarayici.HC\"", "Tarayıcı");
+  I64 i, n = StrLen(url);
+  U8 *src = MAlloc(n * 2 + 96);
+  U8 *bas = "U8 *TrIlkUrl = \"";
+  U8 *son = "\";\n#include \"/Demo/Tarayici.HC\"";
+  I64 p = StrLen(bas);
+  MemCpy(src, bas, p);
+  for (i = 0; i < n; i++) {
+    U8 c = url[i];
+    if (c >= 0x20 && c != 0x7F) {
+      if (c == '\\' || c == '"') {
+        src[p++] = '\\';
+        src[p++] = c;
+      } else if (c == '$') {
+        src[p++] = '$';
+        src[p++] = '$';
+      } else {
+        src[p++] = c;
+      }
+    }
+  }
+  I64 sl = StrLen(son);
+  MemCpy(src + p, son, sl + 1);
+  I64 id = WinOpen(src, "Tarayıcı");
+  Free(src);
+  return id;
+}
+
 // TempleOS diskindeki dosyaları kopyalar; diske yazmaz.
 U0 RedSea(U8 *dir = "/TempleOS") { "%d dosya %s klasörüne kopyalandı.\n", RsCopy(dir), dir; }
 
