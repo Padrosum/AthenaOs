@@ -10,6 +10,26 @@ pub struct Region {
     pub len: u64,
 }
 
+/// UEFI'nin açılış bölümü için verdiği kimlik.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Id {
+    /// MBR'deki disk imzası.
+    Mbr([u8; 4]),
+    /// GPT'deki bölümün kendi GUID'i, diskteki bayt sırasıyla.
+    Gpt([u8; 16]),
+}
+
+/// Kimlik bu diske mi ait?
+pub fn has<D: BlockDev>(dev: &mut D, id: &Id) -> bool {
+    match id {
+        Id::Mbr(sign) => {
+            let mut mbr = [0u8; SECTOR];
+            dev.sectors() > 0 && dev.read(0, &mut mbr).is_ok() && signed(&mbr) && mbr[440..444] == *sign
+        }
+        Id::Gpt(guid) => gpt(dev).is_ok_and(|l| l.iter().any(|(_, g)| g == guid)),
+    }
+}
+
 /// Toplam EBR sayısının üst sınırı.
 const MAX_EBR: usize = 128;
 /// GPT giriş sayısının üst sınırı (olağan değer 128).
@@ -41,7 +61,7 @@ pub fn scan<D: BlockDev>(dev: &mut D) -> Result<Vec<Region>> {
     }
     // Koruyucu kayıt varsa MBR girişleri hiçbir koşulda döndürülmez.
     if entries(&mbr).any(|e| e.kind == 0xEE) {
-        return gpt(dev);
+        return Ok(gpt(dev)?.into_iter().map(|(r, _)| r).collect());
     }
     let mut seen = Vec::new();
     for e in entries(&mbr) {
@@ -139,9 +159,11 @@ fn logicals<D: BlockDev>(
     Ok(())
 }
 
-/// Birincil başlık bozuksa son sektördeki yedeği dener. İkisi de bozuksa liste boştur.
-fn gpt<D: BlockDev>(dev: &mut D) -> Result<Vec<Region>> {
-    let last = dev.sectors() - 1;
+type Gpt = Vec<(Region, [u8; 16])>;
+
+/// Alanlar ve kimlikleri. Birincil başlık bozuksa son sektördeki yedeği dener. İkisi de bozuksa liste boştur.
+fn gpt<D: BlockDev>(dev: &mut D) -> Result<Gpt> {
+    let last = dev.sectors().saturating_sub(1);
     let primary = gpt_at(dev, 1);
     if let Ok(Some(list)) = primary {
         return Ok(list);
@@ -154,7 +176,7 @@ fn gpt<D: BlockDev>(dev: &mut D) -> Result<Vec<Region>> {
 }
 
 /// `lba`'daki başlık ve giriş dizisi sağlamsa alanları döndürür.
-fn gpt_at<D: BlockDev>(dev: &mut D, lba: u64) -> Result<Option<Vec<Region>>> {
+fn gpt_at<D: BlockDev>(dev: &mut D, lba: u64) -> Result<Option<Gpt>> {
     let total = dev.sectors();
     if lba == 0 || lba >= total {
         return Ok(None);
@@ -184,7 +206,7 @@ fn gpt_at<D: BlockDev>(dev: &mut D, lba: u64) -> Result<Option<Vec<Region>>> {
         return Ok(None);
     }
 
-    let mut out = Vec::new();
+    let (mut out, mut one) = (Vec::new(), Vec::new());
     let mut crc = !0;
     for at in first..first + sectors {
         let mut s = [0u8; SECTOR];
@@ -198,7 +220,9 @@ fn gpt_at<D: BlockDev>(dev: &mut D, lba: u64) -> Result<Option<Vec<Region>>> {
             }
             let (from, to) = (le64(e, 32), le64(e, 40)); // son sektör dahil
             if let Some(span) = to.checked_sub(from) {
-                push(&mut out, total, from, span.saturating_add(1));
+                push(&mut one, total, from, span.saturating_add(1));
+                let id = core::array::from_fn(|i| e[16 + i]);
+                out.extend(one.drain(..).map(|r| (r, id)));
             }
         }
     }
@@ -411,6 +435,17 @@ mod tests {
         gpt_entry(&mut d, 0, 40, 47);
         header(&mut d, 1, 2, 128, 128);
         d
+    }
+
+    #[test]
+    fn boot_disk_is_recognised() {
+        let mut d = small_gpt();
+        put(&mut d, 2 * SECTOR + 16, &[7; 16]);
+        header(&mut d, 1, 2, 128, 128);
+        assert!(has(&mut d, &Id::Gpt([7; 16])) && !has(&mut d, &Id::Gpt([8; 16])));
+        put(&mut d, 440, &[1, 2, 3, 4]);
+        assert!(has(&mut d, &Id::Mbr([1, 2, 3, 4])) && !has(&mut d, &Id::Mbr([0; 4])));
+        assert!(!has(&mut blank(0), &Id::Gpt([7; 16])));
     }
 
     #[test]

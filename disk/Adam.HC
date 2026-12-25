@@ -153,7 +153,7 @@ U0 HelpText()
   "$FG,18$HolyP$FG$  yazdığın öteki her satır derlenip çalışır\n";
   "  \"Merhaba %%d\\n\", 6*7;       #include \"Yilan.HC\"\n\n";
   "$FG,19$Dosya$FG$    Tree;  Find(\"*.HC\");  Write(d,yazı);  Append(d,yazı);  Cp(d,d2);\n";
-  "         Mv(d,d2);  Hex(d);  DskInfo;  Sync;  RedSea;\n";
+  "         Mv(d,d2);  Hex(d);  DskInfo;  Sync;  RedSea;  FileReset(d);\n";
   "$FG,19$Sistem$FG$   Ver;  Date;  Uptime;  Mem;  History;  Color(15,1);  Reboot;\n";
   "$FG,19$Pencere$FG$  Spawn(komut);  WinTitle(ad);  WinMax(1);  TaskRep;  Kill(no);\n";
   "$FG,19$Müzik$FG$    Play(\"4qCDEFGAB5C\");  Tempo(150);  PlayWait;  PlayStop;  Mute(1);\n";

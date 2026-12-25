@@ -153,6 +153,17 @@ host! {
     "ScrScale", 0, |_, _| Ok(I64(gfx::get().scale as i64));
     "DskUsed", 0, |_, _| Ok(I64(hstd::fs::used() as i64));
     "DskInfo", 0, |_, _| { disk::print_info(); Ok(Nil) };
+    "SysDiff", 0, |_, _| Ok(I64(hstd::fs::changed() as i64));
+    "FileReset", 1, |vm: &mut Vm, a: &[Value]| {
+        let path = text(vm, a, 0);
+        // Boş yol bütün sistemi geri alırdı; o açıkça "/" yazılınca olur.
+        let r = if path.is_empty() { Err(hstd::io::Error::NotFound) } else { hstd::fs::reset(&path) };
+        r.map(|_| Nil).map_err(|e| Error::msg(match e {
+            hstd::io::Error::NotFound => format!("FileReset: sistemle gelen bir yol değil: {path}"),
+            hstd::io::Error::NoMem | hstd::io::Error::Disk => format!("FileReset: {path}: {e}"),
+            _ => format!("FileReset: bu adla başka bir dosya ya da klasör var, önce onu silin: {path}"),
+        }))
+    };
     "Sync", 0, |_, _| match hstd::kalici::sync(true) {
         0 => Ok(Nil),
         n => Err(Error::msg(alloc::format!("{n} dosya diske yazılamadı"))),

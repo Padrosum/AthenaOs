@@ -341,11 +341,19 @@ def icerik(r, part, yol, want):
 
 
 @contextlib.contextmanager
-def makine(r, name, *diskler, ek=()):
-    """Grubun içinde bir açılış; hatası gruba yazılır, sonraki senaryo yine çalışır."""
+def makine(r, name, *diskler, ek=(), dene=1):
+    """Grubun içinde bir açılış; hatası gruba yazılır, sonraki senaryo yine çalışır.
+    `dene`: OVMF, USB'den açarken dört seferde bir çekirdeğe gelmeden takılıyor (systemd-boot ile de)."""
     vm = Vm.__new__(Vm)
     try:
-        vm.__init__(name, diskler, ek)
+        for kalan in reversed(range(dene)):
+            try:
+                vm.__init__(name, diskler, ek)
+                break
+            except AssertionError:
+                if not kalan or "AthenaOs" in vm.out():
+                    raise
+                vm.close()
         yield vm
     except Exception as e:
         vm.fails += 1
@@ -432,6 +440,132 @@ def kalici(r):
             vm.case("başka diskin dosyası görünmüyor", 'Type("/Home/benim.txt");', "Dosya yok")
             kapat(vm)
         r.denetle("başka etiketli disk bayt bayt aynı", ozet(img) == once, "imaj değişmiş")
+
+
+def sistem(r):
+    """/Home dışındaki değişiklikler, FileReset, bozuk Adam.HC, eski disk ve birden çok disk."""
+    yok = ["Yazılamadı", "Silinemedi", "Taşınamadı", "Kopyalanamadı", "error"]
+    demo = (ROOT / "disk/Demo/Fib.HC").read_text()
+    with tempfile.TemporaryDirectory(prefix="rt-sistem-") as d:
+        d = pathlib.Path(d)
+
+        # 1) Yalnız /Home dosyaları olan eski disk; bağlamak hiçbir şey yazmaz.
+        img = d / "home.img"
+        part = yeni_disk(img)
+        assert linux("mlabel", "-i", part, "::RUSTTEMPLE").returncode == 0
+        assert linux("mcopy", "-i", part, "-", "::eski.txt", girdi="eski").returncode == 0
+        once = ozet(img)
+        with makine(r, "sistem-eski", img) as vm:
+            vm.case("eski dosya duruyor", 'Type("/Home/eski.txt"); "fark=%d\\n", SysDiff;', "eski\n", "fark=0\n")
+            kapat(vm)
+        r.denetle("değişiklik yoksa disk aynı", ozet(img) == once, "imaj değişmiş")
+
+        # 2) Değiştir, sil, taşı, yeni klasör; Linux'tan denetle.
+        with makine(r, "sistem-yaz", img) as vm:
+            vm.case("değiştir", 'Append("/demo/fib.hc","// benim\\n");', no=yok)
+            vm.case("sil", 'Rm("/Doc/Terry.DD");', no=yok)
+            vm.case("taşı", 'Mv("/Lib","/Kitap");', no=yok)
+            vm.case("yeni klasör", 'MkDir("/Yeni"); Write("/Yeni/a.txt","ağaç");', no=yok)
+            vm.case("ayrılmış ad", '"r=%d\\n", MkDir("/Home/sistem");', "r=-1\n")
+            vm.case("fark", '"fark=%d\\n", SysDiff;', "fark=5\n")
+            vm.case("yanlış geri alma", 'FileReset("/Yeni/a.txt");', "sistemle gelen bir yol değil")
+            vm.case("boş yol", 'FileReset("");', "sistemle gelen bir yol değil")
+            vm.q.kill()
+            vm.q.wait()
+        fsck(r, "öldürme sonrası fsck", img)
+        icerik(r, part, "Sistem/Demo/Fib.HC", demo + "// benim\n")
+        icerik(r, part, "Sistem/Yeni/a.txt", "ağaç")
+        icerik(r, part, "Sistem/Kitap/Ses.HC", (ROOT / "disk/Lib/Ses.HC").read_text())
+        c = linux("mtype", "-i", part, "::Sistem/.athenaos")
+        r.denetle("silinenler listesi", c.stdout.split("\n")[1:] == ["/Doc/Terry.DD", "/Lib", "/Lib/Ses.HC", ""], c.stdout)
+
+        # 3) Yeniden açılış. Lib taşındığı için Adam.HC yüklenemez; kabuk yine çalışır.
+        with makine(r, "sistem-oku", img) as vm:
+            r.denetle("Adam.HC uyarısı", "FileReset" in vm.out(), vm.out()[-600:])
+            vm.case("geri taşı", 'Move("/Kitap","/Lib");', no=yok)
+            vm.case("Adam.HC yeniden", '#include "/Adam.HC"', no=["error"])
+            vm.case("değişen", 'Type("/Demo/Fib.HC");', "// benim\n")
+            vm.case("silinen", 'Type("/Doc/Terry.DD");', "Dosya yok")
+            vm.case("yeni", 'Type("/Yeni/a.txt");', "ağaç\n")
+            vm.case("Sistem görünmez", 'Ls("/Home");', "eski.txt", no=["Sistem"])
+            vm.case("geri al", 'FileReset("/Demo"); FileReset("/doc/terry.dd"); "fark=%d\\n", SysDiff;', "fark=1\n")
+            vm.case("Adam.HC bozuldu", 'Write("/Adam.HC","bozuk((");', no=yok)
+            kapat(vm)
+        c = linux("mdir", "-i", part, "-b", "-/", "::Sistem")
+        r.denetle("geri alınanın kopyası kalmaz", "Fib" not in c.stdout and "Kitap" not in c.stdout and "Adam.HC" in c.stdout, c.stdout)
+
+        # 4) Bozuk Adam.HC kilitlemez; F5 ve Ayarlar da çalışır.
+        with makine(r, "sistem-bozuk", img) as vm:
+            r.denetle("ne yapılacağı yazıyor", 'FileReset("/Adam.HC")' in vm.out(), vm.out()[-600:])
+            vm.case("program yaz", 'FileWrite("/Home/p.HC","\\"cali%d\\\\n\\",7*6;",15);', no=["error"])
+            bas = len(vm.out())
+            vm.type('EdOpen("/Home/p.HC");\n')
+            time.sleep(1)
+            tus(vm, "f5")
+            vm.wait("cali42", bas)
+            vm.shot("s1-f5-bozuk-adam")
+            tus(vm, "esc")
+            time.sleep(0.5)
+            tus(vm, "esc")
+            time.sleep(0.5)
+            vm.case("geri al", 'FileReset("/Adam.HC");', no=["error"])
+            vm.case("Adam.HC yeniden", '#include "/Adam.HC"', no=["error"])
+            vm.case("komutlar döndü", 'Rm("/Adam.HC");', no=yok)
+            kapat(vm)
+        with makine(r, "sistem-silinmis", img) as vm:
+            r.denetle("silinmiş Adam.HC", 'FileReset("/Adam.HC")' in vm.out(), vm.out()[-600:])
+            vm.case("geri al", 'FileReset("/Adam.HC");', no=["error"])
+            vm.case("Ayarlar bozuldu", 'FileWrite("/Ayarlar.HC","((",2);', no=["error"])
+            bas = len(vm.out())
+            vm.type("CfgOpen;\n")
+            vm.wait("Bir sistem dosyası", bas)
+            tus(vm, "esc")
+            time.sleep(0.5)
+            vm.case("Ayarlar geri", 'FileReset("/Ayarlar.HC"); "fark=%d\\n", SysDiff;', "fark=1\n")
+            kapat(vm)
+
+        # 5) Sürüm güncellemesi: eski sürümden kalan kopya, silinmiş ama artık olmayan dosya,
+        #    yeni sürümde klasör olan yolda kullanıcının dosyası.
+        assert linux("mdeltree", "-i", part, "::Sistem").returncode == 0
+        assert linux("mmd", "-i", part, "::Sistem", "::Sistem/Demo", "::Sistem/doc").returncode == 0
+        for yol, veri in ((".athenaos", "not\n/Eski.HC\n/Demo\n/Doc/Ses.DD\n"), ("Demo/Fib.HC", "eskisi"), ("doc/Kabuk.DD", "benimki"), ("Lib", "dosya")):
+            c = linux("mcopy", "-i", part, "-", f"::Sistem/{yol}", girdi=veri)
+            assert c.returncode == 0, c.stderr
+        with makine(r, "sistem-guncel", img) as vm:
+            vm.case("kullanıcınınki kalır", '"%s %s %s\\n", FileRead("/Demo/Fib.HC"), FileRead("/Doc/Kabuk.DD"), FileRead("/Lib");', "eskisi benimki dosya\n")
+            vm.case("değişmeyen yenilenir, silinen dönmez", '"%d %d %d\\n", FileExists("/Demo/Yilan.HC"), FileExists("/Doc/Home.DD"), FileExists("/Doc/Ses.DD");', "1 1 0\n")
+            vm.case("tür çakışması", 'FileReset("/Lib");', "önce onu silin")
+            vm.case("çöz", 'Del("/Lib"); FileReset("/Lib");', no=["error"])
+            vm.case("Adam.HC yeniden", '#include "/Adam.HC"', no=["error"])
+            kapat(vm)
+        fsck(r, "güncelleme sonrası fsck", img)
+
+        # 6) Kurulum aracının düzeni (1: ATHENAOS, 2: EFI) ve önünde başka bir ATHENAOS diski.
+        usb = d / "usb.img"
+        with open(usb, "wb") as f:
+            f.truncate(200 << 20)
+        c = linux("sfdisk", "-q", str(usb), girdi="label: gpt\nstart=2048,size=80M\nstart=167936,size=80M,type=uefi\n")
+        assert c.returncode == 0, c.stderr
+        for bas, ad in ((2048, "ATHENAOS"), (167936, "ATHENA_EFI")):
+            c = linux("mkfs.fat", "-F32", "-n", ad, "--offset", str(bas), str(usb), "81920")
+            assert c.returncode == 0, c.stderr
+        efi = ROOT / "target/x86_64-unknown-uefi/release/athenaos.efi"
+        assert linux("mmd", "-i", f"{usb}@@82M", "::EFI", "::EFI/BOOT").returncode == 0
+        assert linux("mcopy", "-i", f"{usb}@@82M", str(efi), "::EFI/BOOT/BOOTX64.EFI").returncode == 0
+        baska = d / "baska.img"
+        yeni_disk(baska)
+        once = ozet(baska)
+        ek = ("-device", "qemu-xhci", "-drive", f"if=none,id=u,format=raw,file={usb}", "-device", "usb-storage,drive=u,bootindex=0")
+        with makine(r, "sistem-usb", baska, ek=ek, dene=5) as vm:
+            r.denetle("disk seçimi sessiz", "Birden çok" not in vm.out(), vm.out()[-600:])
+            vm.case("USB'ye yaz", 'Write("/Demo/usb.txt","usb");', no=yok)
+            kapat(vm)
+        icerik(r, f"{usb}@@1M", "Sistem/Demo/usb.txt", "usb")
+        r.denetle("öteki ATHENAOS diski aynı", ozet(baska) == once, "imaj değişmiş")
+        ikinci = d / "ikinci.img"
+        yeni_disk(ikinci)
+        with makine(r, "sistem-iki", baska, ikinci) as vm:
+            r.denetle("belirsiz seçim bildirilir", "Birden çok ATHENAOS" in vm.out(), vm.out()[-600:])
 
 
 def oyun(vm):
@@ -1781,7 +1915,7 @@ def ders_parca(r, d, kodlar, oyun_da):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, diskler, usb, ders, ekran, bellek, ayarlar)
+    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, bellek, ayarlar)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -1797,7 +1931,7 @@ def run(name, fn):
 
 
 # Her grup ayrı makinede ve aynı anda; "acilis" kopyaları açılışın kararlılığını yoklar.
-jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses), ("kalici", kalici), ("oyun", oyun), ("motor", motor), ("editor", editor), ("pencere", pencere), ("pencere2", pencere2), ("redsea", redsea)]
+jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses), ("kalici", kalici), ("sistem", sistem), ("oyun", oyun), ("motor", motor), ("editor", editor), ("pencere", pencere), ("pencere2", pencere2), ("redsea", redsea)]
 jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("bellek", bellek)]

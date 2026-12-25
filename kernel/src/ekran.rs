@@ -17,7 +17,7 @@ struct EdidActive {
 
 /// Yalnız bakmak için açar: tekeline alsaydık ürün yazılımının konsolu kapanır, "ekran yok" iletisi
 /// görünmezdi. Geri kapatılmaz: `uefi` bunu yaparken ürün yazılımının cevabına göre panikler.
-fn open<P: ProtocolPointer + ?Sized>(handle: Handle) -> Option<ManuallyDrop<ScopedProtocol<P>>> {
+pub fn open<P: ProtocolPointer + ?Sized>(handle: Handle) -> Option<ManuallyDrop<ScopedProtocol<P>>> {
     let params = OpenProtocolParams { handle, agent: boot::image_handle(), controller: None };
     let p = unsafe { boot::open_protocol(params, OpenProtocolAttributes::GetProtocol) };
     p.ok().map(ManuallyDrop::new)

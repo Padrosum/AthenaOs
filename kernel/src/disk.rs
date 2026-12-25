@@ -1,9 +1,10 @@
-//! Kalıcı disk: FAT32 birimini bulur ve `/Home` olarak bağlar (bkz. `hstd::kalici`).
+//! Kalıcı disk: FAT32 birimini bulur ve bağlar; `/Home` ve sistemdeki her değişiklik oradadır
+//! (bkz. `hstd::kalici`).
 //!
 //! Yalnız etiketi tam olarak `ATHENAOS` (ya da eski `RUSTTEMPLE`) olan birime yazılır; ötekiler yalnız okunur, çünkü
 //! kullanıcının gerçek diskleri takılı olabilir.
 use crate::global::Global;
-use crate::{ahci, con, gorev, heap, nvme, pencere, usbdisk, virtio};
+use crate::{ahci, con, ekran, gorev, heap, nvme, pencere, usbdisk, virtio};
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::String;
@@ -14,6 +15,10 @@ use fat::Fat;
 use holyp::{Error, Result};
 use hstd::{fs, kalici};
 use redsea::RedSea;
+use uefi::boot::image_handle;
+use uefi::proto::device_path::media::{HardDrive, PartitionSignature};
+use uefi::proto::device_path::DevicePath;
+use uefi::proto::loaded_image::LoadedImage;
 
 /// İkincisi projenin eski adı; o adla kurulan diskler de açılır.
 const LABELS: [&str; 2] = ["ATHENAOS", "RUSTTEMPLE"];
@@ -47,7 +52,7 @@ fn red(s: &str) {
     con::print_raw("\n");
 }
 
-/// `/Home` olmayan diskler; yalnız [`ReadOnly`] üzerinden okunur. Sürücüler bir kez kurulur:
+/// Kalıcı disk olmayanlar; yalnız [`ReadOnly`] üzerinden okunur. Sürücüler bir kez kurulur:
 /// yeniden aramak, bağlı diskin denetleyicisini sıfırlardı.
 static REST: Global<Vec<Box<dyn BlockDev>>> = Global::new(Vec::new());
 
@@ -56,40 +61,63 @@ fn all() -> impl Iterator<Item = Box<dyn BlockDev>> {
     v.chain(ahci::find()).chain(nvme::find()).chain(usbdisk::find())
 }
 
-/// İlk `ATHENAOS` birimini bağlar. Disk yoksa sessizdir.
-pub fn init() {
-    let mut devs = all();
-    while let Some(mut dev) = devs.next() {
-        for r in bolum::scan(&mut dev).unwrap_or_default() {
-            match Fat::mount(Part {
-                dev: ReadOnly(&mut dev),
-                start: r.start,
-                len: r.len,
-            }) {
-                Ok(f) if LABELS.contains(&f.label()) => {}
-                Err(fat::Error::Corrupt) => {
-                    red("Bozuk bir FAT32 birimi atlandı.");
-                    continue;
-                }
-                _ => continue,
-            }
-            let limit = heap::HEAP.total() / 2;
-            let done = Fat::mount(Part {
-                dev,
-                start: r.start,
-                len: r.len,
-            })
-            .and_then(|f| kalici::mount(f, limit, red));
-            match done {
-                Ok(()) => print_info(),
-                Err(e) => red(&format!(
-                    "/Home diski bağlanmadı: {e}. Dosyalar RAM'de kalacak."
-                )),
-            }
-            REST.get().extend(devs);
-            return;
+/// Sistemin açıldığı bölümün kimliği.
+static BOOT: Global<Option<bolum::Id>> = Global::new(None);
+
+/// ExitBootServices'ten önce çağrılır. CD'den ya da bölümsüz diskten açılınca kimlik yoktur.
+pub fn find_boot() {
+    let id = || {
+        let from = ekran::open::<LoadedImage>(image_handle())?.device()?;
+        let path = ekran::open::<DevicePath>(from)?;
+        let disk = path.node_iter().find_map(|n| <&HardDrive>::try_from(n).ok())?;
+        match disk.partition_signature() {
+            PartitionSignature::Mbr(s) if s != [0; 4] => Some(bolum::Id::Mbr(s)),
+            PartitionSignature::Guid(g) => Some(bolum::Id::Gpt(g.to_bytes())),
+            _ => None,
         }
-        REST.get().push(dev);
+    };
+    *BOOT.get() = id();
+}
+
+/// Diskteki ilk `ATHENAOS` bölümü.
+fn ours(dev: &mut Box<dyn BlockDev>) -> Option<bolum::Region> {
+    bolum::scan(dev).unwrap_or_default().into_iter().find(|r| {
+        match Fat::mount(Part { dev: ReadOnly(dev), start: r.start, len: r.len }) {
+            Ok(f) => LABELS.contains(&f.label()),
+            Err(e) => {
+                if e == fat::Error::Corrupt {
+                    red("Bozuk bir FAT32 birimi atlandı.");
+                }
+                false
+            }
+        }
+    })
+}
+
+/// `ATHENAOS` birimini bağlar; birden çoksa sistemin açıldığı disktekini, o yoksa ilkini.
+/// Disk yoksa sessizdir.
+pub fn init() {
+    let mut devs: Vec<_> = all().collect();
+    let found: Vec<_> =
+        devs.iter_mut().enumerate().filter_map(|(i, d)| Some((i, ours(d)?))).collect();
+    let boot = BOOT.get().as_ref();
+    let own = found.iter().find(|(i, _)| boot.is_some_and(|b| bolum::has(&mut devs[*i], b)));
+    if own.is_none() && found.len() > 1 {
+        red("Birden çok ATHENAOS diski takılı; ilk bulunan kullanılıyor.");
+    }
+    let Some((i, r)) = own.or(found.first()).copied() else {
+        *REST.get() = devs;
+        return;
+    };
+    let dev = devs.remove(i);
+    *REST.get() = devs;
+    // Çalışırken sığan, açılışta da sığsın: `Mem::fits_file` ile aynı pay.
+    let limit = heap::HEAP.free().saturating_sub(heap::HEAP.total() / 8);
+    let done = Fat::mount(Part { dev, start: r.start, len: r.len })
+        .and_then(|f| kalici::mount(f, limit, red));
+    match done {
+        Ok(()) => print_info(),
+        Err(e) => red(&format!("Kalıcı disk bağlanmadı: {e}. Dosyalar RAM'de kalacak.")),
     }
 }
 
@@ -108,12 +136,15 @@ pub fn print_info() {
     };
     match i.free {
         Ok(free) => con::print_raw(&format!(
-            "/Home diskte: {}, {}, {} boş\n",
+            "Kalıcı disk: {}, {}, {} boş\n",
             i.label,
             size(i.total),
             size(free)
         )),
-        Err(e) => red(&format!("/Home diski okunamıyor: {e}")),
+        Err(e) => red(&format!("Kalıcı disk okunamıyor: {e}")),
+    }
+    if !i.system {
+        red("Diskteki Sistem ve AthenaOs-Sistem klasörleri sizin; yalnız /Home saklanıyor.");
     }
 }
 
@@ -153,6 +184,8 @@ pub fn copy_redsea(to: &str) -> Result<i64> {
         let mut rs = RedSea::mount(Part { dev, start: r.start, len: r.len }).map_err(bad)?;
         mkdir(&to)?;
         let (mut n, mut left) = (0, (heap::HEAP.total() - heap::HEAP.used()) / 2);
+        // Kopya diske de iner; yarıda dolmasın diye önceden sayılır, sekizde biri boş kalır.
+        let mut room = kalici::info().and_then(|i| i.free.ok()).map_or(u64::MAX, |f| f - f / 8);
         let mut todo = alloc::vec![String::new()];
         while let Some(dir) = todo.pop() {
             for e in rs.list(&dir).map_err(bad)? {
@@ -177,6 +210,10 @@ pub fn copy_redsea(to: &str) -> Result<i64> {
                 };
                 // Yığın blokları ikinin kuvvetine yuvarlar.
                 left = left.checked_sub(data.len().next_power_of_two()).ok_or_else(full)?;
+                let need = (data.len() as u64).next_multiple_of(4096) + 256;
+                room = room
+                    .checked_sub(need)
+                    .ok_or_else(|| Error::msg("RedSea: kalıcı diskte yer yetmiyor"))?;
                 let dst = format!("{to}{name}");
                 fs::write(&dst, data).map_err(|e| io(&dst, e))?;
                 n += 1;

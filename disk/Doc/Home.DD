@@ -1,9 +1,9 @@
-$TX+CX,"Kalıcı klasör: /Home"$
+$TX+CX,"Kalıcı dosyalar"$
 
-AthenaOs açılınca dosyalar bellekte durur. Kapatınca eski hâline döner. Tek istisna $FG,19$/Home$FG$ klasörüdür.
+AthenaOs kalıcı bir diskle açıldıysa yaptığın her değişiklik saklanır: $FG,19$/Home$FG$ klasörü, /Demo, /Doc, /Adam.HC, kök dizinde açtığın klasörler. Disk yoksa her şey bellektedir ve kapanınca silinir.
 
 $FG,18$Ne zaman kalıcı?$FG$
-Bilgisayarda etiketi tam olarak $FG,19$ATHENAOS$FG$ olan bir FAT32 birim varsa o birim /Home olur. virtio, SATA ve NVMe diskler ile USB bellekler olur. USB bellek bilgisayar açılmadan önce takılı olmalıdır. Açıkken çıkarırsan /Home yazılamaz; yeniden başlatman gerekir. Böyle bir disk yoksa /Home da bellektedir ve kapanınca silinir.
+Bilgisayarda etiketi tam olarak $FG,19$ATHENAOS$FG$ olan bir FAT32 birim varsa o birim kullanılır. Birden çoksa sistemin açıldığı diskteki seçilir. virtio, SATA ve NVMe diskler ile USB bellekler olur. USB bellek bilgisayar açılmadan önce takılı olmalıdır. Açıkken çıkarırsan dosyalar yazılamaz; yeniden başlatman gerekir.
 
 Durumu öğrenmek için:
 $HL,1$  DskInfo;$HL,0$
@@ -14,12 +14,22 @@ $HL,1$  Write("/Home/kayit.txt", "önemli");
   Sync;$HL,0$
 Elektrik yazma sırasında kesilirse dosyanın ya eski ya yeni hâli kalır.
 
+$FG,18$Sistem dosyaları ve geri alma$FG$
+Sistemle gelen bir dosyayı değiştirir ya da silersen sonraki açılışta da öyle kalır. Yeni AthenaOs sürümü senin değiştirdiğin dosyanın üstüne yazmaz.
+
+$FG,19$FileReset(yol)$FG$ sistemle gelen dosyayı ya da klasörü ilk hâline döndürür, silindiyse geri getirir. O dosyadaki değişikliğin kaybolur; klasöre eklediğin kendi dosyaların durur. $FG,19$SysDiff$FG$ /Home dışında kaç dosyanın ilk hâlinden farklı olduğunu verir (yeni ve silinenler de sayılır).
+$HL,1$  Append("/Demo/Fib.HC", "// benim\n");
+  "Farklı dosya: %d\n", SysDiff;
+  FileReset("/Demo/Fib.HC");$HL,0$
+/Adam.HC bozulursa kabuk yine açılır ve ne yazman gerektiğini söyler: $FG,19$FileReset("/Adam.HC");$FG$
+
 $FG,18$Sınırlar$FG$
 - Öteki birimlere hiç yazılmaz.
-- /Home açılışta belleğe yüklenir. Belleğin yarısına sığmazsa bağlanmaz ve kırmızı uyarı çıkar. Dosyalara dokunulmaz.
+- Diskteki dosyalar açılışta belleğe yüklenir. Belleğe sığmazlarsa disk bağlanmaz ve kırmızı uyarı çıkar. Dosyalara dokunulmaz.
+- Birimin kökü /Home klasörüdür. /Home dışındaki değişiklikler birimdeki $FG,19$Sistem$FG$ klasöründe durur; AthenaOs bu adı /Home içinde açtırmaz. O klasörü elle değiştirme.
 - AthenaOs kapalıyken Linux aynı bölümü okuyup yazabilir. Disk imajını $FG,19$tools/disk.sh$FG$ oluşturur.
 
 $FG,18$TempleOS diski$FG$
-$FG,19$RedSea;$FG$ takılı bir TempleOS diskindeki dosyaları bellekteki /TempleOS klasörüne kopyalar. Başka klasör için $FG,19$RedSea("/Home/T");$FG$ yaz. O diske yazılmaz. Aynı işi $FG,19$RsCopy(klasör)$FG$ yapar ve kopyalanan dosya sayısını geri verir.
+$FG,19$RedSea;$FG$ takılı bir TempleOS diskindeki dosyaları bellekteki /TempleOS klasörüne kopyalar; kalıcı disk varsa oraya da yazılır, yer yetmezse kopyalama durur. Başka klasör için $FG,19$RedSea("/Home/T");$FG$ yaz. O diske yazılmaz. Aynı işi $FG,19$RsCopy(klasör)$FG$ yapar ve kopyalanan dosya sayısını geri verir.
 
 $LK,"Kabuk ve dosyalar",A="FI:/Doc/Kabuk.DD,dosya"$  $LK,"Başlangıç",A="FI:/Doc/Baslangic.DD"$

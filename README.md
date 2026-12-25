@@ -10,7 +10,7 @@ ring 0'da çalışır.
 ```bash
 rustup target add x86_64-unknown-uefi
 tools/calistir.sh      # derler, QEMU'da açar; disk imajı yoksa oluşturup bağlar
-tools/kalici.sh usb    # aynısı, /Home diski USB bellek olarak (virtio, sata, nvme de olur)
+tools/kalici.sh usb    # aynısı, kalıcı disk USB bellek olarak (virtio, sata, nvme de olur)
 tools/iso.sh           # dist/AthenaOs.iso
 tools/virt-manager.sh  # virt-manager'a makine olarak ekler ve açar (kök yetkisi istemez)
 ```
@@ -19,17 +19,24 @@ QEMU, OVMF (edk2), mtools, dosfstools ve xorriso gerekir.
 
 ## Kalıcı dosyalar
 
-virtio, SATA (AHCI), NVMe diskteki ya da USB bellekteki, etiketi tam olarak `ATHENAOS` olan ilk FAT32 birimi `/Home` olur. `/Home`'a
-yazılan dosya, komut kabuğa döndüğünde diske yazılmıştır. `/Home` dışındaki her şey RAM diskte kalır,
-kapanınca eski hâline döner. Öteki birimlere hiç yazılmaz. Böyle bir disk yoksa her şey RAM'dedir.
+virtio, SATA (AHCI), NVMe diskteki ya da USB bellekteki, etiketi tam olarak `ATHENAOS` olan FAT32 birimi kullanılır; birden çoksa
+sistemin açıldığı diskteki, o bulunamazsa ilki. Sistemdeki her değişiklik orada kalır ve komut kabuğa
+döndüğünde diske yazılmıştır. Öteki birimlere hiç yazılmaz. Böyle bir disk yoksa her şey RAM'dedir.
 
-`/Home` açılışta belleğe yüklenir; içindekiler belleğin yarısına sığmazsa bağlanmaz ve kırmızı uyarı
+Birimin kökü `/Home`'dur. `/Home` dışında yalnız sistemle gelenden farklı olanlar, birimdeki `Sistem/`
+klasöründe durur (`/Demo/Fib.HC` → `Sistem/Demo/Fib.HC`); silinen sistem dosyalarının listesi
+`Sistem/.athenaos` dosyasıdır. Yeni sürüm değişmemiş dosyaları yeniler, değiştirdiklerinize dokunmaz.
+Birimde sizin `Sistem` adlı bir klasörünüz zaten varsa ona dokunulmaz, `AthenaOs-Sistem` kullanılır.
+
+Diskteki dosyalar açılışta belleğe yüklenir; belleğe sığmazlarsa disk bağlanmaz ve kırmızı uyarı
 çıkar, dosyalara dokunulmaz. Elektrik yazma sırasında kesilirse dosyanın ya eski ya yeni hâli kalır;
 `fsck.fat` sahipsiz kalan yeri geri kazanır.
 
 ```c
 DskInfo;               // birim etiketi, boyut, boş alan; disk yoksa dosyalar RAM'de der
 Sync;
+FileReset("/Adam.HC"); // sistemle gelen dosyayı ya da klasörü ilk hâline döndürür
+SysDiff;               // /Home dışında ilk hâlinden farklı dosya sayısı
 ```
 
 ```bash
@@ -140,7 +147,7 @@ tools/qemu_dene.py target/ekran-iso --iso dist/AthenaOs.iso
 | `crates/blok/` | Blok aygıtı arayüzü, MBR ve GPT bölüm tabloları |
 | `crates/fat/` | FAT32, uzun adlar dahil |
 | `crates/redsea/` | TempleOS'un RedSea dosya sistemi ve `.Z` açma; çekirdek yalnız okur |
-| `kernel/src/{pci,virtio,ahci,nvme,disk}.rs` | PCI taraması, disk sürücüleri, `/Home`'u bağlayan kod |
+| `kernel/src/{pci,virtio,ahci,nvme,disk}.rs` | PCI taraması, disk sürücüleri, kalıcı diski bağlayan kod |
 | `kernel/src/xhci.rs`, `kernel/src/usb/`, `crates/hid/` | USB: xHCI denetleyicisi, hub, klavye, fare |
 | `kernel/src/usbdisk.rs`, `crates/usbbellek/` | USB bellek (Bulk-Only, SCSI) |
 | `kernel/src/ses.rs` | Ses modülü: arka planda müzik ve efekt; ses kartı eklenecekse yeri burası |
@@ -155,8 +162,8 @@ Yeni holyp sürümü: `tools/holyp_yama.py ~/Projects/holyp`.
 - Belleğin sekizde biri sisteme ayrılır. Bundan fazlasını isteyen program `OutMem` hatası alır.
 - SATA, NVMe ve USB bellek sürücüleri yalnız QEMU'da denendi. 4096 bayt sektörlü SATA diskler atlanır,
   4096 bayt bloklu NVMe ve USB'de hizasız yazma reddedilir. USB bellek yalnız açılışta aranır; açıkken
-  çıkarılırsa `/Home` yazılamaz, yeniden başlatmak gerekir.
-- Dosya sistemi yalnız FAT32'dir; kalıcı olan yalnız `/Home`'dur.
+  çıkarılırsa dosyalar yazılamaz, yeniden başlatmak gerekir.
+- Dosya sistemi yalnız FAT32'dir.
 - Klavye ve fare PS/2 ya da USB'dir (xHCI, hub arkası dahil). USB yalnız QEMU'da denendi; yalnız EHCI/OHCI/UHCI
   denetleyicisi olan eski bilgisayarlarda USB klavye çalışmaz.
 - Ses PC hoparlörüdür: aynı anda tek nota çıkar, çoğu yeni bilgisayarda hiç yoktur.
