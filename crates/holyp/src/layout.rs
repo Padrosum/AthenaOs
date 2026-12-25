@@ -33,7 +33,7 @@ pub fn align_up(n: u32, align: u32) -> u32 {
     if align == 0 {
         return n;
     }
-    (n + align - 1) & !(align - 1)
+    n.saturating_add(align - 1) & !(align - 1)
 }
 
 pub fn overlay(name: &str) -> Option<Overlay> {
@@ -128,7 +128,7 @@ pub fn ty_size(ty: &Ty, layouts: &HashMap<String, Layout>) -> u32 {
         Ty::I16 | Ty::U16 => 2,
         Ty::I32 | Ty::U32 => 4,
         Ty::I64 | Ty::U64 | Ty::F64 | Ty::Ptr(_) => 8,
-        Ty::Array(elem, Some(n)) => ty_size(elem, layouts).saturating_mul(*n as u32),
+        Ty::Array(elem, Some(n)) => ty_size(elem, layouts).saturating_mul(u32::try_from(*n).unwrap_or(u32::MAX)),
         Ty::Array(_, None) => 8,
         Ty::Class(name) => layouts.get(name).map(|l| l.size).unwrap_or(8),
     }
@@ -161,7 +161,7 @@ pub fn layout_from_decl(decl: &ClassDecl, layouts: &HashMap<String, Layout>) -> 
         if decl.is_union {
             size = size.max(fsize);
         } else {
-            off += fsize;
+            off = off.saturating_add(fsize);
             size = off;
         }
     }

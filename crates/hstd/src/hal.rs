@@ -11,6 +11,40 @@ pub struct Hal {
     pub now_ms: fn() -> i64,
     /// Kullanıcı çalışan programı kesmek istediyse `true`.
     pub interrupted: fn() -> bool,
+    pub mem: fn() -> Mem,
+}
+
+/// Belleğin durumu, bayt.
+#[derive(Clone, Copy)]
+pub struct Mem {
+    pub free: usize,
+    /// Şu an verilebilecek en büyük blok.
+    pub largest: usize,
+    pub total: usize,
+}
+
+impl Mem {
+    /// Program `n` bayt alabilir mi? Belleğin sekizde biri kabuğa, düzenleyiciye ve pencerelere
+    /// kalır. Küçük istekler payın yarısına inebilir: bellek doluyken de komut derlenip çalışsın.
+    pub fn fits(&self, n: usize) -> bool {
+        self.leaves(n, self.total / if n <= self.total / 64 { 16 } else { 8 })
+    }
+
+    /// Dosyalar payın hiçbir yerine inmez: disk dolunca `Del`e yer kalsın.
+    pub fn fits_file(&self, n: usize) -> bool {
+        self.leaves(n, self.total / 8)
+    }
+
+    /// Ayırıcı ikinin kuvvetine yuvarlar.
+    fn leaves(&self, n: usize, keep: usize) -> bool {
+        n.checked_next_power_of_two()
+            .is_some_and(|n| n <= self.largest && n.saturating_add(keep) <= self.free)
+    }
+
+    /// `fits`e sormadan ayıranlar payı da yemeye başladı mı?
+    pub fn low(&self) -> bool {
+        self.free < self.total / 32
+    }
 }
 
 static NULL_HAL: Hal = Hal {
@@ -19,6 +53,7 @@ static NULL_HAL: Hal = Hal {
     sleep_ms: |_| {},
     now_ms: || 0,
     interrupted: || false,
+    mem: || Mem { free: 1 << 30, largest: 1 << 30, total: 1 << 30 },
 };
 static HAL: AtomicPtr<Hal> = AtomicPtr::new(core::ptr::null_mut());
 

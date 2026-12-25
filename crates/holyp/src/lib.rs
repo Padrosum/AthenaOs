@@ -56,6 +56,8 @@ pub(crate) fn parse_source_with(
         .map(|t| t.span.clone())
         .unwrap_or_else(|| error::Span::new(file, 1, 1));
     tokens.push(Token::new(TokenKind::Eof, span));
+    // Ağaç, bayt kodu ve REPL'in sakladığı kopya.
+    memory::room(tokens.len() * 1024)?;
     derinlik::check(&tokens).map_err(|e| with_source_of(e, src, file))?;
     Parser::new(tokens)
         .with_types(types)
@@ -126,7 +128,7 @@ fn expand_exe(program: &ast::Program, depth: usize) -> Result<(ast::Program, Str
                 let compiled = Compiler::compile(&inner_exp)?;
                 let mut vm = Vm::new_capture();
                 vm.exe_mode = true;
-                vm.load_compiled(&compiled);
+                vm.load_compiled(&compiled)?;
                 let _ = vm.set_script_args(&[]);
                 vm.run_function(Rc::clone(&compiled.script))?;
                 exe_out.push_str(&vm.captured);
@@ -149,7 +151,7 @@ pub fn exec_source(src: &str, file: &str, args: &[String], stdin: &[u8]) -> Resu
         compile_program(&parse_source(src, file)?).map_err(|e| with_source_of(e, src, file))?;
     let mut vm = Vm::new_capture();
     vm.set_stdin_bytes(stdin);
-    vm.load_compiled(&compiled);
+    vm.load_compiled(&compiled)?;
     vm.set_script_args(args)?;
     vm.run_function(Rc::clone(&compiled.script))?;
     Ok(format!("{}{}", compiled.exe_stdout, vm.captured))

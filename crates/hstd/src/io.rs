@@ -12,6 +12,7 @@ pub enum Error {
     Invalid,
     /// Kalıcı diske yazılamadı.
     Disk,
+    NoMem,
 }
 
 impl fmt::Display for Error {
@@ -24,6 +25,7 @@ impl fmt::Display for Error {
             Error::NotEmpty => "directory not empty",
             Error::Invalid => "invalid operation",
             Error::Disk => "disk error",
+            Error::NoMem => "out of memory",
         })
     }
 }

@@ -104,10 +104,10 @@ impl ReplSession {
         let mut items = sticky.clone();
         items.extend(to_run);
         let compiled = compile_program(&Program { items }).map_err(|e| e.with_source(src))?;
-        self.vm.reload_compiled(&compiled, true);
+        self.vm.reload_compiled(&compiled, true)?;
         self.vm.captured.clear();
         if !compiled.exe_stdout.is_empty() {
-            self.vm.write_str(&compiled.exe_stdout);
+            self.vm.write_str(&compiled.exe_stdout)?;
         }
         let result = self
             .vm

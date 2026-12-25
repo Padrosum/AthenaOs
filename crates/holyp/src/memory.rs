@@ -9,6 +9,17 @@ use std::collections::VecDeque;
 /// while long alloc/free loops recycle IDs in constant memory.
 const FREE_QUARANTINE: usize = 64;
 
+/// `Error::message`; `Vm::run` bunu tanır, HolyC'de `OutMem` olarak fırlatır.
+pub const NO_MEM: &str = "Bellek yetmiyor (OutMem)";
+
+/// `n` bayt, sisteme ayrılan paya dokunmadan verilebilir mi?
+pub fn room(n: usize) -> Result<()> {
+    if (std::hal::get().mem)().fits(n) {
+        return Ok(());
+    }
+    Err(Error::msg(NO_MEM))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ptr {
     pub loc: Loc,
@@ -135,6 +146,8 @@ pub struct Heap {
     pub blocks: Vec<Option<Vec<u8>>>,
     gens: Vec<u64>,
     free_ids: VecDeque<u32>,
+    /// Son verilen kuşak. Hep arttığı için blokların yaşını da söyler.
+    clock: u64,
 }
 
 impl Heap {
@@ -143,26 +156,76 @@ impl Heap {
             blocks: Vec::new(),
             gens: Vec::new(),
             free_ids: VecDeque::new(),
+            clock: 0,
         }
     }
 
-    pub fn alloc(&mut self, bytes: Vec<u8>) -> u32 {
+    /// `n` baytlık yeni bloğa ve onun kaydına yer var mı?
+    fn room(&mut self, n: usize) -> Result<()> {
+        let len = self.blocks.len();
+        if self.free_ids.len() >= FREE_QUARANTINE || len < self.blocks.capacity() {
+            return room(n);
+        }
+        // `Ptr::pack` blok numarasına 23 bit ayırır.
+        let cap = (len * 2).clamp(256, 1 << 23);
+        if len >= cap {
+            return Err(Error::msg(NO_MEM));
+        }
+        room(n.saturating_add(cap * 48))?;
+        self.blocks.reserve_exact(cap - len);
+        self.gens.reserve_exact(cap - len);
+        // `free` bellek istemesin.
+        self.free_ids.reserve_exact(cap - self.free_ids.len());
+        Ok(())
+    }
+
+    pub fn now(&self) -> u64 {
+        self.clock
+    }
+
+    /// `now()` alındıktan sonra ayrılan bütün blokları bırakır.
+    pub fn free_since(&mut self, then: u64) {
+        for (b, g) in self.blocks.iter_mut().zip(&self.gens) {
+            if *g > then {
+                *b = None;
+            }
+        }
+        let n = self.blocks.iter().rposition(Option::is_some).map_or(0, |i| i + 1);
+        self.blocks.truncate(n);
+        self.gens.truncate(n);
+        self.free_ids = VecDeque::new();
+        self.blocks.shrink_to_fit();
+        self.gens.shrink_to_fit();
+        self.free_ids.reserve_exact(self.blocks.capacity());
+        let blocks = &self.blocks;
+        self.free_ids.extend((0..n as u32).filter(|i| blocks[*i as usize].is_none()));
+    }
+
+    /// `data` ile `end`in ardışık kopyası.
+    pub fn alloc_copy(&mut self, data: &[u8], end: &[u8]) -> Result<u32> {
+        self.room(data.len() + end.len())?;
+        Ok(self.alloc([data, end].concat()))
+    }
+
+    fn alloc(&mut self, bytes: Vec<u8>) -> u32 {
+        self.clock += 1;
         if self.free_ids.len() >= FREE_QUARANTINE
             && let Some(id) = self.free_ids.pop_front()
         {
             let idx = id as usize;
             self.blocks[idx] = Some(bytes);
-            self.gens[idx] = self.gens[idx].wrapping_add(1);
+            self.gens[idx] = self.clock;
             return id;
         }
         let id = self.blocks.len() as u32;
         self.blocks.push(Some(bytes));
-        self.gens.push(1);
+        self.gens.push(self.clock);
         id
     }
 
-    pub fn alloc_zero(&mut self, n: usize) -> u32 {
-        self.alloc(vec![0u8; n])
+    pub fn alloc_zero(&mut self, n: usize) -> Result<u32> {
+        self.room(n)?;
+        Ok(self.alloc(vec![0u8; n]))
     }
 
     pub fn free(&mut self, id: u32) {

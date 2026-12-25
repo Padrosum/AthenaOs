@@ -212,19 +212,22 @@ impl Vm {
         vm
     }
 
-    pub fn write_str(&mut self, s: &str) {
+    pub fn write_str(&mut self, s: &str) -> Result<()> {
         if self.capture {
+            memory::room((self.captured.len() + s.len()) * 2)?;
             self.captured.push_str(s);
         }
         let _ = write!(self.out, "{s}");
         let _ = self.out.flush();
+        Ok(())
     }
 
-    pub fn load_compiled(&mut self, compiled: &Compiled) {
-        self.reload_compiled(compiled, false);
+    pub fn load_compiled(&mut self, compiled: &Compiled) -> Result<()> {
+        self.reload_compiled(compiled, false)
     }
 
-    pub fn reload_compiled(&mut self, compiled: &Compiled, keep_globals: bool) {
+    pub fn reload_compiled(&mut self, compiled: &Compiled, keep_globals: bool) -> Result<()> {
+        memory::room(compiled.global_size as usize)?;
         let old = if keep_globals {
             Some((
                 std::mem::take(&mut self.global_mem),
@@ -253,11 +256,23 @@ impl Vm {
             self.globals
                 .insert(name.clone(), Value::Fun(Rc::clone(fun)));
         }
+        Ok(())
     }
 
     pub fn run_function(&mut self, func: Rc<Function>) -> Result<Value> {
+        self.stack.clear();
+        self.frames.clear();
+        memory::room(func.frame_size as usize)?;
         self.prepare_function(func);
-        self.run()
+        let start = self.heap.now();
+        let r = self.run();
+        // Belleği tüketen program bıraktığı yerde durursa öbür pencereler de çalışamaz.
+        if r.as_ref().is_err_and(|e| e.message == memory::NO_MEM) {
+            self.frames.clear();
+            self.spare_mem.clear();
+            self.heap.free_since(start);
+        }
+        r
     }
 
     pub fn prepare_function(&mut self, func: Rc<Function>) {
@@ -553,9 +568,19 @@ impl Vm {
             if n & 0x1F == 0 && (std::hal::get().interrupted)() {
                 return Err(self.err("interrupted (Ctrl+Alt+C)"));
             }
+            // `room`a sormayan küçük sızıntılar (açık dosyalar vb.) da burada durur.
+            if n & 0x1F == 0 && (std::hal::get().mem)().low() {
+                return Err(self.err(memory::NO_MEM));
+            }
             self.run_fast();
-            if let Some(v) = self.exec_current_op()? {
-                return Ok(v);
+            match self.exec_current_op() {
+                Ok(None) => {}
+                Ok(Some(v)) => return Ok(v),
+                Err(e) if e.message == memory::NO_MEM => {
+                    let e = self.err(memory::NO_MEM);
+                    self.do_throw(i64::from_le_bytes(*b"OutMem\0\0")).map_err(|_| e)?;
+                }
+                Err(e) => return Err(e),
             }
         }
     }
@@ -614,7 +639,7 @@ impl Vm {
             }));
         }
         let s = Rc::clone(s);
-        let ptr = self.intern_str(&s);
+        let ptr = self.intern_str(&s)?;
         if let Value::Ptr(Ptr {
             loc: Loc::Heap { block, .. },
             ..
@@ -871,7 +896,7 @@ impl Vm {
                 let result = self.pop().unwrap_or(Value::Nil);
                 let frame = self.frames.pop().unwrap();
                 self.stack.truncate(frame.base);
-                if self.spare_mem.len() < 64 {
+                if self.spare_mem.len() < 64 && frame.mem.capacity() <= 1 << 16 {
                     self.spare_mem.push(frame.mem);
                 }
                 if self.frames.is_empty() {
@@ -887,19 +912,13 @@ impl Vm {
                 args.reverse();
                 let fmtv = self.pop()?;
                 let fmt = self.stringify(&fmtv);
-                let args: Vec<Value> = args
-                    .into_iter()
-                    .map(|a| match &a {
-                        Value::Ptr(_) => Value::Str(self.stringify(&a).into()),
-                        _ => a,
-                    })
-                    .collect();
+                let args = self.str_args(&args)?;
                 let s = crate::runtime::format_print(&fmt, &args)?;
-                self.write_str(&s);
+                self.write_str(&s)?;
             }
             Op::PutChars => {
                 let v = self.pop()?;
-                self.write_str(&put_chars(v.as_i64()));
+                self.write_str(&put_chars(v.as_i64()))?;
             }
             Op::Truncate(tag) => {
                 if tag == TypeTag::I64 && matches!(self.stack.last(), Some(Value::I64(_))) {
@@ -1137,6 +1156,9 @@ impl Vm {
                     }
                     None => None,
                 };
+                if func.frame_size > 4096 {
+                    memory::room(func.frame_size as usize)?;
+                }
                 let mut mem = self.spare_mem.pop().unwrap_or_default();
                 mem.clear();
                 mem.resize(func.frame_size as usize, 0);
@@ -1212,9 +1234,9 @@ impl Vm {
         crate::runtime::dispatch(self, id, args)
     }
 
-    pub fn malloc(&mut self, size: usize) -> Value {
-        let id = self.heap.alloc_zero(size);
-        Value::Ptr(Ptr {
+    pub fn malloc(&mut self, size: usize) -> Result<Value> {
+        let id = self.heap.alloc_zero(size)?;
+        Ok(Value::Ptr(Ptr {
             loc: Loc::Heap {
                 block: id,
                 offset: 0,
@@ -1222,7 +1244,7 @@ impl Vm {
             width: 1,
             signed: false,
             packed: false,
-        })
+        }))
     }
 
     pub fn free_ptr(&mut self, v: &Value) -> Result<Value> {
@@ -1259,11 +1281,9 @@ impl Vm {
         self.heap.total_slots()
     }
 
-    pub fn intern_str(&mut self, s: &str) -> Value {
-        let mut bytes = s.as_bytes().to_vec();
-        bytes.push(0);
-        let id = self.heap.alloc(bytes);
-        Value::Ptr(Ptr {
+    pub fn intern_str(&mut self, s: &str) -> Result<Value> {
+        let id = self.heap.alloc_copy(s.as_bytes(), &[0])?;
+        Ok(Value::Ptr(Ptr {
             loc: Loc::Heap {
                 block: id,
                 offset: 0,
@@ -1271,7 +1291,7 @@ impl Vm {
             width: 1,
             signed: false,
             packed: false,
-        })
+        }))
     }
 
     pub fn set_stdin_bytes(&mut self, data: &[u8]) {
@@ -1283,7 +1303,7 @@ impl Vm {
             .insert("argc".into(), Value::I64(args.len() as i64));
         let mut ptrs = Vec::new();
         for a in args {
-            ptrs.push(self.intern_str(a));
+            ptrs.push(self.intern_str(a)?);
         }
         let mut argv = self.pack_argv(&ptrs)?;
         if let Value::Ptr(ref mut p) = argv {
@@ -1295,6 +1315,7 @@ impl Vm {
     }
 
     pub fn read_stdin(&mut self, n: usize) -> Result<Vec<u8>> {
+        memory::room(n)?;
         let mut buf = vec![0u8; n];
         let k = self.stdin.read(&mut buf).unwrap_or(0);
         buf.truncate(k);
@@ -1325,13 +1346,10 @@ impl Vm {
         Ok(Some(String::from_utf8_lossy(&buf).into_owned()))
     }
 
-    pub fn alloc_bytes(&mut self, data: &[u8]) -> Value {
-        let mut bytes = data.to_vec();
-        if bytes.last() != Some(&0) {
-            bytes.push(0);
-        }
-        let id = self.heap.alloc(bytes);
-        Value::Ptr(Ptr {
+    pub fn alloc_bytes(&mut self, data: &[u8]) -> Result<Value> {
+        let end: &[u8] = if data.last() == Some(&0) { &[] } else { &[0] };
+        let id = self.heap.alloc_copy(data, end)?;
+        Ok(Value::Ptr(Ptr {
             loc: Loc::Heap {
                 block: id,
                 offset: 0,
@@ -1339,7 +1357,7 @@ impl Vm {
             width: 1,
             signed: false,
             packed: false,
-        })
+        }))
     }
 
     pub fn copy_from(&self, v: &Value, n: usize) -> Result<Vec<u8>> {
@@ -1401,6 +1419,7 @@ impl Vm {
             return Ok(Value::I64(k as i64));
         }
         use std::io::Read;
+        memory::room(n)?;
         let mut buf = vec![0u8; n];
         let k = {
             let Some(f) = self.files.get_mut(&fd) else {
@@ -1419,7 +1438,7 @@ impl Vm {
     pub fn sys_write(&mut self, fd: i64, src: &Value, n: usize) -> Result<Value> {
         let buf = self.copy_from(src, n)?;
         if fd == 1 || fd == 2 {
-            self.write_str(&String::from_utf8_lossy(&buf));
+            self.write_str(&String::from_utf8_lossy(&buf))?;
             return Ok(Value::I64(buf.len() as i64));
         }
         use std::io::Write;
@@ -1437,7 +1456,7 @@ impl Vm {
             Value::Ptr(p) => Ok(p),
             Value::Nil => Ok(Ptr::null()),
             Value::Str(s) => {
-                let v = self.intern_str(&s);
+                let v = self.intern_str(&s)?;
                 match v {
                     Value::Ptr(p) => Ok(p),
                     _ => unreachable!(),
@@ -1720,7 +1739,7 @@ impl Vm {
                     }
                     Value::Nil => 0,
                     Value::Str(s) => {
-                        let Value::Ptr(p) = self.intern_str(s) else {
+                        let Value::Ptr(p) = self.intern_str(s)? else {
                             unreachable!()
                         };
                         let mut p = p;
@@ -1798,6 +1817,9 @@ impl Vm {
         if end > slice.len() {
             return Err(self.err("pointer load out of bounds"));
         }
+        if n > 4096 {
+            memory::room(n)?;
+        }
         Ok(slice[start..end].to_vec())
     }
 
@@ -1850,6 +1872,9 @@ impl Vm {
             if bits == 0 {
                 return Ok(Value::Nil);
             }
+            if let Some(fun) = self.resolve_handle(bits as i64) {
+                return Ok(fun);
+            }
             let mut q = Ptr::unpack(bits);
             q.width = p.width;
             q.signed = p.signed;
@@ -1896,7 +1921,7 @@ impl Vm {
                 }
                 Value::Nil => 0,
                 Value::Str(s) => {
-                    let Value::Ptr(q) = self.intern_str(s) else {
+                    let Value::Ptr(q) = self.intern_str(s)? else {
                         unreachable!()
                     };
                     let mut q = q;
@@ -1919,6 +1944,18 @@ impl Vm {
             Value::Ptr(p) if !p.is_null() => self.read_cstr(p).unwrap_or_default(),
             other => other.to_string(),
         }
+    }
+
+    /// `%s` için işaretçilerin gösterdiği metinler; her biri en çok 1 MB (`read_cstr`).
+    pub fn str_args(&self, args: &[Value]) -> Result<Vec<Value>> {
+        let text = |a: &Value| match a {
+            Value::Ptr(_) => {
+                memory::room(1 << 16)?;
+                Ok(Value::Str(self.stringify(a).into()))
+            }
+            _ => Ok(a.clone()),
+        };
+        args.iter().map(text).collect()
     }
 
     pub fn read_cstr(&self, p: &Ptr) -> Result<String> {
@@ -1983,6 +2020,7 @@ impl Vm {
             Value::Ptr(p) => *p,
             _ => return Err(self.err("MemSet dst is not a pointer")),
         };
+        memory::room(n)?;
         let bytes = vec![val; n];
         self.write_bytes(d.loc, &bytes)?;
         Ok(dst.clone())
@@ -2020,7 +2058,7 @@ impl Vm {
             };
             buf[i * 8..i * 8 + 8].copy_from_slice(&bits.to_le_bytes());
         }
-        let id = self.heap.alloc(buf);
+        let id = self.heap.alloc_copy(&buf, &[])?;
         Ok(Value::Ptr(Ptr {
             loc: Loc::Heap {
                 block: id,

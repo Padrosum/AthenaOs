@@ -25,8 +25,12 @@ impl<'a> Lexer<'a> {
     }
 
     pub fn tokenize(mut self) -> Result<Vec<Token>> {
+        crate::memory::room(self.src.len() * 16)?;
         let mut tokens = Vec::new();
         loop {
+            if tokens.len() == tokens.capacity() {
+                crate::memory::room(tokens.len() * 4 * size_of::<Token>())?;
+            }
             let tok = self.next_token()?;
             let eof = matches!(tok.kind, TokenKind::Eof);
             tokens.push(tok);

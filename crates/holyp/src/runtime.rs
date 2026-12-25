@@ -1,6 +1,7 @@
 #[allow(unused_imports)]
 use std::prelude::*;
 use crate::error::{Error, Result};
+use crate::memory;
 use crate::value::{NativeId, Value};
 use crate::vm::Vm;
 
@@ -83,15 +84,9 @@ pub fn dispatch(vm: &mut Vm, id: NativeId, args: &[Value]) -> Result<Value> {
                 None => String::new(),
             };
             let rest = if args.is_empty() { &[] } else { &args[1..] };
-            let rest: Vec<_> = rest
-                .iter()
-                .map(|a| match a {
-                    Value::Ptr(_) => Value::Str(vm.stringify(a).into()),
-                    _ => a.clone(),
-                })
-                .collect();
+            let rest = vm.str_args(rest)?;
             let s = format_print(&fmt, &rest)?;
-            vm.write_str(&s);
+            vm.write_str(&s)?;
             Ok(Value::Nil)
         }
         NativeId::PutChars => {
@@ -105,11 +100,11 @@ pub fn dispatch(vm: &mut Vm, id: NativeId, args: &[Value]) -> Result<Value> {
                 bytes.push((x & 0xFF) as u8);
                 x >>= 8;
             }
-            vm.write_str(&String::from_utf8_lossy(&bytes).replace('\0', ""));
+            vm.write_str(&String::from_utf8_lossy(&bytes).replace('\0', ""))?;
             Ok(Value::Nil)
         }
         NativeId::PutS => {
-            vm.write_str(&vm.stringify(arg(args, 0)?));
+            vm.write_str(&vm.stringify(arg(args, 0)?))?;
             Ok(Value::Nil)
         }
         NativeId::ToI64 => Ok(Value::I64(arg(args, 0)?.as_i64())),
@@ -117,11 +112,11 @@ pub fn dispatch(vm: &mut Vm, id: NativeId, args: &[Value]) -> Result<Value> {
         NativeId::ToBool => Ok(Value::Bool(arg(args, 0)?.is_truthy())),
         NativeId::MAlloc => {
             let n = arg(args, 0)?.as_i64().max(0) as usize;
-            Ok(vm.malloc(n))
+            vm.malloc(n)
         }
         NativeId::CAlloc => {
             let n = arg(args, 0)?.as_i64().max(0) as usize;
-            Ok(vm.malloc(n))
+            vm.malloc(n)
         }
         NativeId::Free => vm.free_ptr(arg(args, 0)?),
         NativeId::MSize => Ok(Value::I64(vm.msize(arg(args, 0)?))),
@@ -137,7 +132,7 @@ pub fn dispatch(vm: &mut Vm, id: NativeId, args: &[Value]) -> Result<Value> {
         }
         NativeId::StrNew => {
             let s = vm.stringify(arg(args, 0)?);
-            Ok(vm.intern_str(&s))
+            vm.intern_str(&s)
         }
         NativeId::StrCpy => {
             let dst = arg(args, 0)?.clone();
@@ -206,7 +201,7 @@ pub fn dispatch(vm: &mut Vm, id: NativeId, args: &[Value]) -> Result<Value> {
         NativeId::FileRead => {
             let path = vm.stringify(arg(args, 0)?);
             match std::fs::read(&path) {
-                Ok(bytes) => Ok(vm.alloc_bytes(&bytes)),
+                Ok(bytes) => vm.alloc_bytes(&bytes),
                 Err(_) => Ok(Value::Nil),
             }
         }
@@ -232,15 +227,9 @@ pub fn dispatch(vm: &mut Vm, id: NativeId, args: &[Value]) -> Result<Value> {
                 None => String::new(),
             };
             let rest = if args.is_empty() { &[] } else { &args[1..] };
-            let rest: Vec<_> = rest
-                .iter()
-                .map(|a| match a {
-                    Value::Ptr(_) => Value::Str(vm.stringify(a).into()),
-                    _ => a.clone(),
-                })
-                .collect();
+            let rest = vm.str_args(rest)?;
             let s = format_print(&fmt, &rest)?;
-            Ok(vm.intern_str(&s))
+            vm.intern_str(&s)
         }
         NativeId::StreamPrint => {
             if !vm.exe_mode {
@@ -253,14 +242,9 @@ pub fn dispatch(vm: &mut Vm, id: NativeId, args: &[Value]) -> Result<Value> {
                 None => String::new(),
             };
             let rest = if args.is_empty() { &[] } else { &args[1..] };
-            let rest: Vec<_> = rest
-                .iter()
-                .map(|a| match a {
-                    Value::Ptr(_) => Value::Str(vm.stringify(a).into()),
-                    _ => a.clone(),
-                })
-                .collect();
+            let rest = vm.str_args(rest)?;
             let s = format_print(&fmt, &rest)?;
+            memory::room((vm.stream_buf.len() + s.len()) * 2)?;
             vm.stream_buf.push_str(&s);
             Ok(Value::Nil)
         }
@@ -273,14 +257,14 @@ pub fn dispatch(vm: &mut Vm, id: NativeId, args: &[Value]) -> Result<Value> {
             }
         }
         NativeId::GetS => match vm.read_stdin_line()? {
-            Some(s) => Ok(vm.intern_str(&s)),
+            Some(s) => vm.intern_str(&s),
             None => Ok(Value::Nil),
         },
         NativeId::Dir => {
             let path = vm.stringify(arg(args, 0)?);
             let recurse = args.get(1).is_some_and(|v| v.is_truthy());
             match dir_listing(&path, recurse) {
-                Some(s) => Ok(vm.intern_str(&s)),
+                Some(s) => vm.intern_str(&s),
                 None => Ok(Value::Nil),
             }
         }
@@ -337,6 +321,7 @@ pub fn dispatch(vm: &mut Vm, id: NativeId, args: &[Value]) -> Result<Value> {
 
 pub fn format_print(fmt: &str, args: &[Value]) -> Result<String> {
     let mut out = String::new();
+    memory::room(fmt.len() * 8)?;
     let chars: Vec<char> = fmt.chars().collect();
     let mut i = 0;
     let mut ai = 0;
@@ -364,7 +349,7 @@ pub fn format_print(fmt: &str, args: &[Value]) -> Result<String> {
         }
         let mut width = 0usize;
         while i < chars.len() && chars[i].is_ascii_digit() {
-            width = width * 10 + (chars[i] as usize - '0' as usize);
+            width = width.saturating_mul(10).saturating_add(chars[i] as usize - '0' as usize);
             i += 1;
         }
         let mut prec: Option<usize> = None;
@@ -372,10 +357,11 @@ pub fn format_print(fmt: &str, args: &[Value]) -> Result<String> {
             i += 1;
             let mut p = 0usize;
             while i < chars.len() && chars[i].is_ascii_digit() {
-                p = p * 10 + (chars[i] as usize - '0' as usize);
+                p = p.saturating_mul(10).saturating_add(chars[i] as usize - '0' as usize);
                 i += 1;
             }
-            prec = Some(p);
+            // Rust'ın biçimleyicisi fazlasında panikler.
+            prec = Some(p.min(u16::MAX as usize));
         }
         if i >= chars.len() {
             out.push('%');
@@ -387,6 +373,9 @@ pub fn format_print(fmt: &str, args: &[Value]) -> Result<String> {
         if spec != '%' {
             ai += 1;
         }
+        let text = if let Some(Value::Str(s)) = arg { s.len() } else { 0 };
+        let len = out.len() + text + prec.unwrap_or(0);
+        memory::room(width.saturating_add(len).saturating_mul(4))?;
         let piece = match spec {
             'd' | 'n' | 'i' => arg.map(|v| v.as_i64().to_string()).unwrap_or_default(),
             'u' => arg.map(|v| v.as_u64().to_string()).unwrap_or_default(),

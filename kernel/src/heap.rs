@@ -1,17 +1,12 @@
-//! İkinin kuvveti boylu bloklar ve boş listeler. Ayırma ve bırakma sabit zamanlıdır.
-// shortcut: boş bloklar birleştirilmez, bir boydan kalan bellek başka boya geçmez.
+//! Çekirdeğin yığın belleği; ayırıcının kendisi `crates/ayirici`de.
+use ayirici::Ayirici;
 use core::alloc::{GlobalAlloc, Layout};
 use core::cell::UnsafeCell;
-use core::ptr::null_mut;
-
-const MIN_SHIFT: usize = 4;
+use hstd::hal::Mem;
 
 struct State {
-    next: usize,
-    end: usize,
+    a: Ayirici,
     start: usize,
-    used: usize,
-    free: [*mut u8; 48],
 }
 
 pub struct Heap(UnsafeCell<State>);
@@ -19,71 +14,43 @@ pub struct Heap(UnsafeCell<State>);
 unsafe impl Sync for Heap {}
 
 #[global_allocator]
-pub static HEAP: Heap = Heap(UnsafeCell::new(State {
-    next: 0,
-    end: 0,
-    start: 0,
-    used: 0,
-    free: [null_mut(); 48],
-}));
-
-fn class(l: &Layout) -> usize {
-    l.size().max(l.align()).max(1 << MIN_SHIFT).next_power_of_two().trailing_zeros() as usize
-}
+pub static HEAP: Heap = Heap(UnsafeCell::new(State { a: Ayirici::new(), start: 0 }));
 
 impl Heap {
     /// # Safety
     /// Aralık başka hiçbir şeyce kullanılmamalı.
     pub unsafe fn init(&self, start: usize, size: usize) {
         let s = unsafe { &mut *self.0.get() };
-        (s.start, s.next, s.end) = (start, start, start + size);
+        s.start = start;
+        unsafe { s.a.init(start, size) };
+    }
+    fn a(&self) -> &Ayirici {
+        unsafe { &(*self.0.get()).a }
     }
     pub fn used(&self) -> usize {
-        unsafe { (*self.0.get()).used }
+        self.a().used()
     }
     pub fn free(&self) -> usize {
-        self.total() - self.used()
+        self.a().free()
+    }
+    pub fn total(&self) -> usize {
+        self.a().total()
+    }
+    /// HAL için; sınırların anlamı `hstd::hal::Mem`de.
+    pub fn mem(&self) -> Mem {
+        Mem { free: self.free(), largest: self.a().largest(), total: self.total() }
     }
     /// Açılıştan sonra değişmez; kesmeden de okunabilir.
     pub fn start(&self) -> usize {
         unsafe { (*self.0.get()).start }
     }
-    pub fn total(&self) -> usize {
-        let s = unsafe { &*self.0.get() };
-        s.end - s.start
-    }
 }
 
 unsafe impl GlobalAlloc for Heap {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
-        let s = unsafe { &mut *self.0.get() };
-        let c = class(&l);
-        if c >= s.free.len() {
-            return null_mut();
-        }
-        let size = 1usize << c;
-        let head = s.free[c];
-        let p = if !head.is_null() {
-            s.free[c] = unsafe { *(head as *mut *mut u8) };
-            head
-        } else {
-            // Sayfadan büyük bloklara sayfa hizası yeter; istenen hiza daha büyükse o.
-            let align = size.min(4096).max(l.align());
-            let at = (s.next + align - 1) & !(align - 1);
-            if s.end.saturating_sub(at) < size {
-                return null_mut();
-            }
-            s.next = at + size;
-            at as *mut u8
-        };
-        s.used += size;
-        p
+        unsafe { (*self.0.get()).a.alloc(l) }
     }
     unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
-        let s = unsafe { &mut *self.0.get() };
-        let c = class(&l);
-        unsafe { *(p as *mut *mut u8) = s.free[c] };
-        s.free[c] = p;
-        s.used -= 1 << c;
+        unsafe { (*self.0.get()).a.dealloc(p, l) }
     }
 }
