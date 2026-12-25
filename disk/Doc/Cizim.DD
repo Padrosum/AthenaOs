@@ -1,8 +1,12 @@
 $TX+CX,"Çizim, klavye ve fare"$
 
-Ekran 640x480 noktadır. (0,0) sol üst köşedir. Renkler 0-15 arasıdır; bunların dışındaki bir renk (örneğin -1) o noktadaki çizimi siler. Çizim, yazıların üstünde ayrı bir katmandadır.
+Her pencerenin 640x480 noktalık kendi çizim katmanı vardır. (0,0) sol üst köşedir. Renkler 0-15 arasıdır; bunların dışındaki bir renk (örneğin -1) o noktadaki çizimi siler. Çizim, yazıların üstünde ayrı bir katmandadır.
 
 Renkler: 0 siyah, 1 mavi, 2 yeşil, 3 camgöbeği, 4 kırmızı, 5 mor, 6 kahverengi, 7 açık gri, 8 koyu gri, 9-13 sırasıyla açık mavi, yeşil, camgöbeği, kırmızı, pembe, 14 sarı, 15 beyaz.
+
+$FG,5$Pencerede çizim$FG$
+Tam pencerede (0,0) ekranın köşesidir ve 640x480'in hepsi görünür. Küçük pencerede (0,0) çerçevenin içinden başlar. Yalnız katmanın sol üstünden sığan kadarı görünür. Tamamını görmek için pencereyi $FG,4$Ctrl+Alt+F$FG$ ile ya da programdan $FG,4$WinMax(1);$FG$ ile tam yap. $FG,4$WinW$FG$ ve $FG,4$WinH$FG$ görünen alanın enini ve boyunu verir.
+$HL,1$  "%d x %d nokta\n", WinW, WinH;$HL,0$
 
 $FG,5$Çizim$FG$
 $FG,4$GrPlot(x, y, renk)$FG$ tek nokta. $FG,4$GrLine(x1, y1, x2, y2, renk)$FG$ çizgi.
@@ -42,6 +46,7 @@ $HL,1$  U8 r[4];
 Daha büyük örnek: $BT,"Balıklar",LM="#include \"/Demo/Sprite.HC\";"$  $LK,"kodu",A="FA:/Demo/Sprite.HC"$
 
 $FG,5$Klavye$FG$
+Tuşlar ve fare düğmeleri yalnız odaktaki, yani en öndeki pencereye gider.
 $FG,4$KeyGet$FG$ tuş bekler. $FG,4$KeyScan$FG$ beklemez, tuş yoksa 0 verir. İkisi de harfin kodunu verir.
 $HL,1$  "Bir tuşa bas\n";
   I64 k = KeyGet;
@@ -66,7 +71,7 @@ $HL,1$  I64 o;
 KeyDown kullanan bir oyun bitince bekleyen tuşları at: $FG,4$while (KeyScan) {}$FG$
 
 $FG,5$Fare$FG$
-$FG,4$MsX$FG$, $FG,4$MsY$FG$ farenin yeridir. $FG,4$MsBtn$FG$ basılı düğmeleri verir: 1 sol, 2 sağ, 4 orta.
+$FG,4$MsX$FG$, $FG,4$MsY$FG$ farenin yeridir; çizimle aynı (0,0) noktasından ölçülür. $FG,4$MsBtn$FG$ basılı düğmeleri verir: 1 sol, 2 sağ, 4 orta.
 $HL,1$  "x=%d y=%d düğme=%d\n", MsX, MsY, MsBtn;$HL,0$
 Fareyle resim: sol düğmeyle çiz, bir tuşla çık.
 $HL,1$  while (KeyScan) {}

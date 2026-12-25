@@ -16,6 +16,6 @@ Bu dersler hiç program yazmamış biri içindir. Sırayla oku. Her derste kodu 
 $FG,5$Kodu nereye yazacağım?$FG$
 Kısa denemeleri doğrudan kabuğa yaz. Uzun programlar için editörü aç:
 $HL,1$  Ed("/Home/Deneme.HC");$HL,0$
-Editörde F5 programı kaydeder ve çalıştırır. Esc kabuğa döner.
+Editör kendi penceresinde açılır. F5 programı kaydeder ve ayrı bir pencerede çalıştırır. Esc editörü kapatır.
 
 $LK,"Başlangıç sayfası",A="FI:/Doc/Baslangic.DD"$

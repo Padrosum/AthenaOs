@@ -3,7 +3,7 @@ $TX+CX,"Kalıcı klasör: /Home"$
 RustTemple açılınca dosyalar bellekte durur. Kapatınca eski hâline döner. Tek istisna $FG,4$/Home$FG$ klasörüdür.
 
 $FG,5$Ne zaman kalıcı?$FG$
-Bilgisayarda etiketi tam olarak $FG,4$RUSTTEMPLE$FG$ olan bir FAT32 birim varsa o birim /Home olur. virtio, SATA ve NVMe diskler olur. USB bellek henüz olmaz. Böyle bir disk yoksa /Home da bellektedir ve kapanınca silinir.
+Bilgisayarda etiketi tam olarak $FG,4$RUSTTEMPLE$FG$ olan bir FAT32 birim varsa o birim /Home olur. virtio, SATA ve NVMe diskler ile USB bellekler olur. USB bellek bilgisayar açılmadan önce takılı olmalıdır. Açıkken çıkarırsan /Home yazılamaz; yeniden başlatman gerekir. Böyle bir disk yoksa /Home da bellektedir ve kapanınca silinir.
 
 Durumu öğrenmek için:
 $HL,1$  DskInfo;$HL,0$

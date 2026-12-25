@@ -2,8 +2,8 @@ $TX+CX,"Ders 8: Klavye ve hareket"$
 
 Hareket bir yanılsamadır: eskisini sil, yenisini biraz ötede çiz, çok hızlı tekrarla.
 $HL,1$  I64 x;
-  for (x = 0; x < 300; x += 3) {
-    GrRect(0, 100, 320, 16, 0);   // eskisini sil
+  for (x = 0; x < 288; x += 3) {
+    GrRect(0, 100, 304, 16, 0);   // eskisini sil
     GrRect(x, 100, 16, 16, 14);   // yenisini çiz
     GrFlip;                       // ekrana göster
     Sleep(16);                    // saniyede yaklaşık 60 kare
@@ -30,6 +30,6 @@ $BT,"Çalıştır",LM="#include \"/Demo/Ders/Ders8.HC\";"$  $LK,"Kodu aç",A="FA
 
 $FG,5$Alıştırma$FG$
 1. Kareyi daha hızlı yap.
-2. Kare kenardan çıkınca öbür kenardan girsin. İpucu: $FG,4$if (x > 304) x = 0;$FG$
+2. Kare kenardan çıkınca öbür kenardan girsin. İpucu: $FG,4$if (x > 288) x = 0;$FG$
 
 $LK,"Sonraki: Ses",A="FI:/Doc/Ders9.DD"$  $LK,"Önceki",A="FI:/Doc/Ders7.DD"$

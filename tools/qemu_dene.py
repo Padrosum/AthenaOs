@@ -1274,53 +1274,67 @@ def ders(r):
     kodlar += [(p.name, f'#include "/Demo/Ders/{p.name}"') for p in sorted((kok / "Demo/Ders").glob("*.HC"))]
     with tempfile.TemporaryDirectory(prefix="rt-ders-") as d:
         d = pathlib.Path(d)
-        img = d / "home.img"
-        part = yeni_disk(img, "64")
-        for i, (_, kaynak) in enumerate(kodlar):
-            (d / f"s{i}.HC").write_text(f'{kaynak}\n"SON-{i}\\n";\n')
-        c = linux("mcopy", "-i", part, *[str(d / f"s{i}.HC") for i in range(len(kodlar))], "::")
-        assert c.returncode == 0, c.stderr
-        with makine(r, "ders-calistir", img) as vm:
-            for i, (ad, _) in enumerate(kodlar):
-                start = len(vm.out())
-                vm.type(f'#include "/Home/s{i}.HC"\n')
-                # Tuş bekleyen programlar sırayla boşluk, Enter ve Esc ile bitirilir.
-                tuslar, bitti = ["spc", "ret", "esc"], time.time() + 30
-                son, sonraki = f"SON-{i}\n", time.time() + 0.8
-                cekildi = False
-                while son not in vm.out()[start:] and time.time() < bitti:
-                    if "error: " in vm.out()[start:]:
-                        break
-                    if time.time() > sonraki:
-                        if ad.endswith(".HC") and not cekildi:
-                            vm.shot(f"ders-{ad[:-3]}")
-                            cekildi = True
-                        vm.key(tuslar[0])
-                        tuslar.append(tuslar.pop(0))
-                        sonraki = time.time() + 0.4
-                    time.sleep(0.03)
-                ok = son in vm.out()[start:] and "error: " not in vm.out()[start:]
-                ok &= DERS_CIKTI.get(ad, "") in vm.out()[start:]
-                vm.denetle(ad, ok, vm.out()[start:])
-                if not ok:
-                    vm.key("ctrl", "alt", "c")
-                time.sleep(0.05)
-                vm.key("esc")  # kalan tuşları siler; açılan editörü kapatır
-                time.sleep(0.05)
+        # Süre için kaynaklar üç makineye sırayla paylaştırılır; her biri kendi diskiyle aynı anda çalışır.
+        parcalar = [Rapor(f"ders{i + 1}") for i in range(3)]
+        with concurrent.futures.ThreadPoolExecutor(len(parcalar)) as ex:
+            isler = [ex.submit(ders_parca, p, d, list(enumerate(kodlar))[i::3], i == 0) for i, p in enumerate(parcalar)]
+            for p, f in zip(parcalar, isler):
+                f.result()
+                r.fails += p.fails
+                r.lines += p.lines
 
-            # Oyun baştan sona: sepet kayar, üç yıldız kaçınca biter, Esc kabuğa döndürür.
-            def oyna():
-                vm.type('#include "/Demo/Ders/Oyun3.HC"\n')
-                time.sleep(1.5)
-                olay = lambda down: vm("input-send-event", events=[{"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": "right"}}}])
-                olay(True)
-                time.sleep(0.4)
-                olay(False)
-                vm.shot("ders-oyun")
-                time.sleep(9)
-                vm.shot("ders-oyun-bitti")
-                vm.key("esc")
-            vm.check("oyun bitiyor", oyna, "Puanın: ", t=20, no=["error: "])
+
+def ders_parca(r, d, kodlar, oyun_da):
+    img = d / f"{r.name}.img"
+    part = yeni_disk(img, "64")
+    for i, (_, kaynak) in kodlar:
+        (d / f"s{i}.HC").write_text(f'{kaynak}\n"SON-{i}\\n";\n')
+    c = linux("mcopy", "-i", part, *[str(d / f"s{i}.HC") for i, _ in kodlar], "::")
+    assert c.returncode == 0, c.stderr
+    with makine(r, f"{r.name}-calistir", img) as vm:
+        for i, (ad, _) in kodlar:
+            start = len(vm.out())
+            vm.type(f'#include "/Home/s{i}.HC"\n')
+            # Tuş bekleyen programlar sırayla boşluk, Enter ve Esc ile bitirilir.
+            tuslar, bitti = ["spc", "ret", "esc"], time.time() + 30
+            son, sonraki = f"SON-{i}\n", time.time() + 0.8
+            cekildi = False
+            while son not in vm.out()[start:] and time.time() < bitti:
+                if "error: " in vm.out()[start:]:
+                    break
+                if time.time() > sonraki:
+                    if ad.endswith(".HC") and not cekildi:
+                        vm.shot(f"ders-{ad[:-3]}")
+                        cekildi = True
+                    vm.key(tuslar[0])
+                    tuslar.append(tuslar.pop(0))
+                    sonraki = time.time() + 0.4
+                time.sleep(0.03)
+            ok = son in vm.out()[start:] and "error: " not in vm.out()[start:]
+            ok &= DERS_CIKTI.get(ad, "") in vm.out()[start:]
+            vm.denetle(ad, ok, vm.out()[start:])
+            if not ok:
+                vm.key("ctrl", "alt", "c")
+            time.sleep(0.05)
+            vm.key("esc")  # kalan tuşları siler; açılan editörü kapatır
+            time.sleep(0.05)
+
+        if not oyun_da:
+            return
+
+        # Oyun baştan sona: sepet kayar, üç yıldız kaçınca biter, Esc kabuğa döndürür.
+        def oyna():
+            vm.type('#include "/Demo/Ders/Oyun3.HC"\n')
+            time.sleep(1.5)
+            olay = lambda down: vm("input-send-event", events=[{"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": "right"}}}])
+            olay(True)
+            time.sleep(0.4)
+            olay(False)
+            vm.shot("ders-oyun")
+            time.sleep(9)
+            vm.shot("ders-oyun-bitti")
+            vm.key("esc")
+        vm.check("oyun bitiyor", oyna, "Puanın: ", t=20, no=["error: "])
 
 
 def run(name, fn):

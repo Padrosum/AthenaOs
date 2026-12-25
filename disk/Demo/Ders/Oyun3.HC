@@ -4,7 +4,7 @@ I64 yx[3], yy[3];                     // üç yıldız
 
 U0 YeniYildiz(I64 i, I64 y)
 {
-  yx[i] = Rand % 312;
+  yx[i] = Rand % 296;
   yy[i] = y;
 }
 
@@ -21,7 +21,7 @@ U0 Basla()
 U0 Ciz()
 {
   I64 i;
-  GrRect(0, 16, 320, 384, 0);
+  GrRect(0, 16, 304, 384, 0);
   GrRect(sepet, 376, 48, 10, 6);
   for (i = 0; i < 3; i++)
     if (yy[i] >= 32)
@@ -57,7 +57,7 @@ U0 Oyna()
   while (KeyScan) {}
   while (k != 27 && can > 0) {
     if (KeyDown(203) && sepet > 0) sepet -= 5;
-    if (KeyDown(205) && sepet < 272) sepet += 5;
+    if (KeyDown(205) && sepet < 256) sepet += 5;
     Ilerle;
     Ciz;
     Sleep(16);

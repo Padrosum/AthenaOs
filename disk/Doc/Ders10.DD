@@ -21,7 +21,7 @@ $HL,1$  Cp("/Demo/Ders/Oyun3.HC", "/Home/Oyunum.HC");
 Editörde F5 oyunu çalıştırır. /Home'un ne zaman kalıcı olduğunu $LK,"burada",A="FI:/Doc/Home.DD"$ okuyabilirsin.
 
 $FG,5$Alıştırma$FG$
-1. Sepeti küçült ya da büyüt. İpucu: 48 sayısı sepetin enidir, 272 = 320 - 48.
+1. Sepeti küçült ya da büyüt. İpucu: 48 sayısı sepetin enidir, 256 = 304 - 48; 304 oyun alanının eni.
 2. Can sayısını 5 yap.
 3. Puan 20 olunca "Kazandın!" yazsın ve oyun bitsin.
 4. Bazen kırmızı bir taş düşsün. Yakalarsan can gitsin.

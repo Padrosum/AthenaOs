@@ -1,6 +1,8 @@
 $TX+CX,"Ders 7: Çizim"$
 
-Ekran 640 nokta eninde, 480 nokta boyundadır. Bir noktayı iki sayı anlatır: $FG,4$x$FG$ soldan uzaklık, $FG,4$y$FG$ yukarıdan uzaklık. (0,0) sol üst köşedir. y aşağı doğru büyür.
+Çizim alanı en çok 640 nokta eninde, 480 nokta boyundadır. Bir noktayı iki sayı anlatır: $FG,4$x$FG$ soldan uzaklık, $FG,4$y$FG$ yukarıdan uzaklık. (0,0) sol üst köşedir. y aşağı doğru büyür.
+
+Programın penceresi tam ekransa (0,0) ekranın köşesidir. Küçük pencerede (0,0) pencerenin içinin köşesidir ve yalnız sol üstten sığan kadarı görünür. $FG,4$Ctrl+Alt+F$FG$ pencereyi tam yapar.
 
 Renkler 0 ile 15 arasında sayıdır:
   0 siyah      1 mavi        2 yeşil       3 camgöbeği

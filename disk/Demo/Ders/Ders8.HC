@@ -10,10 +10,10 @@ U0 Gez()
     if (KeyDown(200)) y -= 3;         // yukarı ok
     if (KeyDown(208)) y += 3;         // aşağı ok
     if (x < 0) x = 0;
-    if (x > 304) x = 304;
+    if (x > 288) x = 288;
     if (y < 16) y = 16;
     if (y > 384) y = 384;
-    GrRect(0, 16, 320, 384, 0);
+    GrRect(0, 16, 304, 384, 0);
     GrRect(x, y, 16, 16, 14);
     GrFlip;
     Sleep(16);

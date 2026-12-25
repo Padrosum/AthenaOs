@@ -9,18 +9,36 @@ $FG,5$Tuşlar$FG$
   Sol, sağ, Home, End, Delete   satırı düzenle
   Esc                satırı sil
   PgUp, PgDn         ekranı kaydır
-  Ctrl+Alt+C         çalışan programı ve sesi kes
+  Ctrl+Alt+C         çalışan programı ve sesini kes
 
-$FG,5$Pencereler$FG$
-  Ctrl+Alt+T         yeni pencere
-  Ctrl+Alt+Tab       sonraki pencere
+$FG,5$Pencereler$FG$ $AN,"pencere"$
+Her pencerenin kendi HolyC oturumu, yazısı, geçmişi ve çizimi vardır. Biri takılsa da ötekiler çalışır. En çok 8 pencere açılır. İkinci pencere açılınca ekran ikiye bölünür.
+
+  Ctrl+Alt+T         yeni uçbirim
+  Alt+Tab            sonraki pencere (Ctrl+Alt+Tab da olur)
+  Ctrl+Alt+F         tam pencere ve geri
   Ctrl+Alt+X         pencereyi kapat
-  Ctrl+Alt+C         yalnız seçili penceredeki programı kes
+  Ctrl+Alt+C         yalnız öndeki pencerenin programını kes
+
+Fareyle: tıkladığın pencere öne gelir. Başlığından tutup taşırsın. Yan ve alt kenardan boyunu değiştirirsin. $FG,4$[X]$FG$ kapatır. Kaydedilmemiş editör kapanmadan önce sorar.
+
+$FG,4$Spawn(komut, ad)$FG$ yeni uçbirim açar, komutu orada çalıştırır ve pencerenin numarasını verir. İkisi de yazılmayabilir. (Bunu $FG,4$WinOpen$FG$ ile yapar.) $FG,4$TaskRep;$FG$ pencereleri listeler. $FG,4$Kill(no)$FG$ o numaralı pencereyi kapatır.
+$HL,1$  I64 no = Spawn("\"Selam\\n\";", "Deneme");
+  Sleep(1500);
+  TaskRep;
+  Kill(no);
+  WinMax(1);$HL,0$
+$FG,4$WinTitle(ad)$FG$ kendi pencerenin başlığını değiştirir. $FG,4$WinMax(1)$FG$ tam pencere yapar, $FG,4$WinMax(0)$FG$ küçültür. $FG,4$WinW$FG$, $FG,4$WinH$FG$ çizilebilen alanı nokta olarak verir.
+$HL,1$  WinTitle("Oyunum");
+  WinMax(0);
+  "%d x %d\n", WinW, WinH;
+  WinMax(1);
+  WinTitle("Uçbirim");$HL,0$
+Ses bütün pencerelerde ortaktır. $FG,4$Ctrl+Alt+C$FG$ ve pencere kapatma yalnız o pencerenin başlattığı sesi keser.
 
 $FG,5$Ekran ve sistem$FG$
-$FG,4$Help;$FG$ kısa yardımı gösterir. $FG,4$Ver;$FG$ sürümü yazar.
-$HL,1$  Help;
-  Ver;$HL,0$
+$FG,4$Help;$FG$ başlangıç sayfasını açar. $FG,4$HelpText;$FG$ kısa yardımı yazı olarak gösterir. $FG,4$Ver;$FG$ sürümü yazar.
+$HL,1$  Ver;$HL,0$
 $FG,4$Clear;$FG$ ya da $FG,4$Cls;$FG$ ekranı ve çizimleri siler.
 $HL,1$  Clear;
   Cls;$HL,0$
@@ -41,7 +59,7 @@ $HL,1$  Date;
 $FG,4$Mem;$FG$ bellek durumunu gösterir. $FG,4$MemUsed$FG$, $FG,4$MemTotal$FG$ ve $FG,4$DskUsed$FG$ aynı sayıları bayt olarak verir.
 $HL,1$  Mem;
   "%d / %d bayt, RAM disk %d\n", MemUsed, MemTotal, DskUsed;$HL,0$
-$FG,4$Reboot;$FG$ yeniden başlatır. $FG,4$ShutDown;$FG$ kapatır. İkisi de önce /Home'u diske yazar.
+$FG,4$Reboot;$FG$ yeniden başlatır. $FG,4$ShutDown;$FG$ kapatır. İkisi de önce /Home'u diske yazar. Editörde kaydedilmemiş metin varsa bir kez uyarır; yine istiyorsan komutu yinele.
 
 $FG,5$Dosyalar$FG$ $AN,"dosya"$
 Yollar $FG,4$/$FG$ ile başlar. Açılışta her şey bellektedir. Yalnız $LK,"/Home",A="FI:/Doc/Home.DD"$ kalıcı olabilir.

@@ -1,8 +1,8 @@
 // Ders 7: çizim. Bir tuşa basınca biter.
 while (KeyScan) {}                    // eski tuşları at
 
-GrRect(0, 16, 320, 384, 11);          // gökyüzü
-GrRect(0, 300, 320, 100, 2);          // çimen
+GrRect(0, 16, 304, 384, 11);          // gökyüzü
+GrRect(0, 300, 304, 100, 2);          // çimen
 GrRect(90, 220, 140, 100, 6);         // ev
 GrLine(90, 220, 160, 150, 4);         // çatı
 GrLine(160, 150, 230, 220, 4);
