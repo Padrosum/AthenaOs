@@ -1,0 +1,343 @@
+//! x86_64 donanımı: GDT/IDT, 8259, PIT, RTC, seri port, hoparlör.
+use crate::global::Global;
+use core::arch::{asm, global_asm};
+use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
+
+pub fn outb(port: u16, v: u8) {
+    unsafe { asm!("out dx, al", in("dx") port, in("al") v, options(nomem, nostack)) }
+}
+pub fn inb(port: u16) -> u8 {
+    let v;
+    unsafe { asm!("in al, dx", out("al") v, in("dx") port, options(nomem, nostack)) }
+    v
+}
+pub fn tsc() -> u64 {
+    unsafe { core::arch::x86_64::_rdtsc() }
+}
+/// Sonraki kesmeye kadar uyur.
+pub fn idle() {
+    unsafe { asm!("hlt", options(nomem, nostack)) }
+}
+pub fn halt() -> ! {
+    loop {
+        unsafe { asm!("cli", "hlt") }
+    }
+}
+
+// ---------------------------------------------------------------- Kesmeler
+
+// Her giriş hata kodunu (yoksa 0) ve kesme numarasını yığına koyar. fxsave,
+// Rust işleyicisinin bozabileceği SSE yazmaçlarını korur.
+global_asm!(
+    r#"
+.altmacro
+.macro isr n
+  .balign 16
+  .if (\n == 8) || ((\n >= 10) && (\n <= 14)) || (\n == 17) || (\n == 21) || (\n == 29) || (\n == 30)
+  .else
+    push 0
+  .endif
+  push \n
+  jmp isr_common
+.endm
+.balign 16
+.globl isr_table
+isr_table:
+.set i, 0
+.rept 48
+  isr %i
+  .set i, i+1
+.endr
+
+isr_common:
+  push rax
+  push rbx
+  push rcx
+  push rdx
+  push rsi
+  push rdi
+  push rbp
+  push r8
+  push r9
+  push r10
+  push r11
+  push r12
+  push r13
+  push r14
+  push r15
+  mov rdi, rsp
+  mov rbp, rsp
+  sub rsp, 512
+  and rsp, -16
+  fxsave64 [rsp]
+  cld
+  call {handler}
+  fxrstor64 [rsp]
+  mov rsp, rbp
+  pop r15
+  pop r14
+  pop r13
+  pop r12
+  pop r11
+  pop r10
+  pop r9
+  pop r8
+  pop rbp
+  pop rdi
+  pop rsi
+  pop rdx
+  pop rcx
+  pop rbx
+  pop rax
+  add rsp, 16
+  iretq
+"#,
+    handler = sym on_interrupt
+);
+
+unsafe extern "C" {
+    static isr_table: u8;
+}
+
+#[repr(C)]
+struct Frame {
+    regs: [u64; 15],
+    vec: u64,
+    err: u64,
+    rip: u64,
+    cs: u64,
+    rflags: u64,
+    rsp: u64,
+    ss: u64,
+}
+
+const NAMES: [&str; 20] = [
+    "Sıfıra bölme", "Hata ayıklama", "NMI", "Kesme noktası", "Taşma", "Sınır aşımı",
+    "Geçersiz komut", "FPU yok", "Çifte hata", "FPU bölütü", "Geçersiz TSS", "Bölüt yok",
+    "Yığın bölütü", "Genel koruma", "Sayfa hatası", "Ayrılmış", "x87 hatası", "Hizalama",
+    "Makine denetimi", "SIMD hatası",
+];
+
+extern "sysv64" fn on_interrupt(f: &Frame) {
+    match f.vec {
+        0..=31 => {
+            let cr2: u64;
+            unsafe { asm!("mov {}, cr2", out(reg) cr2) }
+            panic!(
+                "İşlemci istisnası {} ({})\nhata={:#x} rip={:#x} rsp={:#x} cr2={:#x}",
+                f.vec,
+                NAMES.get(f.vec as usize).unwrap_or(&"?"),
+                f.err, f.rip, f.rsp, cr2
+            );
+        }
+        32 => {
+            TICKS.fetch_add(1, Relaxed);
+        }
+        33 | 44 => crate::kbd::on_irq(),
+        // 7 ve 15 sahte olabilir; sahte kesmede EOI verilmez.
+        39 => return,
+        47 => {
+            outb(0x20, 0x20);
+            return;
+        }
+        _ => {}
+    }
+    if f.vec >= 40 {
+        outb(0xA0, 0x20);
+    }
+    outb(0x20, 0x20);
+}
+
+#[repr(C, packed)]
+struct Ptr {
+    limit: u16,
+    base: u64,
+}
+
+static GDT: [u64; 3] = [0, 0x00AF_9A00_0000_FFFF, 0x00CF_9200_0000_FFFF];
+static IDT: Global<[[u64; 2]; 48]> = Global::new([[0; 2]; 48]);
+
+/// 1 kHz sayaç.
+static TICKS: AtomicU64 = AtomicU64::new(0);
+static TSC_PER_US: AtomicU64 = AtomicU64::new(1000);
+static BOOT_UNIX: AtomicU64 = AtomicU64::new(0);
+
+pub fn init() {
+    unsafe {
+        asm!("cli");
+        let gdt = Ptr { limit: 23, base: GDT.as_ptr() as u64 };
+        asm!(
+            "lgdt [{g}]",
+            "push 8",
+            "lea {t}, [rip + 2f]",
+            "push {t}",
+            "retfq",
+            "2:",
+            "mov ds, {d:x}", "mov es, {d:x}", "mov ss, {d:x}",
+            g = in(reg) &gdt, t = out(reg) _, d = in(reg) 16u32,
+        );
+        let base = &raw const isr_table as u64;
+        let idt = IDT.get();
+        for (i, e) in idt.iter_mut().enumerate() {
+            let a = base + i as u64 * 16;
+            e[0] = (a & 0xFFFF) | (8 << 16) | (0x8E00 << 32) | ((a >> 16 & 0xFFFF) << 48);
+            e[1] = a >> 32;
+        }
+        let p = Ptr { limit: 48 * 16 - 1, base: idt.as_ptr() as u64 };
+        asm!("lidt [{}]", in(reg) &p);
+    }
+    route_pic();
+    // 8259: IRQ0-15 -> 32-47; yalnız saat, klavye, ikinci yonga ve fare açık.
+    for (p, v) in [
+        (0x20, 0x11), (0xA0, 0x11), (0x21, 32), (0xA1, 40), (0x21, 4), (0xA1, 2),
+        (0x21, 1), (0xA1, 1), (0x21, 0xF8), (0xA1, 0xEF),
+    ] {
+        outb(p, v);
+        outb(0x80, 0);
+    }
+    let div = 1_193_182u32 / 1000;
+    outb(0x43, 0x34);
+    outb(0x40, div as u8);
+    outb(0x40, (div >> 8) as u8);
+    serial_init();
+    crate::kbd::init();
+    unsafe { asm!("sti") }
+
+    // Zamanlayıcı gerçekten vuruyor mu? Vurmuyorsa `hlt` sonsuza dek uyur.
+    let limit = tsc();
+    let t0 = ticks();
+    while ticks() == t0 {
+        assert!(tsc() - limit < 20_000_000_000, "PIT kesmesi gelmiyor");
+    }
+    let (c0, t0) = (tsc(), ticks());
+    while ticks() < t0 + 50 {}
+    TSC_PER_US.store(((tsc() - c0) / 50_000).max(1), Relaxed);
+    BOOT_UNIX.store(rtc_unix().saturating_sub(ticks() / 1000), Relaxed);
+}
+
+/// Yerel APIC açıksa 8259 kesmelerini LINT0 üzerinden geçirir.
+fn route_pic() {
+    unsafe {
+        let (lo, hi): (u32, u32);
+        asm!("rdmsr", in("ecx") 0x1B, out("eax") lo, out("edx") hi);
+        if lo & 0x800 == 0 {
+            return;
+        }
+        if lo & 0x400 != 0 {
+            asm!("wrmsr", in("ecx") 0x835, in("eax") 0x700u32, in("edx") 0);
+        } else {
+            let base = ((hi as u64) << 32 | lo as u64) & 0xF_FFFF_F000;
+            ((base + 0x350) as *mut u32).write_volatile(0x700);
+        }
+    }
+}
+
+// ------------------------------------------------------------------- Zaman
+
+pub fn ticks() -> u64 {
+    TICKS.load(Relaxed)
+}
+pub fn tsc_us(d: u64) -> u64 {
+    d / TSC_PER_US.load(Relaxed)
+}
+pub fn unix_ms() -> i64 {
+    (BOOT_UNIX.load(Relaxed) * 1000 + ticks()) as i64
+}
+
+fn rtc_unix() -> u64 {
+    let rd = |r: u8| {
+        outb(0x70, r | 0x80);
+        inb(0x71)
+    };
+    let snap = || {
+        for _ in 0..1_000_000 {
+            if rd(0x0A) & 0x80 == 0 {
+                break;
+            }
+        }
+        [rd(0), rd(2), rd(4), rd(7), rd(8), rd(9)]
+    };
+    let mut a = snap();
+    for _ in 0..10 {
+        let b = snap();
+        if a == b {
+            break;
+        }
+        a = b;
+    }
+    let mode = rd(0x0B);
+    let pm = a[2] & 0x80 != 0;
+    a[2] &= 0x7F;
+    if mode & 4 == 0 {
+        a = a.map(|x| (x >> 4) * 10 + (x & 15));
+    }
+    if mode & 2 == 0 {
+        a[2] = a[2] % 12 + if pm { 12 } else { 0 };
+    }
+    let [s, mi, h, d, mo, y] = a.map(u64::from);
+    days_from_civil(2000 + y as i64, mo as i64, d as i64) as u64 * 86400 + h * 3600 + mi * 60 + s
+}
+
+// Howard Hinnant'ın takvim formülleri.
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * ((m + 9) % 12) + 2) / 5 + d - 1;
+    era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
+}
+
+/// Unix günü -> (yıl, ay, gün).
+pub fn civil(days: i64) -> (i64, i64, i64) {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + i64::from(m <= 2), m, doy - (153 * mp + 2) / 5 + 1)
+}
+
+// -------------------------------------------------------- Seri port ve ses
+
+const COM1: u16 = 0x3F8;
+static SERIAL: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+fn serial_init() {
+    outb(COM1 + 7, 0x5A);
+    if inb(COM1 + 7) != 0x5A {
+        return;
+    }
+    for (r, v) in [(1, 0), (3, 0x80), (0, 1), (1, 0), (3, 3), (2, 0xC7), (4, 3)] {
+        outb(COM1 + r, v);
+    }
+    SERIAL.store(true, Relaxed);
+}
+
+pub fn serial(s: &str) {
+    if !SERIAL.load(Relaxed) {
+        return;
+    }
+    for b in s.bytes() {
+        for _ in 0..100_000 {
+            if inb(COM1 + 5) & 0x20 != 0 {
+                break;
+            }
+        }
+        outb(COM1, b);
+    }
+}
+
+/// PC hoparlörü; 0 susturur.
+pub fn sound(hz: u32) {
+    if hz < 20 {
+        outb(0x61, inb(0x61) & !3);
+        return;
+    }
+    let d = (1_193_182 / hz).max(1);
+    outb(0x43, 0xB6);
+    outb(0x42, d as u8);
+    outb(0x42, (d >> 8) as u8);
+    outb(0x61, inb(0x61) | 3);
+}

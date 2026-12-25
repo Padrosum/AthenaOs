@@ -1,0 +1,10 @@
+[package]
+name = "hstd"
+description = "holyp'nin ihtiyaç duyduğu kadar std: RAM disk, konsol, saat"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+hashbrown = "0.15"
+libm = "0.2"

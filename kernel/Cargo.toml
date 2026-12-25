@@ -1,0 +1,17 @@
+[package]
+name = "rusttemple"
+description = "TempleOS'tan esinlenen, HolyC kabuklu Rust çekirdeği"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "rusttemple"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+hstd = { path = "../crates/hstd" }
+holyp = { path = "../crates/holyp" }
+uefi = "0.35"

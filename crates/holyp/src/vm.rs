@@ -1,0 +1,1606 @@
+#[allow(unused_imports)]
+use std::prelude::*;
+use crate::compiler::Compiled;
+use crate::error::{Error, Result, Span};
+use crate::memory::{self, Heap, Loc, Ptr};
+use crate::value::{Function, NativeId, Op, SlotForm, SlotInfo, TypeTag, Value, cmp_ord};
+use std::collections::HashMap;
+use std::fs::File;
+use std::io::{Read, Write};
+use std::rc::Rc;
+use std::thread;
+use std::time::Duration;
+
+pub struct Vm {
+    pub stack: Vec<Value>,
+    frames: Vec<CallFrame>,
+    pub globals: HashMap<String, Value>,
+    global_mem: Vec<u8>,
+    global_slots: HashMap<String, SlotInfo>,
+    heap: Heap,
+    next_frame: u32,
+    rng: u64,
+    out: Box<dyn Write>,
+    capture: bool,
+    pub captured: String,
+    handlers: Vec<TryHandler>,
+    except_ch: i64,
+    catch_except: bool,
+    fun_intern: Vec<Value>,
+    files: HashMap<i64, File>,
+    next_fd: i64,
+    stdin: Box<dyn Read>,
+    pub exe_mode: bool,
+    pub stream_buf: String,
+}
+
+#[derive(Clone)]
+struct TryHandler {
+    catch_ip: usize,
+    frame_i: usize,
+    stack_len: usize,
+}
+
+const FUN_HANDLE_TAG: u64 = 0xF0C0_0000_0000_0000;
+
+fn pack_handle(i: usize) -> i64 {
+    (FUN_HANDLE_TAG | (i as u64 & 0xFFFF_FFFF_FFFF)) as i64
+}
+
+fn unpack_handle(n: i64) -> Option<usize> {
+    let u = n as u64;
+    if u & 0xFFFF_0000_0000_0000 == FUN_HANDLE_TAG {
+        Some((u & 0xFFFF_FFFF_FFFF) as usize)
+    } else {
+        None
+    }
+}
+
+struct CallFrame {
+    func: Rc<Function>,
+    ip: usize,
+    base: usize,
+    mem: Vec<u8>,
+    frame_id: u32,
+    parent_frame_id: Option<u32>,
+}
+
+impl Vm {
+    pub fn new_stdout() -> Self {
+        Self::with_writer(Box::new(std::io::stdout()), false)
+    }
+
+    pub fn new_capture() -> Self {
+        Self::with_writer(Box::new(std::io::sink()), true)
+    }
+
+    fn with_writer(out: Box<dyn Write>, capture: bool) -> Self {
+        let mut vm = Self {
+            stack: Vec::with_capacity(256),
+            frames: Vec::new(),
+            globals: HashMap::new(),
+            global_mem: Vec::new(),
+            global_slots: HashMap::new(),
+            heap: Heap::new(),
+            next_frame: 1,
+            rng: 0x00C0_FFEE_5EED_u64,
+            out,
+            capture,
+            captured: String::new(),
+            handlers: Vec::new(),
+            except_ch: 0,
+            catch_except: false,
+            fun_intern: Vec::new(),
+            files: HashMap::new(),
+            next_fd: 3,
+            stdin: if capture {
+                Box::new(std::io::Cursor::new(Vec::<u8>::new()))
+            } else {
+                Box::new(std::io::stdin())
+            },
+            exe_mode: false,
+            stream_buf: String::new(),
+        };
+        crate::runtime::register_natives(&mut vm);
+        vm
+    }
+
+    pub fn write_str(&mut self, s: &str) {
+        if self.capture {
+            self.captured.push_str(s);
+        }
+        let _ = write!(self.out, "{s}");
+        let _ = self.out.flush();
+    }
+
+    pub fn load_compiled(&mut self, compiled: &Compiled) {
+        self.reload_compiled(compiled, false);
+    }
+
+    pub fn reload_compiled(&mut self, compiled: &Compiled, keep_globals: bool) {
+        let old = if keep_globals {
+            Some((
+                std::mem::take(&mut self.global_mem),
+                self.global_slots.clone(),
+            ))
+        } else {
+            None
+        };
+        self.global_mem = vec![0u8; compiled.global_size as usize];
+        self.global_slots = compiled.global_slots.clone();
+        if let Some((old_mem, old_slots)) = old {
+            for (name, old_slot) in old_slots {
+                let Some(new_slot) = self.global_slots.get(&name).cloned() else {
+                    continue;
+                };
+                let n = old_slot.size.min(new_slot.size) as usize;
+                let os = old_slot.offset as usize;
+                let ns = new_slot.offset as usize;
+                if os + n <= old_mem.len() && ns + n <= self.global_mem.len() {
+                    self.global_mem[ns..ns + n].copy_from_slice(&old_mem[os..os + n]);
+                }
+            }
+        }
+        for (name, fun) in &compiled.functions {
+            self.globals
+                .insert(name.clone(), Value::Fun(Rc::clone(fun)));
+        }
+    }
+
+    pub fn run_function(&mut self, func: Rc<Function>) -> Result<Value> {
+        self.prepare_function(func);
+        self.run()
+    }
+
+    pub fn prepare_function(&mut self, func: Rc<Function>) {
+        self.stack.clear();
+        self.frames.clear();
+        let frame_id = self.next_frame;
+        self.next_frame = self.next_frame.wrapping_add(1);
+        let mem = vec![0u8; func.frame_size as usize];
+        self.frames.push(CallFrame {
+            func,
+            ip: 0,
+            base: 0,
+            mem,
+            frame_id,
+            parent_frame_id: None,
+        });
+    }
+
+    pub fn peek_span(&self) -> Option<Span> {
+        let f = self.frames.last()?;
+        f.func.chunk.spans.get(f.ip).cloned()
+    }
+
+    pub fn call_stack(&self) -> Vec<(String, Span, usize)> {
+        self.frames
+            .iter()
+            .rev()
+            .map(|f| {
+                let span = f
+                    .func
+                    .chunk
+                    .spans
+                    .get(f.ip)
+                    .cloned()
+                    .unwrap_or_else(|| Span::new(&f.func.name, 1, 1));
+                (f.func.name.clone(), span, f.ip)
+            })
+            .collect()
+    }
+
+    pub fn inspect(&self, name: &str) -> Result<Value> {
+        if let Some(f) = self.frames.last()
+            && let Some(i) = f.func.local_names.iter().position(|n| n == name)
+        {
+            return self.get_local(i as u16);
+        }
+        self.get_global(name)
+    }
+
+    pub fn current_locals(&self) -> Vec<(String, String)> {
+        let Some(f) = self.frames.last() else {
+            return Vec::new();
+        };
+        f.func
+            .local_names
+            .iter()
+            .enumerate()
+            .filter_map(|(i, n)| {
+                if n.is_empty() {
+                    return None;
+                }
+                let v = self.get_local(i as u16).ok()?;
+                Some((n.clone(), v.to_string()))
+            })
+            .collect()
+    }
+
+    fn run(&mut self) -> Result<Value> {
+        let mut n = 0u32;
+        loop {
+            n = n.wrapping_add(1);
+            if n & 0x3FF == 0 {
+                if (std::hal::get().interrupted)() {
+                    return Err(self.err("interrupted (Ctrl+Alt+C)"));
+                }
+                if self.frames.len() > 20_000 {
+                    return Err(self.err("stack overflow"));
+                }
+            }
+            if let Some(v) = self.exec_current_op()? {
+                return Ok(v);
+            }
+        }
+    }
+
+    fn frame_span(&self) -> Span {
+        let f = self.frames.last().unwrap();
+        let i = f.ip.saturating_sub(1);
+        f.func
+            .chunk
+            .spans
+            .get(i)
+            .cloned()
+            .unwrap_or_else(|| Span::new(&f.func.name, 1, 1))
+    }
+
+    fn err(&self, msg: impl Into<String>) -> Error {
+        Error::at(self.frame_span(), msg)
+    }
+
+    fn push(&mut self, v: Value) {
+        self.stack.push(v);
+    }
+
+    fn pop(&mut self) -> Result<Value> {
+        self.stack.pop().ok_or_else(|| self.err("stack underflow"))
+    }
+
+    fn peek(&self) -> Result<&Value> {
+        self.stack.last().ok_or_else(|| self.err("stack underflow"))
+    }
+
+    fn const_at(&self, i: u16) -> Result<Value> {
+        let f = self.frames.last().unwrap();
+        f.func
+            .chunk
+            .constants
+            .get(i as usize)
+            .cloned()
+            .ok_or_else(|| self.err("bad constant index"))
+    }
+
+    fn name_at(&self, i: u16) -> Result<Rc<str>> {
+        let f = self.frames.last().unwrap();
+        match f.func.chunk.constants.get(i as usize) {
+            Some(Value::Str(s)) => Ok(Rc::clone(s)),
+            Some(other) => Err(self.err(format!("expected name, got {other}"))),
+            None => Err(self.err("bad constant index")),
+        }
+    }
+
+    pub fn exec_current_op(&mut self) -> Result<Option<Value>> {
+        let Some(frame_i) = self.frames.len().checked_sub(1) else {
+            return Ok(Some(Value::Nil));
+        };
+        if self.frames[frame_i].ip >= self.frames[frame_i].func.chunk.ops.len() {
+            return Err(self.err("fell off end of function without return"));
+        }
+        let op = self.frames[frame_i].func.chunk.ops[self.frames[frame_i].ip];
+        self.frames[frame_i].ip += 1;
+        match op {
+            Op::Const(i) => {
+                let v = self.const_at(i)?;
+                let v = self.intern_if_str(v)?;
+                self.push(v);
+            }
+            Op::Nil => self.push(Value::Nil),
+            Op::True => self.push(Value::Bool(true)),
+            Op::False => self.push(Value::Bool(false)),
+            Op::Pop => {
+                self.pop()?;
+            }
+            Op::Dup => {
+                let v = self.peek()?.clone();
+                self.push(v);
+            }
+            Op::GetLocal(i) => {
+                let v = self.get_local(i)?;
+                self.push(v);
+            }
+            Op::SetLocal(i) => {
+                let v = self.peek()?.clone();
+                self.set_local(i, &v)?;
+            }
+            Op::GetUpvalue { depth, slot } => {
+                let v = self.get_upvalue(depth, slot)?;
+                self.push(v);
+            }
+            Op::SetUpvalue { depth, slot } => {
+                let v = self.peek()?.clone();
+                self.set_upvalue(depth, slot, &v)?;
+            }
+            Op::GetGlobal(i) => {
+                let name = self.name_at(i)?;
+                let v = self.get_global(&name)?;
+                self.push(v);
+            }
+            Op::SetGlobal(i) => {
+                let name = self.name_at(i)?;
+                let v = self.peek()?.clone();
+                self.set_global(&name, &v)?;
+            }
+            Op::DefineGlobal(i) => {
+                let name = self.name_at(i)?;
+                let v = self.pop()?;
+                if self.global_slots.contains_key(name.as_ref()) {
+                    self.set_global(&name, &v)?;
+                } else {
+                    self.globals.insert(name.to_string(), v);
+                }
+            }
+            Op::Add => self.add_sub_fast(false)?,
+            Op::Sub => self.add_sub_fast(true)?,
+            Op::Mul => self.mul_fast()?,
+            Op::Div => {
+                let b = self.pop()?;
+                let a = self.pop()?;
+                if a.is_float() || b.is_float() {
+                    let d = b.as_f64();
+                    if d == 0.0 {
+                        return Err(self.err("division by zero"));
+                    }
+                    self.push(Value::F64(a.as_f64() / d));
+                } else if a.is_unsigned() || b.is_unsigned() {
+                    let d = b.as_u64();
+                    if d == 0 {
+                        return Err(self.err("division by zero"));
+                    }
+                    self.push(Value::U64(a.as_u64() / d));
+                } else {
+                    let d = b.as_i64();
+                    if d == 0 {
+                        return Err(self.err("division by zero"));
+                    }
+                    self.push(Value::I64(a.as_i64().wrapping_div(d)));
+                }
+            }
+            Op::Mod => {
+                let b = self.pop()?;
+                let a = self.pop()?;
+                if a.is_float() || b.is_float() {
+                    self.push(Value::F64(a.as_f64() % b.as_f64()));
+                } else {
+                    let d = b.as_i64();
+                    if d == 0 {
+                        return Err(self.err("modulo by zero"));
+                    }
+                    self.push(Value::I64(a.as_i64().wrapping_rem(d)));
+                }
+            }
+            Op::Pow => {
+                let b = self.pop()?;
+                let a = self.pop()?;
+                if a.is_float() || b.is_float() {
+                    self.push(Value::F64(a.as_f64().powf(b.as_f64())));
+                } else {
+                    let exp = b.as_i64();
+                    if exp < 0 {
+                        self.push(Value::F64((a.as_i64() as f64).powf(exp as f64)));
+                    } else {
+                        self.push(Value::I64(a.as_i64().wrapping_pow(exp as u32)));
+                    }
+                }
+            }
+            Op::Neg => {
+                let a = self.pop()?;
+                if a.is_float() {
+                    self.push(Value::F64(-a.as_f64()));
+                } else {
+                    self.push(Value::I64(a.as_i64().wrapping_neg()));
+                }
+            }
+            Op::Not => {
+                let a = self.pop()?;
+                self.push(Value::Bool(!a.is_truthy()));
+            }
+            Op::BitNot => {
+                let a = self.pop()?;
+                self.push(Value::I64(!a.as_i64()));
+            }
+            Op::BitAnd => self.bin_int(|a, b| a & b)?,
+            Op::BitOr => self.bin_int(|a, b| a | b)?,
+            Op::BitXor => self.bin_int(|a, b| a ^ b)?,
+            Op::Shl => {
+                let b = self.pop()?;
+                let a = self.pop()?;
+                if a.is_unsigned() {
+                    self.push(Value::U64(a.as_u64().wrapping_shl(b.as_u64() as u32)));
+                } else {
+                    self.push(Value::I64(a.as_i64().wrapping_shl(b.as_u64() as u32)));
+                }
+            }
+            Op::Shr => {
+                let b = self.pop()?;
+                let a = self.pop()?;
+                if a.is_unsigned() {
+                    self.push(Value::U64(a.as_u64().wrapping_shr(b.as_u64() as u32)));
+                } else {
+                    self.push(Value::I64(a.as_i64().wrapping_shr(b.as_u64() as u32)));
+                }
+            }
+            Op::Eq => {
+                let b = self.pop()?;
+                let a = self.pop()?;
+                self.push(Value::Bool(a == b));
+            }
+            Op::Ne => {
+                let b = self.pop()?;
+                let a = self.pop()?;
+                self.push(Value::Bool(a != b));
+            }
+            Op::Lt => self.cmp(std::cmp::Ordering::Less, false)?,
+            Op::Le => self.cmp(std::cmp::Ordering::Greater, true)?,
+            Op::Gt => self.cmp(std::cmp::Ordering::Greater, false)?,
+            Op::Ge => self.cmp(std::cmp::Ordering::Less, true)?,
+            Op::LogXor => {
+                let b = self.pop()?;
+                let a = self.pop()?;
+                self.push(Value::Bool(a.is_truthy() != b.is_truthy()));
+            }
+            Op::Jump(t) => self.frames.last_mut().unwrap().ip = t as usize,
+            Op::JumpIfFalse(t) => {
+                if !self.peek()?.is_truthy() {
+                    self.frames.last_mut().unwrap().ip = t as usize;
+                }
+            }
+            Op::JumpIfTrue(t) => {
+                if self.peek()?.is_truthy() {
+                    self.frames.last_mut().unwrap().ip = t as usize;
+                }
+            }
+            Op::JumpIfEq(t) => {
+                let val = self.pop()?;
+                let expr = self.peek()?;
+                if *expr == val {
+                    self.frames.last_mut().unwrap().ip = t as usize;
+                }
+            }
+            Op::JumpIfRange(t) => {
+                let hi = self.pop()?;
+                let lo = self.pop()?;
+                let expr = self.peek()?;
+                let n = expr.as_i64();
+                if n >= lo.as_i64() && n <= hi.as_i64() {
+                    self.frames.last_mut().unwrap().ip = t as usize;
+                }
+            }
+            Op::CallName { name, argc } => {
+                let n = self.name_at(name)?;
+                self.call_named(&n, argc)?;
+            }
+            Op::Call(argc) => {
+                let argc = argc as usize;
+                if self.stack.len() < argc + 1 {
+                    return Err(self.err("call stack underflow"));
+                }
+                let fun_i = self.stack.len() - argc - 1;
+                let fun = self.stack[fun_i].clone();
+                self.call_value(fun, argc as u8, true)?;
+            }
+            Op::Return => {
+                let result = self.pop().unwrap_or(Value::Nil);
+                let frame = self.frames.pop().unwrap();
+                self.stack.truncate(frame.base);
+                if self.frames.is_empty() {
+                    return Ok(Some(result));
+                }
+                self.push(result);
+            }
+            Op::Print(n) => {
+                let mut args = Vec::with_capacity(n as usize);
+                for _ in 0..n {
+                    args.push(self.pop()?);
+                }
+                args.reverse();
+                let fmtv = self.pop()?;
+                let fmt = self.stringify(&fmtv);
+                let args: Vec<Value> = args
+                    .into_iter()
+                    .map(|a| match &a {
+                        Value::Ptr(_) => Value::Str(self.stringify(&a).into()),
+                        _ => a,
+                    })
+                    .collect();
+                let s = crate::runtime::format_print(&fmt, &args)?;
+                self.write_str(&s);
+            }
+            Op::PutChars => {
+                let v = self.pop()?;
+                self.write_str(&put_chars(v.as_i64()));
+            }
+            Op::Truncate(tag) => {
+                let v = self.pop()?.truncate(tag);
+                self.push(v);
+            }
+            Op::AddrLocal(i) => {
+                let p = self.addr_local(i)?;
+                self.push(Value::Ptr(p));
+            }
+            Op::AddrUpvalue { depth, slot } => {
+                let p = self.addr_upvalue(depth, slot)?;
+                self.push(Value::Ptr(p));
+            }
+            Op::AddrGlobal(i) => {
+                let name = self.name_at(i)?;
+                let p = self.addr_global(&name)?;
+                self.push(Value::Ptr(p));
+            }
+            Op::Load => {
+                let p = self.pop_ptr()?;
+                let v = self.load_ptr(&p)?;
+                self.push(v);
+            }
+            Op::Store => {
+                let val = self.pop()?;
+                let p = self.pop_ptr()?;
+                self.store_ptr(&p, &val)?;
+                self.push(val);
+            }
+            Op::PtrIdx => {
+                let n = self.pop()?.as_i64();
+                let p = self.pop_ptr()?;
+                self.push(Value::Ptr(p.add_index(n)));
+            }
+            Op::PtrOff(off) => {
+                let p = self.pop_ptr()?;
+                self.push(Value::Ptr(p.add_bytes(off as i64)));
+            }
+            Op::SetWidth {
+                width,
+                signed,
+                packed,
+            } => {
+                let p = self.pop_ptr()?.with_meta(width, signed, packed);
+                self.push(Value::Ptr(p));
+            }
+            Op::Swap => {
+                let a = self.pop()?;
+                let b = self.pop()?;
+                self.push(a);
+                self.push(b);
+            }
+            Op::TryPush(ip) => {
+                self.handlers.push(TryHandler {
+                    catch_ip: ip as usize,
+                    frame_i: self.frames.len() - 1,
+                    stack_len: self.stack.len(),
+                });
+            }
+            Op::TryPop => {
+                self.handlers.pop();
+            }
+            Op::Throw => {
+                let code = self.pop()?.as_i64();
+                self.do_throw(code)?;
+            }
+            Op::GetExcept => self.push(Value::I64(self.except_ch)),
+            Op::SetExcept => {
+                self.except_ch = self.peek()?.as_i64();
+            }
+            Op::GetCatchExcept => {
+                self.push(Value::I64(if self.catch_except { 1 } else { 0 }));
+            }
+            Op::SetCatchExcept => {
+                self.catch_except = self.peek()?.is_truthy();
+            }
+            Op::AddrFun(i) => {
+                let name = self.name_at(i)?;
+                let fun = self
+                    .globals
+                    .get(name.as_ref())
+                    .cloned()
+                    .ok_or_else(|| self.err(format!("undefined function `{name}`")))?;
+                self.push(fun);
+            }
+        }
+        Ok(None)
+    }
+
+    fn add_sub_fast(&mut self, sub: bool) -> Result<()> {
+        let n = self.stack.len();
+        if n >= 2
+            && let (Value::I64(a), Value::I64(b)) = (&self.stack[n - 2], &self.stack[n - 1])
+        {
+            let r = if sub {
+                a.wrapping_sub(*b)
+            } else {
+                a.wrapping_add(*b)
+            };
+            self.stack.pop();
+            self.stack[n - 2] = Value::I64(r);
+            return Ok(());
+        }
+        let b = self.pop()?;
+        let a = self.pop()?;
+        self.push(self.ptr_add(a, b, sub)?);
+        Ok(())
+    }
+
+    fn mul_fast(&mut self) -> Result<()> {
+        let n = self.stack.len();
+        if n >= 2
+            && let (Value::I64(a), Value::I64(b)) = (&self.stack[n - 2], &self.stack[n - 1])
+        {
+            let r = a.wrapping_mul(*b);
+            self.stack.pop();
+            self.stack[n - 2] = Value::I64(r);
+            return Ok(());
+        }
+        self.bin_num(|a, b, f| {
+            if f {
+                Value::F64(a.as_f64() * b.as_f64())
+            } else if a.is_unsigned() || b.is_unsigned() {
+                Value::U64(a.as_u64().wrapping_mul(b.as_u64()))
+            } else {
+                Value::I64(a.as_i64().wrapping_mul(b.as_i64()))
+            }
+        })
+    }
+
+    fn bin_num(&mut self, f: impl Fn(&Value, &Value, bool) -> Value) -> Result<()> {
+        let b = self.pop()?;
+        let a = self.pop()?;
+        let fl = a.is_float() || b.is_float();
+        self.push(f(&a, &b, fl));
+        Ok(())
+    }
+
+    fn bin_int(&mut self, f: impl Fn(i64, i64) -> i64) -> Result<()> {
+        let b = self.pop()?;
+        let a = self.pop()?;
+        self.push(Value::I64(f(a.as_i64(), b.as_i64())));
+        Ok(())
+    }
+
+    fn cmp(&mut self, want: std::cmp::Ordering, invert: bool) -> Result<()> {
+        let b = self.pop()?;
+        let a = self.pop()?;
+        let ord = cmp_ord(&a, &b).unwrap_or(std::cmp::Ordering::Equal);
+        let mut ok = ord == want;
+        if invert {
+            ok = !ok;
+        }
+        // Le: invert Greater → not greater = less or equal. Good.
+        // Ge: invert Less → not less = greater or equal. Good.
+        self.push(Value::Bool(ok));
+        Ok(())
+    }
+
+    fn call_named(&mut self, name: &str, argc: u8) -> Result<()> {
+        let fun = self
+            .globals
+            .get(name)
+            .cloned()
+            .ok_or_else(|| self.err(format!("undefined function `{name}`")))?;
+        self.call_value(fun, argc, false)
+    }
+
+    fn call_value(&mut self, fun: Value, argc: u8, fun_on_stack: bool) -> Result<()> {
+        if let Value::I64(n) = fun
+            && let Some(v) = self.resolve_handle(n)
+        {
+            return self.call_value(v, argc, fun_on_stack);
+        }
+        match fun {
+            Value::Native(id) => {
+                let mut args = Vec::with_capacity(argc as usize);
+                for _ in 0..argc {
+                    args.push(self.pop()?);
+                }
+                args.reverse();
+                if fun_on_stack {
+                    let _ = self.pop()?;
+                }
+                let result = self.dispatch_native(id, &args)?;
+                self.push(result);
+                Ok(())
+            }
+            Value::Fun(func) => {
+                if self.frames.len() >= 1024 {
+                    return Err(self.err("call stack overflow"));
+                }
+                let argc = argc as usize;
+                if self.stack.len() < argc {
+                    return Err(self.err("not enough arguments on stack"));
+                }
+                let arg_start = self.stack.len() - argc;
+                let mut named: Vec<Value> = self.stack.drain(arg_start..).collect();
+                if fun_on_stack {
+                    let _ = self.pop()?;
+                }
+                let arity = func.arity as usize;
+                if named.len() < arity {
+                    named.resize(arity, Value::Nil);
+                }
+                let extras: Vec<Value> = if func.variadic && named.len() > arity {
+                    named.split_off(arity)
+                } else {
+                    if !func.variadic && named.len() > arity {
+                        named.truncate(arity);
+                    }
+                    Vec::new()
+                };
+                let base = self.stack.len();
+                let frame_id = self.next_frame;
+                self.next_frame = self.next_frame.wrapping_add(1);
+                let parent_frame_id = match &func.enclosing {
+                    Some(name) => {
+                        let id = self
+                            .frames
+                            .iter()
+                            .rev()
+                            .find(|f| f.func.name == *name)
+                            .map(|f| f.frame_id);
+                        Some(id.ok_or_else(|| {
+                            self.err(format!(
+                                "nested function `{}` called without enclosing `{name}`",
+                                func.name
+                            ))
+                        })?)
+                    }
+                    None => None,
+                };
+                let mem = vec![0u8; func.frame_size as usize];
+                self.frames.push(CallFrame {
+                    func: Rc::clone(&func),
+                    ip: 0,
+                    base,
+                    mem,
+                    frame_id,
+                    parent_frame_id,
+                });
+                for (i, arg) in named.into_iter().enumerate() {
+                    self.set_local(i as u16, &arg)?;
+                }
+                if func.variadic {
+                    let argc_slot = arity as u16;
+                    let argv_slot = arity as u16 + 1;
+                    self.set_local(argc_slot, &Value::I64(extras.len() as i64))?;
+                    let argv = self.pack_argv(&extras)?;
+                    self.set_local(argv_slot, &argv)?;
+                }
+                Ok(())
+            }
+            other => Err(self.err(format!("cannot call {other}"))),
+        }
+    }
+
+    fn do_throw(&mut self, code: i64) -> Result<()> {
+        self.except_ch = code;
+        self.catch_except = true;
+        loop {
+            let Some(h) = self.handlers.last().cloned() else {
+                return Err(self.err(format!("uncaught exception {code}")));
+            };
+            if h.frame_i >= self.frames.len() {
+                self.handlers.pop();
+                continue;
+            }
+            while self.frames.len() - 1 > h.frame_i {
+                let frame = self.frames.pop().unwrap();
+                self.stack.truncate(frame.base);
+            }
+            self.stack.truncate(h.stack_len);
+            self.frames[h.frame_i].ip = h.catch_ip;
+            self.handlers.pop();
+            return Ok(());
+        }
+    }
+
+    fn intern_fun(&mut self, v: &Value) -> i64 {
+        for (i, existing) in self.fun_intern.iter().enumerate() {
+            match (existing, v) {
+                (Value::Fun(a), Value::Fun(b)) if Rc::ptr_eq(a, b) || a.name == b.name => {
+                    return pack_handle(i);
+                }
+                (Value::Native(a), Value::Native(b)) if a == b => return pack_handle(i),
+                _ => {}
+            }
+        }
+        let i = self.fun_intern.len();
+        self.fun_intern.push(v.clone());
+        pack_handle(i)
+    }
+
+    fn resolve_handle(&self, n: i64) -> Option<Value> {
+        unpack_handle(n).and_then(|i| self.fun_intern.get(i).cloned())
+    }
+
+    pub fn dispatch_native(&mut self, id: NativeId, args: &[Value]) -> Result<Value> {
+        crate::runtime::dispatch(self, id, args)
+    }
+
+    pub fn malloc(&mut self, size: usize) -> Value {
+        let id = self.heap.alloc_zero(size);
+        Value::Ptr(Ptr {
+            loc: Loc::Heap {
+                block: id,
+                offset: 0,
+            },
+            width: 1,
+            signed: false,
+            packed: false,
+        })
+    }
+
+    pub fn free_ptr(&mut self, v: &Value) -> Result<Value> {
+        if let Value::Ptr(Ptr {
+            loc: Loc::Heap { block, .. },
+            ..
+        }) = v
+        {
+            self.heap.free(*block);
+        }
+        Ok(Value::Nil)
+    }
+
+    pub fn msize(&self, v: &Value) -> i64 {
+        match v {
+            Value::Ptr(Ptr {
+                loc: Loc::Heap { block, .. },
+                ..
+            }) => self.heap.size(*block) as i64,
+            Value::Str(s) => s.len() as i64,
+            _ => 0,
+        }
+    }
+
+    fn intern_if_str(&mut self, v: Value) -> Result<Value> {
+        match v {
+            Value::Str(s) => Ok(self.intern_str(&s)),
+            other => Ok(other),
+        }
+    }
+
+    pub fn intern_str(&mut self, s: &str) -> Value {
+        let mut bytes = s.as_bytes().to_vec();
+        bytes.push(0);
+        let id = self.heap.alloc(bytes);
+        Value::Ptr(Ptr {
+            loc: Loc::Heap {
+                block: id,
+                offset: 0,
+            },
+            width: 1,
+            signed: false,
+            packed: false,
+        })
+    }
+
+    pub fn set_stdin_bytes(&mut self, data: &[u8]) {
+        self.stdin = Box::new(std::io::Cursor::new(data.to_vec()));
+    }
+
+    pub fn set_script_args(&mut self, args: &[String]) -> Result<()> {
+        self.globals
+            .insert("argc".into(), Value::I64(args.len() as i64));
+        let mut ptrs = Vec::new();
+        for a in args {
+            ptrs.push(self.intern_str(a));
+        }
+        let mut argv = self.pack_argv(&ptrs)?;
+        if let Value::Ptr(ref mut p) = argv {
+            p.packed = true;
+            p.width = 8;
+        }
+        self.globals.insert("argv".into(), argv);
+        Ok(())
+    }
+
+    pub fn read_stdin(&mut self, n: usize) -> Result<Vec<u8>> {
+        let mut buf = vec![0u8; n];
+        let k = self.stdin.read(&mut buf).unwrap_or(0);
+        buf.truncate(k);
+        Ok(buf)
+    }
+
+    pub fn read_stdin_line(&mut self) -> Result<Option<String>> {
+        let mut buf = Vec::new();
+        let mut saw = false;
+        loop {
+            let mut b = [0u8; 1];
+            match self.stdin.read(&mut b) {
+                Ok(0) if !saw => return Ok(None),
+                Ok(0) => break,
+                Ok(_) => {
+                    saw = true;
+                    if b[0] == b'\n' {
+                        break;
+                    }
+                    if b[0] != b'\r' {
+                        buf.push(b[0]);
+                    }
+                }
+                Err(_) if !saw => return Ok(None),
+                Err(_) => break,
+            }
+        }
+        Ok(Some(String::from_utf8_lossy(&buf).into_owned()))
+    }
+
+    pub fn alloc_bytes(&mut self, data: &[u8]) -> Value {
+        let mut bytes = data.to_vec();
+        if bytes.last() != Some(&0) {
+            bytes.push(0);
+        }
+        let id = self.heap.alloc(bytes);
+        Value::Ptr(Ptr {
+            loc: Loc::Heap {
+                block: id,
+                offset: 0,
+            },
+            width: 1,
+            signed: false,
+            packed: false,
+        })
+    }
+
+    pub fn copy_from(&self, v: &Value, n: usize) -> Result<Vec<u8>> {
+        match v {
+            Value::Ptr(p) if !p.is_null() => self.read_bytes(p.loc, p.loc, n),
+            Value::Str(s) => {
+                let b = s.as_bytes();
+                Ok(b[..n.min(b.len())].to_vec())
+            }
+            _ => Err(self.err("expected pointer")),
+        }
+    }
+
+    pub fn copy_into(&mut self, v: &Value, data: &[u8]) -> Result<()> {
+        match v {
+            Value::Ptr(p) if !p.is_null() => self.write_bytes(p.loc, data),
+            _ => Err(self.err("expected pointer")),
+        }
+    }
+
+    pub fn sys_open(&mut self, path: &str, mode: i64) -> Result<Value> {
+        use std::fs::OpenOptions;
+        let mut o = OpenOptions::new();
+        match mode {
+            0 => {
+                o.read(true);
+            }
+            1 => {
+                o.write(true).create(true).truncate(true);
+            }
+            2 => {
+                o.write(true).create(true).append(true);
+            }
+            _ => {
+                o.read(true).write(true).create(true);
+            }
+        }
+        match o.open(path) {
+            Ok(f) => {
+                let fd = self.next_fd;
+                self.next_fd += 1;
+                self.files.insert(fd, f);
+                Ok(Value::I64(fd))
+            }
+            Err(_) => Ok(Value::I64(-1)),
+        }
+    }
+
+    pub fn sys_close(&mut self, fd: i64) -> Value {
+        self.files.remove(&fd);
+        Value::Nil
+    }
+
+    pub fn sys_read(&mut self, fd: i64, dst: &Value, n: usize) -> Result<Value> {
+        if fd == 0 {
+            let buf = self.read_stdin(n)?;
+            let k = buf.len();
+            self.copy_into(dst, &buf)?;
+            return Ok(Value::I64(k as i64));
+        }
+        use std::io::Read;
+        let mut buf = vec![0u8; n];
+        let k = {
+            let Some(f) = self.files.get_mut(&fd) else {
+                return Ok(Value::I64(-1));
+            };
+            match f.read(&mut buf) {
+                Ok(k) => k,
+                Err(_) => return Ok(Value::I64(-1)),
+            }
+        };
+        buf.truncate(k);
+        self.copy_into(dst, &buf)?;
+        Ok(Value::I64(k as i64))
+    }
+
+    pub fn sys_write(&mut self, fd: i64, src: &Value, n: usize) -> Result<Value> {
+        let buf = self.copy_from(src, n)?;
+        if fd == 1 || fd == 2 {
+            self.write_str(&String::from_utf8_lossy(&buf));
+            return Ok(Value::I64(buf.len() as i64));
+        }
+        use std::io::Write;
+        let Some(f) = self.files.get_mut(&fd) else {
+            return Ok(Value::I64(-1));
+        };
+        match f.write(&buf) {
+            Ok(k) => Ok(Value::I64(k as i64)),
+            Err(_) => Ok(Value::I64(-1)),
+        }
+    }
+
+    fn pop_ptr(&mut self) -> Result<Ptr> {
+        match self.pop()? {
+            Value::Ptr(p) => Ok(p),
+            Value::Nil => Ok(Ptr::null()),
+            Value::Str(s) => {
+                let v = self.intern_str(&s);
+                match v {
+                    Value::Ptr(p) => Ok(p),
+                    _ => unreachable!(),
+                }
+            }
+            other => Err(self.err(format!("expected pointer, got {other}"))),
+        }
+    }
+
+    fn ptr_add(&self, a: Value, b: Value, sub: bool) -> Result<Value> {
+        match (a, b) {
+            (Value::Ptr(p), Value::Ptr(q)) if sub => {
+                let pa = offset_of(&p);
+                let pb = offset_of(&q);
+                let w = p.width.max(1) as i64;
+                Ok(Value::I64((pa as i64 - pb as i64) / w))
+            }
+            (Value::Ptr(p), v) => {
+                let n = if sub { -v.as_i64() } else { v.as_i64() };
+                Ok(Value::Ptr(p.add_index(n)))
+            }
+            (v, Value::Ptr(p)) if !sub => Ok(Value::Ptr(p.add_index(v.as_i64()))),
+            (a, b) if sub => {
+                if a.is_float() || b.is_float() {
+                    Ok(Value::F64(a.as_f64() - b.as_f64()))
+                } else if a.is_unsigned() || b.is_unsigned() {
+                    Ok(Value::U64(a.as_u64().wrapping_sub(b.as_u64())))
+                } else {
+                    Ok(Value::I64(a.as_i64().wrapping_sub(b.as_i64())))
+                }
+            }
+            (a, b) => {
+                if a.is_float() || b.is_float() {
+                    Ok(Value::F64(a.as_f64() + b.as_f64()))
+                } else if a.is_unsigned() || b.is_unsigned() {
+                    Ok(Value::U64(a.as_u64().wrapping_add(b.as_u64())))
+                } else {
+                    Ok(Value::I64(a.as_i64().wrapping_add(b.as_i64())))
+                }
+            }
+        }
+    }
+
+    fn current_slot(&self, i: u16) -> Result<(SlotInfo, u32)> {
+        let f = self.frames.last().ok_or_else(|| self.err("no frame"))?;
+        let slot = f
+            .func
+            .slots
+            .get(i as usize)
+            .cloned()
+            .ok_or_else(|| self.err("bad local slot"))?;
+        Ok((slot, f.frame_id))
+    }
+
+    fn upvalue_target(&self, depth: u8, slot: u16) -> Result<(SlotInfo, u32)> {
+        let mut fid = self
+            .frames
+            .last()
+            .ok_or_else(|| self.err("no frame"))?
+            .parent_frame_id;
+        let mut left = depth.max(1);
+        while left > 1 {
+            let id = fid.ok_or_else(|| self.err("no enclosing frame"))?;
+            let f = self
+                .frames
+                .iter()
+                .find(|f| f.frame_id == id)
+                .ok_or_else(|| self.err("missing frame"))?;
+            fid = f.parent_frame_id;
+            left -= 1;
+        }
+        let id = fid.ok_or_else(|| self.err("no enclosing frame"))?;
+        let f = self
+            .frames
+            .iter()
+            .find(|f| f.frame_id == id)
+            .ok_or_else(|| self.err("missing frame"))?;
+        let info = f
+            .func
+            .slots
+            .get(slot as usize)
+            .cloned()
+            .ok_or_else(|| self.err("bad upvalue slot"))?;
+        Ok((info, f.frame_id))
+    }
+
+    fn get_upvalue(&self, depth: u8, slot: u16) -> Result<Value> {
+        let (info, frame_id) = self.upvalue_target(depth, slot)?;
+        self.load_slot(
+            Loc::Frame {
+                frame_id,
+                offset: info.offset,
+            },
+            &info,
+        )
+    }
+
+    fn set_upvalue(&mut self, depth: u8, slot: u16, v: &Value) -> Result<()> {
+        let (info, frame_id) = self.upvalue_target(depth, slot)?;
+        self.store_slot(
+            Loc::Frame {
+                frame_id,
+                offset: info.offset,
+            },
+            &info,
+            v,
+        )
+    }
+
+    fn addr_upvalue(&self, depth: u8, slot: u16) -> Result<Ptr> {
+        let (info, frame_id) = self.upvalue_target(depth, slot)?;
+        Ok(Ptr {
+            loc: Loc::Frame {
+                frame_id,
+                offset: info.offset,
+            },
+            width: info.stride.max(1) as u8,
+            signed: info.signed,
+            packed: false,
+        })
+    }
+
+    fn get_local(&self, i: u16) -> Result<Value> {
+        let (slot, frame_id) = self.current_slot(i)?;
+        self.load_slot(
+            Loc::Frame {
+                frame_id,
+                offset: slot.offset,
+            },
+            &slot,
+        )
+    }
+
+    fn set_local(&mut self, i: u16, v: &Value) -> Result<()> {
+        let (slot, frame_id) = self.current_slot(i)?;
+        self.store_slot(
+            Loc::Frame {
+                frame_id,
+                offset: slot.offset,
+            },
+            &slot,
+            v,
+        )
+    }
+
+    fn get_global(&self, name: &str) -> Result<Value> {
+        if let Some(slot) = self.global_slots.get(name).cloned() {
+            return self.load_slot(
+                Loc::Global {
+                    offset: slot.offset,
+                },
+                &slot,
+            );
+        }
+        self.globals
+            .get(name)
+            .cloned()
+            .ok_or_else(|| self.err(format!("undefined `{name}`")))
+    }
+
+    fn set_global(&mut self, name: &str, v: &Value) -> Result<()> {
+        if let Some(slot) = self.global_slots.get(name).cloned() {
+            return self.store_slot(
+                Loc::Global {
+                    offset: slot.offset,
+                },
+                &slot,
+                v,
+            );
+        }
+        if self.globals.contains_key(name) {
+            self.globals.insert(name.to_string(), v.clone());
+            return Ok(());
+        }
+        Err(self.err(format!("undefined `{name}`")))
+    }
+
+    fn addr_local(&self, i: u16) -> Result<Ptr> {
+        let (slot, frame_id) = self.current_slot(i)?;
+        Ok(Ptr {
+            loc: Loc::Frame {
+                frame_id,
+                offset: slot.offset,
+            },
+            width: slot.stride.max(1) as u8,
+            signed: slot.signed,
+            packed: false,
+        })
+    }
+
+    fn addr_global(&self, name: &str) -> Result<Ptr> {
+        let slot = self
+            .global_slots
+            .get(name)
+            .cloned()
+            .ok_or_else(|| self.err(format!("undefined `{name}`")))?;
+        Ok(Ptr {
+            loc: Loc::Global {
+                offset: slot.offset,
+            },
+            width: slot.stride.max(1) as u8,
+            signed: slot.signed,
+            packed: false,
+        })
+    }
+
+    fn load_slot(&self, loc: Loc, slot: &SlotInfo) -> Result<Value> {
+        match slot.form {
+            SlotForm::Array | SlotForm::Aggr => Ok(Value::Ptr(Ptr {
+                loc,
+                width: slot.stride.max(1) as u8,
+                signed: slot.signed,
+                packed: false,
+            })),
+            SlotForm::Ptr => {
+                let bits = self.read_u64(loc)?;
+                let mut p = Ptr::unpack(bits);
+                if p.width < 2 {
+                    p.width = slot.stride.max(1) as u8;
+                    p.signed = slot.signed;
+                }
+                Ok(if p.is_null() {
+                    Value::Nil
+                } else {
+                    Value::Ptr(p)
+                })
+            }
+            SlotForm::Scalar => {
+                let p = Ptr {
+                    loc,
+                    width: slot.size.max(1) as u8,
+                    signed: slot.signed,
+                    packed: false,
+                };
+                if slot.tag == TypeTag::F64 {
+                    let bits = self.read_u64(loc)?;
+                    Ok(Value::F64(f64::from_le_bytes(bits.to_le_bytes())))
+                } else {
+                    self.load_ptr(&p)
+                }
+            }
+        }
+    }
+
+    fn store_slot(&mut self, loc: Loc, slot: &SlotInfo, v: &Value) -> Result<()> {
+        match slot.form {
+            SlotForm::Array | SlotForm::Aggr => {
+                if let Value::Ptr(src) = v {
+                    let n = slot.size as usize;
+                    let bytes = self.read_bytes(src.loc, src.loc, n)?;
+                    self.write_bytes(loc, &bytes)?;
+                }
+                Ok(())
+            }
+            SlotForm::Ptr => {
+                let packed = match v {
+                    Value::Ptr(p) => {
+                        let mut p = *p;
+                        p.width = slot.stride.max(1) as u8;
+                        p.signed = slot.signed;
+                        p.pack()
+                    }
+                    Value::Nil => 0,
+                    Value::Str(s) => {
+                        let Value::Ptr(p) = self.intern_str(s) else {
+                            unreachable!()
+                        };
+                        let mut p = p;
+                        p.width = slot.stride.max(1) as u8;
+                        p.pack()
+                    }
+                    other => other.as_u64(),
+                };
+                self.write_u64(loc, packed)
+            }
+            SlotForm::Scalar => {
+                let p = Ptr {
+                    loc,
+                    width: slot.size.max(1) as u8,
+                    signed: slot.signed,
+                    packed: false,
+                };
+                self.store_ptr(&p, v)
+            }
+        }
+    }
+
+    fn read_u64(&self, loc: Loc) -> Result<u64> {
+        let b = self.read_bytes(loc, loc, 8)?;
+        Ok(u64::from_le_bytes(b.try_into().unwrap()))
+    }
+
+    fn write_u64(&mut self, loc: Loc, v: u64) -> Result<()> {
+        self.write_bytes(loc, &v.to_le_bytes())
+    }
+
+    fn region(&self, loc: Loc) -> Result<(&[u8], u32)> {
+        match loc {
+            Loc::Null => Err(self.err("null pointer dereference")),
+            Loc::Heap { block, offset } => Ok((self.heap.get(block)?, offset)),
+            Loc::Global { offset } => Ok((self.global_mem.as_slice(), offset)),
+            Loc::Frame { frame_id, offset } => {
+                let mem = self
+                    .frames
+                    .iter()
+                    .find(|f| f.frame_id == frame_id)
+                    .map(|f| f.mem.as_slice())
+                    .ok_or_else(|| self.err("dangling stack pointer"))?;
+                Ok((mem, offset))
+            }
+        }
+    }
+
+    fn read_bytes(&self, loc: Loc, _same: Loc, n: usize) -> Result<Vec<u8>> {
+        let (slice, off) = self.region(loc)?;
+        let start = off as usize;
+        let end = start.checked_add(n).ok_or_else(|| self.err("overflow"))?;
+        if end > slice.len() {
+            return Err(self.err("pointer load out of bounds"));
+        }
+        Ok(slice[start..end].to_vec())
+    }
+
+    fn write_bytes(&mut self, loc: Loc, data: &[u8]) -> Result<()> {
+        match loc {
+            Loc::Null => Err(self.err("null pointer dereference")),
+            Loc::Heap { block, offset } => {
+                let buf = self.heap.get_mut(block)?;
+                let start = offset as usize;
+                let end = start + data.len();
+                if end > buf.len() {
+                    return Err(self.err("pointer store out of bounds"));
+                }
+                buf[start..end].copy_from_slice(data);
+                Ok(())
+            }
+            Loc::Global { offset } => {
+                let start = offset as usize;
+                let end = start + data.len();
+                if end > self.global_mem.len() {
+                    return Err(self.err("pointer store out of bounds"));
+                }
+                self.global_mem[start..end].copy_from_slice(data);
+                Ok(())
+            }
+            Loc::Frame { frame_id, offset } => {
+                let idx = self
+                    .frames
+                    .iter()
+                    .position(|f| f.frame_id == frame_id)
+                    .ok_or_else(|| Error::msg("dangling stack pointer"))?;
+                let buf = self.frames[idx].mem.as_mut_slice();
+                let start = offset as usize;
+                let end = start + data.len();
+                if end > buf.len() {
+                    return Err(self.err("pointer store out of bounds"));
+                }
+                buf[start..end].copy_from_slice(data);
+                Ok(())
+            }
+        }
+    }
+
+    fn load_ptr(&self, p: &Ptr) -> Result<Value> {
+        if p.is_null() {
+            return Err(self.err("null pointer dereference"));
+        }
+        if p.packed {
+            let bytes = self.read_bytes(p.loc, p.loc, 8)?;
+            let mut tmp = [0u8; 8];
+            tmp.copy_from_slice(&bytes[..8]);
+            let bits = u64::from_le_bytes(tmp);
+            if bits == 0 {
+                return Ok(Value::Nil);
+            }
+            let mut q = Ptr::unpack(bits);
+            q.width = p.width;
+            q.signed = p.signed;
+            q.packed = false;
+            return Ok(if q.is_null() {
+                Value::Nil
+            } else {
+                Value::Ptr(q)
+            });
+        }
+        let n = p.width.max(1) as usize;
+        let bytes = self.read_bytes(p.loc, p.loc, n)?;
+        let v = memory::load_from_bytes(&bytes, p.width, p.signed)?;
+        if let Value::I64(n) = v
+            && let Some(fun) = self.resolve_handle(n)
+        {
+            return Ok(fun);
+        }
+        Ok(v)
+    }
+
+    fn store_ptr(&mut self, p: &Ptr, v: &Value) -> Result<()> {
+        if p.is_null() {
+            return Err(self.err("null pointer dereference"));
+        }
+        let stored = match v {
+            Value::Fun(_) | Value::Native(_) => Value::I64(self.intern_fun(v)),
+            _ => v.clone(),
+        };
+        if p.packed {
+            let bits = match &stored {
+                Value::Ptr(q) => {
+                    let mut q = *q;
+                    q.width = p.width;
+                    q.signed = p.signed;
+                    q.packed = false;
+                    q.pack()
+                }
+                Value::Nil => 0,
+                Value::Str(s) => {
+                    let Value::Ptr(q) = self.intern_str(s) else {
+                        unreachable!()
+                    };
+                    let mut q = q;
+                    q.width = p.width;
+                    q.signed = p.signed;
+                    q.pack()
+                }
+                other => other.as_u64(),
+            };
+            return self.write_bytes(p.loc, &bits.to_le_bytes());
+        }
+        let n = p.width.max(1) as usize;
+        let mut buf = vec![0u8; n.max(8)];
+        memory::store_to_bytes(&mut buf[..n.max(8)], p.width, &stored)?;
+        self.write_bytes(p.loc, &buf[..n])
+    }
+
+    pub fn stringify(&self, v: &Value) -> String {
+        match v {
+            Value::Str(s) => s.to_string(),
+            Value::Ptr(p) if !p.is_null() => self.read_cstr(p).unwrap_or_default(),
+            other => other.to_string(),
+        }
+    }
+
+    pub fn read_cstr(&self, p: &Ptr) -> Result<String> {
+        let mut bytes = Vec::new();
+        let mut off = 0u32;
+        loop {
+            let loc = match p.loc {
+                Loc::Heap { block, offset } => Loc::Heap {
+                    block,
+                    offset: offset + off,
+                },
+                Loc::Global { offset } => Loc::Global {
+                    offset: offset + off,
+                },
+                Loc::Frame { frame_id, offset } => Loc::Frame {
+                    frame_id,
+                    offset: offset + off,
+                },
+                Loc::Null => return Ok(String::new()),
+            };
+            let b = self.read_bytes(loc, loc, 1)?;
+            if b[0] == 0 {
+                break;
+            }
+            bytes.push(b[0]);
+            off += 1;
+            if off > 1 << 20 {
+                break;
+            }
+        }
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    pub fn memcpy(&mut self, dst: &Value, src: &Value, n: usize) -> Result<Value> {
+        let d = match dst {
+            Value::Ptr(p) => *p,
+            _ => return Err(self.err("MemCpy dst is not a pointer")),
+        };
+        let s = match src {
+            Value::Ptr(p) => *p,
+            Value::Str(st) => match self.intern_str(st) {
+                Value::Ptr(p) => p,
+                _ => unreachable!(),
+            },
+            _ => return Err(self.err("MemCpy src is not a pointer")),
+        };
+        let bytes = self.read_bytes(s.loc, s.loc, n)?;
+        self.write_bytes(d.loc, &bytes)?;
+        Ok(dst.clone())
+    }
+
+    pub fn memset(&mut self, dst: &Value, val: u8, n: usize) -> Result<Value> {
+        let d = match dst {
+            Value::Ptr(p) => *p,
+            _ => return Err(self.err("MemSet dst is not a pointer")),
+        };
+        let bytes = vec![val; n];
+        self.write_bytes(d.loc, &bytes)?;
+        Ok(dst.clone())
+    }
+
+    fn pack_argv(&mut self, extras: &[Value]) -> Result<Value> {
+        let mut buf = vec![0u8; extras.len() * 8];
+        for (i, v) in extras.iter().enumerate() {
+            let bits = match v {
+                Value::Ptr(p) => p.pack(),
+                other => other.as_u64(),
+            };
+            buf[i * 8..i * 8 + 8].copy_from_slice(&bits.to_le_bytes());
+        }
+        let id = self.heap.alloc(buf);
+        Ok(Value::Ptr(Ptr {
+            loc: Loc::Heap {
+                block: id,
+                offset: 0,
+            },
+            width: 8,
+            signed: true,
+            packed: false,
+        }))
+    }
+
+    pub fn rng_next(&mut self) -> u64 {
+        let mut x = self.rng;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.rng = x;
+        x
+    }
+
+    pub fn seed(&mut self, s: u64) {
+        self.rng = s | 1;
+    }
+
+    pub fn sleep_ms(&self, ms: u64) {
+        thread::sleep(Duration::from_millis(ms));
+    }
+}
+
+fn offset_of(p: &Ptr) -> u32 {
+    match p.loc {
+        Loc::Null => 0,
+        Loc::Heap { offset, .. } | Loc::Frame { offset, .. } | Loc::Global { offset } => offset,
+    }
+}
+
+fn put_chars(n: i64) -> String {
+    let mut bytes = Vec::new();
+    let mut x = n as u64;
+    while x != 0 {
+        bytes.push((x & 0xFF) as u8);
+        x >>= 8;
+    }
+    if bytes.is_empty() {
+        bytes.push(0);
+    }
+    String::from_utf8_lossy(&bytes)
+        .trim_end_matches('\0')
+        .to_string()
+}

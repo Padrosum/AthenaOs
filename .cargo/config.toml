@@ -1,0 +1,2 @@
+[alias]
+cekirdek = "build --release -p rusttemple --target x86_64-unknown-uefi"

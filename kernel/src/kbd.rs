@@ -1,0 +1,215 @@
+//! PS/2 klavye ve fare. Çözümleme kesmede yapılır, tuşlar halka tampona girer.
+use crate::arch::{inb, outb};
+use core::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, AtomicUsize, Ordering::*};
+
+pub const SHIFT: u32 = 1 << 24;
+pub const CTRL: u32 = 1 << 25;
+pub const ALT: u32 = 1 << 26;
+/// Karakteri olmayan tuşlar: SPECIAL + tarama kodu.
+pub const SPECIAL: u32 = 0x1F_0000;
+pub const UP: u32 = SPECIAL + 0x48;
+pub const DOWN: u32 = SPECIAL + 0x50;
+pub const LEFT: u32 = SPECIAL + 0x4B;
+pub const RIGHT: u32 = SPECIAL + 0x4D;
+pub const HOME: u32 = SPECIAL + 0x47;
+pub const END: u32 = SPECIAL + 0x4F;
+pub const PGUP: u32 = SPECIAL + 0x49;
+pub const PGDN: u32 = SPECIAL + 0x51;
+pub const DEL: u32 = SPECIAL + 0x53;
+
+const N: usize = 256;
+static BUF: [AtomicU32; N] = [const { AtomicU32::new(0) }; N];
+static HEAD: AtomicUsize = AtomicUsize::new(0);
+static TAIL: AtomicUsize = AtomicUsize::new(0);
+/// Basılı tuşlar; genişletilmiş kodlar +128.
+static DOWNS: [AtomicBool; 256] = [const { AtomicBool::new(false) }; 256];
+static EXT: AtomicBool = AtomicBool::new(false);
+static CAPS: AtomicBool = AtomicBool::new(false);
+static BREAK: AtomicBool = AtomicBool::new(false);
+pub static LAYOUT_US: AtomicBool = AtomicBool::new(false);
+
+pub static MOUSE_X: AtomicI32 = AtomicI32::new(320);
+pub static MOUSE_Y: AtomicI32 = AtomicI32::new(240);
+pub static MOUSE_B: AtomicU8 = AtomicU8::new(0);
+pub static MOUSE_SEEN: AtomicBool = AtomicBool::new(false);
+static MP: [AtomicU8; 2] = [const { AtomicU8::new(0) }; 2];
+static MI: AtomicUsize = AtomicUsize::new(0);
+
+// Tarama kodu 0x02..=0x0D, 0x10..=0x1B, 0x1E..=0x29, 0x2B, 0x2C..=0x35, 0x56
+type Map = [&'static str; 6];
+const TR: Map = ["1234567890*-", "qwertyuıopğü", "asdfghjklşi\"", ",", "zxcvbnmöç.", "<"];
+const TR_SHIFT: Map = ["!'^+%&/()=?_", "QWERTYUIOPĞÜ", "ASDFGHJKLŞİé", ";", "ZXCVBNMÖÇ:", ">"];
+const TR_ALTGR: Map = [" £#$½ {[]}\\|", "@ €        ~", "           <", "`", "          ", "|"];
+const US: Map = ["1234567890-=", "qwertyuiop[]", "asdfghjkl;'`", "\\", "zxcvbnm,./", "\\"];
+const US_SHIFT: Map = ["!@#$%^&*()_+", "QWERTYUIOP{}", "ASDFGHJKL:\"~", "|", "ZXCVBNM<>?", "|"];
+
+fn lookup(m: &Map, sc: u8) -> Option<char> {
+    let (row, i) = match sc {
+        0x02..=0x0D => (0, sc - 0x02),
+        0x10..=0x1B => (1, sc - 0x10),
+        0x1E..=0x29 => (2, sc - 0x1E),
+        0x2B => (3, 0),
+        0x2C..=0x35 => (4, sc - 0x2C),
+        0x56 => (5, 0),
+        _ => return None,
+    };
+    m[row].chars().nth(i as usize)
+}
+
+fn wait(mask: u8, want: u8) -> bool {
+    (0..100_000).any(|_| inb(0x64) & mask == want)
+}
+fn cmd(c: u8) {
+    wait(2, 0);
+    outb(0x64, c);
+}
+fn data(d: u8) {
+    wait(2, 0);
+    outb(0x60, d);
+}
+fn reply() -> Option<u8> {
+    wait(1, 1).then(|| inb(0x60))
+}
+
+pub fn init() {
+    cmd(0xAD);
+    cmd(0xA7);
+    while inb(0x64) & 1 != 0 && inb(0x64) != 0xFF {
+        inb(0x60);
+    }
+    cmd(0x20);
+    // Kesmeler açık, saatler açık, tarama kodu kümesi 1'e çevrilsin.
+    let cfg = (reply().unwrap_or(0) | 0x43) & !0x30;
+    cmd(0x60);
+    data(cfg);
+    cmd(0xAE);
+    cmd(0xA8);
+    for c in [0xF6, 0xF4] {
+        cmd(0xD4);
+        data(c);
+        reply();
+    }
+    data(0xF4);
+    reply();
+}
+
+pub fn on_irq() {
+    for _ in 0..16 {
+        let st = inb(0x64);
+        if st & 1 == 0 || st == 0xFF {
+            return;
+        }
+        let b = inb(0x60);
+        if st & 0x20 != 0 { mouse_byte(b) } else { key_byte(b) }
+    }
+}
+
+fn mouse_byte(b: u8) {
+    let i = MI.load(Relaxed);
+    if i == 0 && b & 8 == 0 {
+        return; // eşzaman kaydı
+    }
+    if i < 2 {
+        MP[i].store(b, Relaxed);
+        MI.store(i + 1, Relaxed);
+        return;
+    }
+    MI.store(0, Relaxed);
+    let f = MP[0].load(Relaxed) as i32;
+    if f & 0xC0 != 0 {
+        return;
+    }
+    let dx = MP[1].load(Relaxed) as i32 - (f << 4 & 0x100);
+    let dy = b as i32 - (f << 3 & 0x100);
+    MOUSE_X.store((MOUSE_X.load(Relaxed) + dx).clamp(0, 639), Relaxed);
+    MOUSE_Y.store((MOUSE_Y.load(Relaxed) - dy).clamp(0, 479), Relaxed);
+    MOUSE_B.store(f as u8 & 7, Relaxed);
+    MOUSE_SEEN.store(true, Relaxed);
+}
+
+fn key_byte(b: u8) {
+    if b == 0xE0 {
+        EXT.store(true, Relaxed);
+        return;
+    }
+    if b >= 0xFA || b == 0xE1 {
+        return; // ACK, yeniden gönder, Pause öneki
+    }
+    let ext = EXT.swap(false, Relaxed);
+    let sc = b & 0x7F;
+    let ix = sc as usize + if ext { 128 } else { 0 };
+    let press = b & 0x80 == 0;
+    DOWNS[ix].store(press, Relaxed);
+    if !press {
+        return;
+    }
+    let on = |i: usize| DOWNS[i].load(Relaxed);
+    let shift = on(0x2A) || on(0x36);
+    let ctrl = on(0x1D) || on(0x1D + 128);
+    let (alt, altgr) = (on(0x38), on(0x38 + 128));
+    if sc == 0x3A {
+        CAPS.fetch_xor(true, Relaxed);
+        return;
+    }
+    if ctrl && alt && sc == 0x2E {
+        BREAK.store(true, Relaxed);
+        return;
+    }
+    let us = LAYOUT_US.load(Relaxed);
+    let ch = if ext {
+        match sc {
+            0x1C => Some('\n'),
+            0x35 => Some('/'),
+            _ => None,
+        }
+    } else {
+        match sc {
+            0x01 => Some('\x1b'),
+            0x0E => Some('\x08'),
+            0x0F => Some('\t'),
+            0x1C => Some('\n'),
+            0x39 => Some(' '),
+            0x37 => Some('*'),
+            0x4A => Some('-'),
+            0x4E => Some('+'),
+            _ if altgr && !us => lookup(&TR_ALTGR, sc).filter(|c| *c != ' '),
+            _ => {
+                let (lo, hi) = if us { (&US, &US_SHIFT) } else { (&TR, &TR_SHIFT) };
+                let c = lookup(lo, sc);
+                let caps = CAPS.load(Relaxed) && c.is_some_and(char::is_alphabetic);
+                if shift != caps { lookup(hi, sc) } else { c }
+            }
+        }
+    };
+    let mut k = match ch {
+        Some(c) => c as u32,
+        // Shift, Ctrl ve Alt tek başına tuş üretmez.
+        None if matches!(sc, 0x2A | 0x36 | 0x1D | 0x38 | 0x45 | 0x46) => return,
+        None => SPECIAL + sc as u32,
+    };
+    k |= if shift { SHIFT } else { 0 } | if ctrl { CTRL } else { 0 } | if alt { ALT } else { 0 };
+    let h = HEAD.load(Relaxed);
+    if h.wrapping_sub(TAIL.load(Acquire)) < N {
+        BUF[h % N].store(k, Relaxed);
+        HEAD.store(h.wrapping_add(1), Release);
+    }
+}
+
+pub fn pop() -> Option<u32> {
+    let t = TAIL.load(Relaxed);
+    if t == HEAD.load(Acquire) {
+        return None;
+    }
+    let k = BUF[t % N].load(Relaxed);
+    TAIL.store(t.wrapping_add(1), Release);
+    Some(k)
+}
+pub fn is_down(sc: usize) -> bool {
+    DOWNS.get(sc).is_some_and(|d| d.load(Relaxed))
+}
+pub fn break_pending() -> bool {
+    BREAK.load(Relaxed)
+}
+pub fn take_break() -> bool {
+    BREAK.swap(false, Relaxed)
+}
