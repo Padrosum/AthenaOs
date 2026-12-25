@@ -10,6 +10,8 @@ pub const H: usize = 480;
 pub const COLS: usize = W / 8;
 pub const ROWS: usize = H / 8;
 pub const TRANSPARENT: u8 = 0xFF;
+/// `Cell.fg` içinde altı çizili biti.
+pub const UNDERLINE: u8 = 0x80;
 
 static FONT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/font.bin"));
 
@@ -39,7 +41,7 @@ pub struct Cell {
 
 pub struct Gfx {
     pub fb: Fb,
-    pal: [u32; 16],
+    pal: [u32; 256],
     pub scale: usize,
     pub cells: Vec<Cell>,
     prev_cells: Vec<Option<Cell>>,
@@ -73,7 +75,11 @@ static GFX: Global<Option<Gfx>> = Global::new(None);
 
 pub fn init(fb: Fb) {
     let [r, g, b] = fb.shifts;
-    let pal = PALETTE.map(|c| (c >> 16) << r | (c >> 8 & 0xFF) << g | (c & 0xFF) << b);
+    let pal = core::array::from_fn(|i| {
+        let own = i.checked_sub(POINTER_AT).and_then(|i| POINTER_PAL.get(i));
+        let c = *own.unwrap_or(&PALETTE[i & 15]);
+        (c >> 16) << r | (c >> 8 & 0xFF) << g | (c & 0xFF) << b
+    });
     let scale = (fb.w / W).min(fb.h / H).max(1);
     for y in 0..fb.h {
         for x in 0..fb.w {
@@ -111,11 +117,27 @@ pub fn glyph(c: char) -> u8 {
     }
 }
 
-// Fare imleci: 1 kenar, 2 dolgu.
-const ARROW: [&[u8]; 11] = [
-    b"1", b"11", b"121", b"1221", b"12221", b"122221", b"1222221", b"12221111", b"121221",
-    b"11 1221", b"    11",
+/// Fare imleci: Alihan'ın çizdiği P. Harfler [`POINTER_PAL`] renkleri, boşluk saydam; ucu sol üst.
+const POINTER: [&[u8]; 15] = [
+    b"aaa           ",
+    b"abbaaaaaaaaa  ",
+    b" abbbbbbbcdda ",
+    b" abeeeecccddda",
+    b" abeeeaaaaddda",
+    b"  abeeaaaaddfa",
+    b"  abeeaaaaddfa",
+    b"  abeccccddffa",
+    b"  abecccdddfa ",
+    b"   abcccaaaa  ",
+    b"   abcca      ",
+    b"   abcca      ",
+    b"   abcca      ",
+    b"   abcca      ",
+    b"    aaa       ",
 ];
+/// İmlecin kendi renkleri; 16 rengin dışındadır, ekran dizininde [`POINTER_AT`]ten başlar.
+const POINTER_PAL: [u32; 6] = [0x2B0511, 0xFF7A6B, 0xB3122B, 0x820D29, 0xE3202F, 0x5C0A20];
+const POINTER_AT: usize = 0xE0;
 
 impl Gfx {
     pub fn text(&mut self, col: usize, row: usize, s: &str, fg: u8, bg: u8) {
@@ -369,16 +391,18 @@ impl Gfx {
                 let i = base + cx;
                 let mut c = self.cells[i];
                 if blink && self.cursor == Some((cx, cy)) {
-                    (c.fg, c.bg) = (c.bg, c.fg);
+                    (c.fg, c.bg) = (c.bg | (c.fg & UNDERLINE), c.fg & 15);
                 }
                 if self.prev_cells[i] != Some(c) {
                     self.prev_cells[i] = Some(c);
+                    let ul = c.fg & UNDERLINE != 0;
+                    let fg = c.fg & 15;
                     let g = &FONT[c.ch as usize * 8..][..8];
                     for r in 0..8 {
-                        let bits = g[r];
+                        let bits = if r == 7 && ul { 0xFF } else { g[r] };
                         let at = (cy * 8 + r) * W + cx * 8;
                         for (b, px) in self.text_fb[at..at + 8].iter_mut().enumerate() {
-                            *px = if bits >> b & 1 != 0 { c.fg } else { c.bg };
+                            *px = if bits >> b & 1 != 0 { fg } else { c.bg };
                         }
                     }
                 }
@@ -412,7 +436,7 @@ impl Gfx {
             let row_off = y * W;
             let txt_row = &self.text_fb[row_off..row_off + W];
             let old = &mut self.shown[row_off..row_off + W];
-            let on_mouse = mouse.is_some_and(|(_, my)| y >= my && y < my + ARROW.len());
+            let on_mouse = mouse.is_some_and(|(_, my)| y >= my && y < my + POINTER.len());
             let mut diff = 0;
             for &(from, to, layer) in &spans {
                 let txt = txt_row[from * 8..to * 8].as_chunks::<8>().0;
@@ -446,11 +470,11 @@ impl Gfx {
             }
             if let Some((mx, my)) = mouse
                 && y >= my
-                && y < my + ARROW.len()
+                && y < my + POINTER.len()
             {
-                for (dx, &p) in ARROW[y - my].iter().enumerate() {
+                for (dx, &p) in POINTER[y - my].iter().enumerate() {
                     if p != b' ' && mx + dx < W {
-                        row[mx + dx] = if p == b'1' { 0 } else { 15 };
+                        row[mx + dx] = POINTER_AT as u8 + (p - b'a');
                     }
                 }
             }
@@ -487,19 +511,19 @@ impl Gfx {
                 match s {
                     1 => {
                         for (dst, &px) in self.line[..n].iter_mut().zip(&row[a..b]) {
-                            *dst = self.pal[px as usize & 15];
+                            *dst = self.pal[px as usize];
                         }
                     }
                     2 => {
                         for (pair, &px) in self.line[..n * 2].chunks_exact_mut(2).zip(&row[a..b]) {
-                            let c = self.pal[px as usize & 15];
+                            let c = self.pal[px as usize];
                             pair[0] = c;
                             pair[1] = c;
                         }
                     }
                     _ => {
                         for (i, &px) in row[a..b].iter().enumerate() {
-                            self.line[i * s..][..s].fill(self.pal[px as usize & 15]);
+                            self.line[i * s..][..s].fill(self.pal[px as usize]);
                         }
                     }
                 }

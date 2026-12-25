@@ -8,6 +8,7 @@
 //! başlar. Çizim katmanı hep 640x480'dir, küçük pencere sol üstünden sığanı gösterir.
 //!
 //! `Gr*` katmana, ekran ise `front`tan çizilir: `GrFlip` kullanan programın yarım karesi görünmez.
+use crate::belge::{self, Belge};
 use crate::ed::{self, Ed};
 use crate::gfx::{self, COLS, Cell, Layer, NO_LAYER, Placed, ROWS, glyph};
 use crate::global::Global;
@@ -34,6 +35,9 @@ const EV_UP: u16 = 256;
 const FRAME_MS: u64 = 16;
 /// `GrFlip`ler arasında en az bu kadar beklenir; ekran zaten 60 Hz.
 const FLIP_MS: u64 = 8;
+/// Metin seçimi sürüklenirken kenar dışında ilk kaydırma gecikmesi ve adımı (ms).
+const SEL_SCROLL_DELAY: u64 = 150;
+const SEL_SCROLL_MS: u64 = 50;
 
 /// Hücre cinsinden alan.
 #[derive(Clone, Copy, PartialEq)]
@@ -85,12 +89,17 @@ pub struct Win {
     pub buttons: u8,
     /// Son basmanın metin hücresi; kısa tıklama da kaçmasın diye saklanır.
     pub click: Option<(usize, usize)>,
+    /// Orta düğmeyle kabuk satırına yapıştırma isteği.
+    pub paste_req: bool,
     brk: bool,
     closing: bool,
     /// İmlecin yanıp sönmesi bu andan sayılır.
     pub blink: u64,
     /// Editörde açık dosya. Editör kapanmadan önce sorar: `ask_close`.
     pub doc: Option<String>,
+    /// Belge penceresinde açık dosya ve dışarıdan gelen (yeniden yükle, çapa) isteği.
+    pub belge: Option<String>,
+    pub belge_req: Option<(bool, Option<String>)>,
     pub ask_close: bool,
     pub resized: bool,
     pub unsaved: bool,
@@ -119,11 +128,24 @@ enum Part {
     Edge { left: bool, right: bool, bottom: bool },
 }
 
+struct SelDrag {
+    id: u32,
+    anchor: (usize, usize),
+    size: (usize, usize),
+    /// Fare basıldığı hücreden ayrıldı mı? (Düz tıklama seçimi temizler.)
+    moved: bool,
+    /// Fare pencere üstü/altına çıktığı an; içerideyken 0.
+    edge_since: u64,
+    /// En son otomatik kaydırma anı.
+    scrolled: u64,
+}
+
 struct Mouse {
     buttons: u8,
     /// Düğme basılıyken olayların gittiği pencere.
     grab: Option<u32>,
     drag: Option<Drag>,
+    sel: Option<SelDrag>,
 }
 
 /// Alttan üste; sonuncusu odaktadır. Pencereler kutuda durur, sıra değişince yerleri değişmez.
@@ -131,7 +153,7 @@ struct Mouse {
 static WINS: Global<Vec<Box<Win>>> = Global::new(Vec::new());
 /// Çalışan görevin penceresi, zamanlayıcıdayken odaktaki.
 static CUR: Global<*mut Win> = Global::new(null_mut());
-static MOUSE: Global<Mouse> = Global::new(Mouse { buttons: 0, grab: None, drag: None });
+static MOUSE: Global<Mouse> = Global::new(Mouse { buttons: 0, grab: None, drag: None, sel: None });
 /// Durum çubuğunda kısa süre görünen ileti.
 static NOTICE: Global<(String, u64)> = Global::new((String::new(), 0));
 static LAST_DRAW: AtomicU64 = AtomicU64::new(0);
@@ -196,9 +218,19 @@ impl Win {
         (x.saturating_sub(r.x), y.saturating_sub(r.y))
     }
 
+    /// Uçbirim metin seçimi yalnız çizim katmanı boş olan uçbirim pencerelerinde geçerlidir;
+    /// çizim yapan programlar fareyi kendileri kullanır. Çizimsiz programlara da `MsBtn`
+    /// düğmeleri eskisi gibi iletilir.
+    fn can_select(&self) -> bool {
+        self.doc.is_none() && self.belge.is_none() && !self.layer.used && !self.front.used
+    }
+
     /// Boyut değişince; metin çizerken yeniden sarılır.
     fn layout(&mut self) {
         let r = self.frame().inside();
+        if (self.con.w, self.con.h) != (r.w, r.h) {
+            self.con.sel = None;
+        }
         (self.con.w, self.con.h) = (r.w, r.h);
         self.resized = true;
         self.wake();
@@ -206,8 +238,11 @@ impl Win {
 
     /// Metnin ve çizimin şimdiki halini ekrana çıkacak kopyaya alır.
     pub fn snapshot(&mut self) {
-        if self.doc.is_some() {
+        if self.doc.is_some() || self.belge.is_some() {
             return;
+        }
+        if self.layer.used {
+            self.con.sel = None;
         }
         self.con.render(&mut self.view);
         self.front.used = self.layer.used;
@@ -361,10 +396,13 @@ fn open(title: &str, place: Place, draws: bool, body: Box<dyn FnOnce()>) -> Resu
         told: [false; 256],
         buttons: 0,
         click: None,
+        paste_req: false,
         brk: false,
         closing: false,
         blink: 0,
         doc: None,
+        belge: None,
+        belge_req: None,
         ask_close: false,
         resized: false,
         unsaved: false,
@@ -420,6 +458,40 @@ pub fn editor(path: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Belgeyi kendi penceresinde açar; bu yol zaten bir belge penceresinde açıksa öne alır.
+pub fn document(path: &str, anchor: Option<&str>) -> Result<(), String> {
+    let path = belge::full_path(path);
+    if let Some(w) = WINS.get().iter_mut().find(|w| w.belge.as_ref() == Some(&path) && !w.closing) {
+        let id = w.id;
+        if let Some(a) = anchor {
+            let reload = w.belge_req.as_ref().is_some_and(|r| r.0);
+            w.belge_req = Some((reload, Some(a.into())));
+            w.wake();
+        }
+        arch::serial(&format!("[Belge] öne alındı: {path}\n"));
+        raise(id);
+        return Ok(());
+    }
+    let b = Belge::open(&path, anchor)?;
+    let w = open(&path, Place::Full, false, Box::new(move || belge::run(b)))?;
+    w.belge = Some(path);
+    w.manual = true;
+    Ok(())
+}
+
+/// Editörün F5'i: `.DD` dosyası açıksa o belge penceresini yeniden yükleyip öne alır, değilse açar.
+pub fn document_reload(path: &str) -> Result<(), String> {
+    let path = belge::full_path(path);
+    if let Some(w) = WINS.get().iter_mut().find(|w| w.belge.as_ref() == Some(&path) && !w.closing) {
+        let id = w.id;
+        w.belge_req = Some((true, None));
+        w.wake();
+        raise(id);
+        return Ok(());
+    }
+    document(&path, None)
+}
+
 /// F5: editörün çalıştırma penceresinde `path`i çalıştırır; pencere duruyorsa onu yeniden kullanır,
 /// içindeki program sürüyorsa keser.
 pub fn run_program(path: &str) -> Result<(), String> {
@@ -463,7 +535,9 @@ pub fn raise(id: u32) {
     {
         wins.last_mut().unwrap().blur();
         wins[i..].rotate_left(1);
-        MOUSE.get().grab = None;
+        let m = MOUSE.get();
+        m.grab = None;
+        m.sel = None;
     }
 }
 
@@ -524,7 +598,8 @@ pub fn notice(s: &str) {
 
 /// Pencere kısayolu ise işler. Yeri klavye düzenine bağlı olmayan tarama kodlarıdır.
 fn shortcut(ix: usize, key: u32, repeat: bool) -> bool {
-    let (ctrl, alt) = (key & kbd::CTRL != 0, key & kbd::ALT != 0);
+    let (shift, ctrl, alt) =
+        (key & kbd::SHIFT != 0, key & kbd::CTRL != 0, key & kbd::ALT != 0);
     let id = top().id;
     match ix {
         0x0F if alt && !repeat => {
@@ -548,6 +623,14 @@ fn shortcut(ix: usize, key: u32, repeat: bool) -> bool {
         }
         0x0F if alt => {}
         0x2E | 0x14 | 0x2D | 0x21 if ctrl && alt => {}
+        0x2E if ctrl && !alt && top().can_select() && (shift || top().con.has_selection()) => {
+            if !repeat
+                && let Some(part) = top().con.copy_selection()
+                && !ed::set_clip(part)
+            {
+                notice("Bellek yetmiyor");
+            }
+        }
         _ => return false,
     }
     true
@@ -559,8 +642,12 @@ fn mouse_cell() -> (usize, usize) {
 }
 
 fn mouse_buttons(px: usize, py: usize, b: u8) {
-    // `raise` ve `drag_to` da MOUSE'a bakar; başvuru her seferinde yeniden alınır.
+    // `raise`, `drag_to` ve `sel_drag` da MOUSE'a bakar; başvuru her seferinde yeniden alınır.
     let was = core::mem::replace(&mut MOUSE.get().buttons, b);
+    if b & 1 == 0 {
+        sel_drag(px / 8, py / 8, arch::ticks());
+        MOUSE.get().sel = None;
+    }
     if b == 0 {
         drag_to(px / 8, py / 8);
         MOUSE.get().drag = None;
@@ -575,7 +662,24 @@ fn mouse_buttons(px: usize, py: usize, b: u8) {
         match w.hit(x, y, alone) {
             Part::Inside => {
                 let r = w.frame().inside();
-                w.click = Some((x.saturating_sub(r.x), y.saturating_sub(r.y)));
+                let (vx, vy) = (x.saturating_sub(r.x), y.saturating_sub(r.y));
+                w.click = Some((vx, vy));
+                let can_sel = w.can_select();
+                if can_sel && b & 1 != 0 {
+                    let anchor = w.con.pos_at(vx, vy);
+                    let size = (w.con.w, w.con.h);
+                    w.con.sel = None;
+                    MOUSE.get().sel = Some(SelDrag {
+                        id,
+                        anchor,
+                        size,
+                        moved: false,
+                        edge_since: 0,
+                        scrolled: 0,
+                    });
+                } else if can_sel && b & 4 != 0 && w.con.reading {
+                    w.paste_req = true;
+                }
                 MOUSE.get().grab = Some(id);
             }
             Part::Close if b & 1 != 0 => _ = close(id),
@@ -592,6 +696,52 @@ fn mouse_buttons(px: usize, py: usize, b: u8) {
     }
     if b == 0 {
         MOUSE.get().grab = None;
+    }
+}
+
+/// Süren uçbirim metin seçimini fare hücresine uydurur; pencere üstü/altı kaydırır.
+fn sel_drag(sx: usize, sy: usize, now: u64) {
+    let sel = &mut MOUSE.get().sel;
+    let Some(d) = sel.as_mut() else { return };
+    let Some(w) = find(d.id) else {
+        *sel = None;
+        return;
+    };
+    if !w.can_select() || (w.con.w, w.con.h) != d.size {
+        *sel = None;
+        return;
+    }
+    let r = w.frame().inside();
+    let above = sy < r.y;
+    let below = sy >= r.y + r.h;
+    if above || below {
+        if d.edge_since == 0 {
+            d.edge_since = now;
+        } else if now.saturating_sub(d.edge_since) >= SEL_SCROLL_DELAY
+            && (d.scrolled == 0 || now.saturating_sub(d.scrolled) >= SEL_SCROLL_MS)
+        {
+            if above {
+                let max = w.con.max_scroll();
+                if w.con.scroll < max {
+                    w.con.scroll += 1;
+                }
+            } else if w.con.scroll > 0 {
+                w.con.scroll -= 1;
+            }
+            d.scrolled = now;
+            d.moved = true;
+        }
+    } else {
+        d.edge_since = 0;
+    }
+    let vx = sx.saturating_sub(r.x).min(r.w.saturating_sub(1));
+    let vy = sy.saturating_sub(r.y).min(r.h.saturating_sub(1));
+    let cur = w.con.pos_at(vx, vy);
+    if cur != d.anchor {
+        d.moved = true;
+    }
+    if d.moved {
+        w.con.sel = Some((d.anchor, cur));
     }
 }
 
@@ -648,6 +798,7 @@ fn input() {
     }
     let (x, y) = mouse_cell();
     drag_to(x, y);
+    sel_drag(x, y, arch::ticks());
 }
 
 // ------------------------------------------------------------------- Ekran

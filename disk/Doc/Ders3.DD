@@ -1,0 +1,32 @@
+$TX+CX,"Ders 3: Koşullar"$
+
+Program karar verebilir. $FG,4$if$FG$ "eğer" demektir. Parantezdeki koşul doğruysa ardından gelen buyruk çalışır, değilse $FG,4$else$FG$ kısmı çalışır:
+$HL,1$  I64 yas = 15;
+  if (yas >= 18)
+    "Yetişkin\n";
+  else
+    "Çocuk\n";$HL,0$
+Karşılaştırmalar: $FG,4$==$FG$ eşit, $FG,4$!=$FG$ farklı, $FG,4$<$FG$ küçük, $FG,4$>$FG$ büyük, $FG,4$<=$FG$ küçük ya da eşit, $FG,4$>=$FG$ büyük ya da eşit. Eşitlik sorarken iki tane = yazılır.
+
+İki koşulu birleştirmek için $FG,4$&&$FG$ (ve), $FG,4$||$FG$ (ya da) kullan. Birden çok buyruk süslü parantez içine alınır:
+$HL,1$  I64 isi = 22;
+  if (isi > 15 && isi < 30) {
+    "Hava güzel.\n";
+    "Dışarı çık.\n";
+  }$HL,0$
+$FG,4$Rand$FG$ rastgele bir sayı verir. $FG,4$Rand % 6$FG$ 0 ile 5 arasıdır.
+
+$BT,"Zar at",LM="#include \"/Demo/Ders/Ders3.HC\";"$  $LK,"Kodu aç",A="FA:/Demo/Ders/Ders3.HC"$
+
+$FG,5$Alıştırma$FG$
+Bir sayı tut ve tek mi çift mi olduğunu yazdır. İpucu: çift sayının 2'ye bölümünden kalan 0'dır.
+$TR,"Bir çözüm"$
+$ID,2$
+$HL,1$I64 sayi = 17;
+if (sayi % 2 == 0)
+  "%d çift\n", sayi;
+else
+  "%d tek\n", sayi;$HL,0$
+$ID,-2$
+
+$LK,"Sonraki: Döngüler",A="FI:/Doc/Ders4.DD"$  $LK,"Önceki",A="FI:/Doc/Ders2.DD"$

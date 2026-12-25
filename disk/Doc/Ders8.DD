@@ -1,0 +1,35 @@
+$TX+CX,"Ders 8: Klavye ve hareket"$
+
+Hareket bir yanılsamadır: eskisini sil, yenisini biraz ötede çiz, çok hızlı tekrarla.
+$HL,1$  I64 x;
+  for (x = 0; x < 288; x += 3) {
+    GrRect(0, 100, 304, 16, 0);   // eskisini sil
+    GrRect(x, 100, 16, 16, 14);   // yenisini çiz
+    GrFlip;                       // ekrana göster
+    Sleep(16);                    // saniyede yaklaşık 60 kare
+  }
+  GrCls;$HL,0$
+$FG,4$GrFlip$FG$ hazırladığın resmi tek seferde gösterir, böylece ekran titremez.
+
+Klavyeyi iki yoldan sorabilirsin:
+- $FG,4$KeyScan$FG$ bekleyen tuşu verir, tuş yoksa 0. Beklemez. Esc 27'dir.
+- $FG,4$KeyDown(n)$FG$ tuş şu an basılı mı diye sorar. Sol ok 203, sağ ok 205, yukarı 200, aşağı 208, boşluk 57.
+
+Oyunun kalbi şu döngüdür:
+$HL,1$  while (KeyScan != 27) {         // Esc'e basılmadıkça
+    if (KeyDown(57))
+      GrPrint(100, 100, "BOŞLUK", 4);
+    else
+      GrRect(100, 100, 60, 8, 0);
+    GrFlip;
+    Sleep(16);
+  }
+  GrCls;$HL,0$
+
+$BT,"Çalıştır",LM="#include \"/Demo/Ders/Ders8.HC\";"$  $LK,"Kodu aç",A="FA:/Demo/Ders/Ders8.HC"$
+
+$FG,5$Alıştırma$FG$
+1. Kareyi daha hızlı yap.
+2. Kare kenardan çıkınca öbür kenardan girsin. İpucu: $FG,4$if (x > 288) x = 0;$FG$
+
+$LK,"Sonraki: Ses",A="FI:/Doc/Ders9.DD"$  $LK,"Önceki",A="FI:/Doc/Ders7.DD"$

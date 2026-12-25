@@ -1,14 +1,16 @@
 # RustTemple
 
 TempleOS'tan esinlenen, Rust ile sıfırdan yazılmış küçük bir işletim sistemi. UEFI'den açılır,
-640x480 ve 16 renkte çalışır, kabuğu HolyC'dir. HolyC tarafını [HolyP](https://github.com/padrosum/holyp)
-1.10'un derleyicisi ve sanal makinesi sağlar; çekirdeğin içinde, ring 0'da çalışır.
+640x480 ve 16 renkte çalışır, kabuğunun dili [HolyP](https://github.com/padrosum/holyp)'dir: HolyC'yi
+sürdüren, Rust ile yazılmış bir dil. 1.10 sürümünün derleyicisi ve sanal makinesi çekirdeğin içinde,
+ring 0'da çalışır.
 
 ## Çalıştırma
 
 ```bash
 rustup target add x86_64-unknown-uefi
 tools/calistir.sh      # derler, QEMU'da açar; disk imajı yoksa oluşturup bağlar
+tools/kalici.sh usb    # aynısı, /Home diski USB bellek olarak (virtio, sata, nvme de olur)
 tools/iso.sh           # dist/RustTemple.iso
 ```
 
@@ -30,7 +32,7 @@ Sync;
 ```
 
 ```bash
-tools/disk.sh                      # target/home.img, 256 MB; var olan dosyanın üstüne yazmaz
+tools/disk.sh                      # kalici/home.img, 256 MB; var olan dosyanın üstüne yazmaz
 tools/disk.sh yedek.img 512        # dosya ve MB cinsinden boyut
 ```
 
@@ -38,8 +40,8 @@ RustTemple kapalıyken Linux aynı bölümü okuyup yazabilir. Bölüm 2048. sek
 baytta başlar:
 
 ```bash
-mcopy -i target/home.img@@1048576 ::/Ad.HC .       # /Home/Ad.HC dosyasını Linux'a al
-mcopy -i target/home.img@@1048576 Ad.HC ::/        # Linux'tan /Home'a koy
+tools/kalici.sh al Ad.HC       # /Home/Ad.HC dosyasını Linux'a al
+tools/kalici.sh koy Ad.HC      # Linux'tan /Home'a koy
 ```
 
 ## Editör
@@ -62,7 +64,7 @@ kullanılır; yeni F5 aynı pencereyi kullanır ve süren programı keser.
 
 ## Pencereler
 
-Her pencerenin kendi HolyC oturumu, metni, geçmişi ve çizim katmanı vardır; biri takılsa da ötekiler
+Her pencerenin kendi HolyP oturumu, metni, geçmişi ve çizim katmanı vardır; biri takılsa da ötekiler
 çalışır. En çok 8 pencere açılır. İlk uçbirim bütün ekranı kaplar, yanına açılan pencere ekranı ikiye
 böler.
 
@@ -75,7 +77,8 @@ böler.
 | Ctrl+Alt+C | Yalnız odaktaki pencerenin programını kes |
 
 Fareyle: başlıktan taşınır, yan ve alt kenarlardan boyutlanır, tıklanan pencere öne gelir, `[X]`
-kapatır.
+kapatır. Uçbirimde sol düğmeyle sürükleyerek metin seçilir; `Ctrl+Shift+C` (ya da seçim varken
+`Ctrl+C`) kopyalar, `Ctrl+V` / `Ctrl+Shift+V` / orta düğme yapıştırır. Pano editörle ortaktır.
 
 ```c
 Spawn("#include \"Yilan.HC\"", "Yılan");   // yeni pencerede çalıştırır, numarasını döndürür
@@ -117,7 +120,7 @@ tools/qemu_dene.py target/ekran-iso --iso dist/RustTemple.iso
 
 | Yer | İş |
 |---|---|
-| `kernel/` | Açılış, kesmeler, klavye/fare, ekran, kabuk, HolyC'ye açılan işlevler (`api.rs`) |
+| `kernel/` | Açılış, kesmeler, klavye/fare, ekran, kabuk, HolyP'ye açılan işlevler (`api.rs`) |
 | `crates/holyp/` | HolyP'nin çekirdek kopyası; farklar `DEGISIKLIKLER.md` içinde |
 | `crates/hstd/` | holyp'nin gördüğü `std`: RAM disk, konsol, saat |
 | `kernel/src/ekran.rs` | Açılışta ekran ve kip seçimi (UEFI GOP) |
@@ -149,8 +152,8 @@ Yeni holyp sürümü: `tools/holyp_yama.py ~/Projects/holyp`.
 - Klavye ve fare PS/2 ya da USB'dir (xHCI, hub arkası dahil). USB yalnız QEMU'da denendi; yalnız EHCI/OHCI/UHCI
   denetleyicisi olan eski bilgisayarlarda USB klavye çalışmaz.
 - Ses PC hoparlörüdür: aynı anda tek nota çıkar, çoğu yeni bilgisayarda hiç yoktur.
-- Tek işlemci çekirdeği; görevler iş birliklidir, büyük bir dosya derlenirken ötekiler bekler. HolyC bayt koduyla çalışır, JIT yoktur; satır içi assembly yoktur.
-- Bellek koruması yoktur (TempleOS gibi), ama HolyC işaretçileri VM içinde denetlenir.
+- Tek işlemci çekirdeği; görevler iş birliklidir, büyük bir dosya derlenirken ötekiler bekler. HolyP bayt koduyla çalışır, JIT yoktur; satır içi assembly yoktur.
+- Bellek koruması yoktur (TempleOS gibi), ama HolyP işaretçileri VM içinde denetlenir.
 - QEMU 11 + OVMF, ATA/SATA diskte çekirdeğe gelmeden takılabiliyor; betikler bu yüzden virtio kullanır.
 
 Sıradaki işler: [ROADMAP.md](ROADMAP.md).

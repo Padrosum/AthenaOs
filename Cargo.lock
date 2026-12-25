@@ -172,6 +172,7 @@ dependencies = [
  "acpi-tablo",
  "ayirici",
  "blok",
+ "doldoc",
  "fat",
  "hda-kodek",
  "hid",

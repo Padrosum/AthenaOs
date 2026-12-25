@@ -142,6 +142,11 @@ host! {
     "EdOpen", 1, |vm: &mut Vm, a: &[Value]| {
         pencere::editor(&text(vm, a, 0)).map(|_| Nil).map_err(|e| Error::msg(format!("Ed: {e}")))
     };
+    "DocOpen", 1, |vm: &mut Vm, a: &[Value]| {
+        pencere::document(&text(vm, a, 0), None)
+            .map(|_| Nil)
+            .map_err(|e| Error::msg(format!("DocOpen: {e}")))
+    };
     "WinOpen", 2, |vm: &mut Vm, a: &[Value]| {
         let (src, title) = (text(vm, a, 0), text(vm, a, 1));
         pencere::terminal(src, &title).map(|id| I64(id as i64)).map_err(Error::msg)

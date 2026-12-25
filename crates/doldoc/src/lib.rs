@@ -271,6 +271,22 @@ impl Doc {
         }
     }
 
+    /// Öğenin hedefini durumunu değiştirmeden döndürür (`Toggled` şimdiki açık/kapalı hâlidir).
+    pub fn peek(&self, item: usize) -> Option<Action> {
+        let vis = self.visibility();
+        if !vis.get(item).copied().unwrap_or(false) {
+            return None;
+        }
+        match &self.items[item].kind {
+            ItemKind::OpenDoc { path, anchor } => {
+                Some(Action::OpenDoc { path: path.clone(), anchor: anchor.clone() })
+            }
+            ItemKind::EditFile(path) => Some(Action::EditFile(path.clone())),
+            ItemKind::Run(src) => Some(Action::Run(src.clone())),
+            ItemKind::Tree { open } => Some(Action::Toggled(*open)),
+        }
+    }
+
     /// Çapayı kapsayan kapalı ağaçları açar.
     /// Çapa yoksa `None`, varsa ve en az bir ağaç açıldıysa `Some(true)` döndürür.
     pub fn reveal_anchor(&mut self, name: &str) -> Option<bool> {

@@ -3,3 +3,4 @@ target/
 *.img
 /dist/
 __pycache__/
+/kalici/

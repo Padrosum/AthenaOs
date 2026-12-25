@@ -4,6 +4,7 @@ use crate::gfx::{COLS, Cell, glyph};
 use crate::global::Global;
 use crate::pencere::{self, Outcome, Rect};
 use crate::{arch, gorev, heap, kbd};
+use alloc::collections::VecDeque;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -18,8 +19,27 @@ const TAB: usize = 8;
 const KEYS: &str =
     "F5 Çalıştır  ^S Kaydet  ^F Ara  F3 Sonraki  ^G Satır  ^Z/^Y Geri/İleri  Esc Çık";
 
-/// Pano; bütün editör pencereleri paylaşır.
+/// Pano; editör ve uçbirim pencereleri paylaşır.
 static CLIP: Global<Option<Part>> = Global::new(None);
+
+/// Panoya yazar; bellek yetmiyorsa `false`.
+pub fn set_clip(part: Part) -> bool {
+    if part.is_empty() {
+        return true;
+    }
+    if metin::weight(&part).saturating_mul(8) > free() {
+        return false;
+    }
+    *CLIP.get() = Some(part);
+    true
+}
+
+/// Panodaki metni kabuğa yapıştırılmak üzere `out`a ekler.
+pub fn paste_into(out: &mut VecDeque<char>, cap: usize) {
+    if let Some(p) = CLIP.get().as_deref() {
+        crate::con::sanitize_paste(p, out, cap);
+    }
+}
 
 #[derive(PartialEq)]
 pub enum Act {
@@ -450,7 +470,16 @@ pub fn run(mut ed: Ed) {
                 Act::None => {}
                 Act::Exit => return,
                 Act::Run if ed.save() => {
-                    if let Err(e) = pencere::run_program(&ed.path) {
+                    let r = if ed
+                        .path
+                        .rsplit_once('.')
+                        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("dd"))
+                    {
+                        pencere::document_reload(&ed.path)
+                    } else {
+                        pencere::run_program(&ed.path)
+                    };
+                    if let Err(e) = r {
                         ed.warn(&e);
                     }
                 }

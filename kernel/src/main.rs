@@ -8,6 +8,7 @@ mod acpi;
 mod ahci;
 mod api;
 mod arch;
+mod belge;
 mod con;
 mod disk;
 mod dma;
@@ -19,6 +20,7 @@ mod gorev;
 mod hda;
 mod heap;
 mod kbd;
+mod net;
 mod nvme;
 mod pci;
 mod pencere;
@@ -136,6 +138,16 @@ extern "win64" fn kernel() -> ! {
     pencere::run()
 }
 
+/// İstemde tek başına yazılan bu dört sözcükte harf boyu ve noktalı virgül önemsizdir. `exit`
+/// pencereyi kapatır; programların içindeki `Exit` bundan etkilenmez.
+fn shell_word(src: &str) -> Option<&'static str> {
+    let w = src.trim().trim_end_matches(';').trim_end();
+    let w = w.strip_suffix("()").unwrap_or(w);
+    [("exit", "exit"), ("clear", "Clear;"), ("help", "Help;"), ("shutdown", "ShutDown;")]
+        .into_iter()
+        .find_map(|(k, cmd)| w.eq_ignore_ascii_case(k).then_some(cmd))
+}
+
 /// Uçbirim penceresinin görevi. `first` boş değilse ilk komuttur.
 pub fn shell(first: String) {
     let mut s = holyp::ReplSession::new_stdout();
@@ -158,8 +170,11 @@ pub fn shell(first: String) {
         buf.push('\n');
         if holyp::balanced(&buf) {
             let src = core::mem::take(&mut buf);
-            if !src.trim().is_empty() {
-                run(&mut s, &src, true);
+            match shell_word(&src) {
+                Some("exit") => _ = pencere::close(pencere::cur().id),
+                Some(cmd) => run(&mut s, cmd, true),
+                None if src.trim().is_empty() => {}
+                None => run(&mut s, &src, true),
             }
         }
     }

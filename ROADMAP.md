@@ -1,7 +1,7 @@
 # Yol haritası
 
 RustTemple, TempleOS'un fikrini taşır: açılınca doğrudan programlama ortamına düşen, tek kişinin
-baştan sona anlayabileceği, dili HolyC olan bir sistem. Kodunu çevirmeyi amaçlamaz.
+baştan sona anlayabileceği, dili HolyP olan bir sistem. Kodunu çevirmeyi amaçlamaz.
 
 Her aşama tek başına kullanılabilir bir sistem bırakır. "Bitti" satırı sağlanmadan ve
 `tools/qemu_dene.py` onu denetlemeden aşama kapanmaz.
@@ -27,7 +27,7 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 - `DskInfo` ve `Sync` komutları; `tools/disk.sh` ile disk imajı.
 
 ### 0.3 Editör
-- `Ed("/Home/Oyun.HC");`: tam ekran düzenleme, arama, geri alma, HolyC renklendirmesi.
+- `Ed("/Home/Oyun.HC");`: tam ekran düzenleme, arama, geri alma, HolyP renklendirmesi.
 - F5 kaydedip çalıştırır; hata olursa imleç o yere gider.
 
 ### 0.4 Oyun yapılabilir
@@ -40,13 +40,14 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 ## Sıradakiler
 
 ### 0.5 Görevler ve pencereler
-- İş birlikli görevler: her pencere kendi HolyC oturumu. Bir program takılınca ötekiler çalışır.
+- İş birlikli görevler: her pencere kendi HolyP oturumu. Bir program takılınca ötekiler çalışır.
 - Pencere taşıma, boyutlandırma, fareyle seçme.
 - **Bitti:** Bir pencerede oyun, ötekinde editör aynı anda kullanılabiliyor.
 
 ### 0.6 DolDoc
 - Renk, bağlantı, düğme, ağaç kodları; editör ve kabuk aynı belgeyi gösterir.
 - Yardım sayfaları bağlantılı belgelere dönüşür.
+- Yazıldı: `Help;`, belge penceresi ve kılavuz; editörde `.DD` dosyasında F5 belgeyi gösterir.
 - **Bitti:** `Help;` tıklanabilir bir belge açıyor.
 
 ### 0.7 Gerçek bilgisayar
@@ -56,8 +57,13 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 - Gerçek diskler: AHCI, NVMe ve USB bellek yazıldı, QEMU'da sınandı.
 - **Bitti:** ISO USB bellekten en az iki farklı bilgisayarda açılıyor, yazılıyor ve kapanıyor.
 
+### 0.8 Ağ ve tarayıcı
+- Ağ kartları: virtio-net, e1000 ve e1000e (QEMU ve virt-manager). TCP/IP, DHCP, DNS, HTTP, HTTPS.
+- HolyP ile yazılmış tarayıcı: bağlantı, geri, form, arama. JavaScript yok.
+- **Bitti:** virt-manager'daki makinede Vikipedi'de bir sayfa açılıp bağlantısına tıklanabiliyor.
+
 ### 1.0
-Yukarıdakiler sınanmış, Türkçe kullanım kılavuzu ve HolyC başlangıç dersi sistemin içinde.
+Yukarıdakiler sınanmış, Türkçe kullanım kılavuzu ve HolyP başlangıç dersi sistemin içinde.
 
 ## Karar bekleyenler
 
@@ -70,5 +76,5 @@ Yukarıdakiler sınanmış, Türkçe kullanım kılavuzu ve HolyC başlangıç d
 
 ## Kapsam dışı
 
-Ağ, çok kullanıcı, izinler, tarayıcı, BIOS açılışı, TempleOS programlarıyla tam uyum (özellikle
+Çok kullanıcı, izinler, BIOS açılışı, TempleOS programlarıyla tam uyum (özellikle
 satır içi assembly).

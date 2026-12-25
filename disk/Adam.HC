@@ -118,9 +118,9 @@ U0 Hex(U8 *file)
   }
 }
 
-U0 Help()
+U0 HelpText()
 {
-  "$FG,4$Kabuk HolyC'dir; yazdığın her satır derlenip çalışır.$FG$\n";
+  "$FG,4$Kabuğun dili HolyP'dir; yazdığın her satır derlenip çalışır.$FG$\n";
   "Dene: \"Merhaba %%d\\n\", 6*7;    #include \"Sprite.HC\"    #include \"Muzik.HC\"\n\n";
   "$FG,5$Ekran$FG$    Clear;  Color(15,1);  History;\n";
   "$FG,5$Sistem$FG$   Ver;  Date;  Uptime;  Mem;  KbdUS(1);  Reboot;  ShutDown;\n";
@@ -137,9 +137,17 @@ U0 Help()
   "$FG,5$Pencere$FG$  Spawn(komut);  WinTitle(ad);  WinMax(1);  WinW  WinH  TaskRep;  Kill(no);\n";
   "         Ctrl+Alt ile T yeni, X kapat, F tam pencere, C programı kes; Alt+Tab sonraki\n";
   "$FG,5$Oyun$FG$     #include \"Yilan.HC\"\n\n";
-  "RUSTTEMPLE etiketli virtio disk varsa /Home kalıcıdır; kalan her şey RAM'de,\n";
+  "RUSTTEMPLE etiketli disk ya da USB bellek varsa /Home kalıcıdır; ötekiler RAM'de,\n";
   "kapanınca sıfırlanır. Ctrl+Alt+C programı ve müziğini keser, PgUp/PgDn ekranı\n";
   "kaydırır.\n";
+}
+
+U0 Help()
+{
+  if (FileExists("/Doc/Baslangic.DD"))
+    DocOpen("/Doc/Baslangic.DD");
+  else
+    HelpText;
 }
 
 "$FG,4$RustTemple 0.4.0$FG$  Rust çekirdeği, HolyP 1.10 (Veronica)\n";
