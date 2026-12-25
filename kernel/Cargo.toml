@@ -21,6 +21,8 @@ renk = { path = "../crates/renk" }
 acpi-tablo = { path = "../crates/acpi" }
 hda-kodek = { path = "../crates/hda" }
 metin = { path = "../crates/metin" }
+usbbellek = { path = "../crates/usbbellek" }
+hid = { path = "../crates/hid" }
 uefi = "0.35"
 
 [features]

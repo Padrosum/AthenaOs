@@ -21,6 +21,7 @@ mod nvme;
 mod pci;
 mod ses;
 mod virtio;
+mod usbdisk;
 mod xhci;
 
 use alloc::string::String;

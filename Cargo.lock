@@ -76,6 +76,10 @@ name = "hda-kodek"
 version = "0.4.0"
 
 [[package]]
+name = "hid"
+version = "0.4.0"
+
+[[package]]
 name = "holyp"
 version = "1.10.0"
 dependencies = [
@@ -165,12 +169,14 @@ dependencies = [
  "blok",
  "fat",
  "hda-kodek",
+ "hid",
  "holyp",
  "hstd",
  "metin",
  "redsea",
  "renk",
  "uefi",
+ "usbbellek",
 ]
 
 [[package]]
@@ -252,3 +258,10 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "usbbellek"
+version = "0.4.0"
+dependencies = [
+ "blok",
+]
