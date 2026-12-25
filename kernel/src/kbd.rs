@@ -269,7 +269,3 @@ fn translate(sc: u8, ext: bool) -> u32 {
     k |= if shift { SHIFT } else { 0 } | if ctrl { CTRL } else { 0 } | if alt { ALT } else { 0 };
     k
 }
-
-pub fn is_down(ix: usize) -> bool {
-    DOWNS[ix].load(Relaxed)
-}

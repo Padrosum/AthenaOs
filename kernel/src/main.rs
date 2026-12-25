@@ -1,4 +1,4 @@
-//! RustTemple: UEFI'den açılan, ring 0'da HolyC çalıştıran tek görevli sistem.
+//! RustTemple: UEFI'den açılan, ring 0'da HolyC çalıştıran pencereli sistem.
 #![no_main]
 #![no_std]
 
@@ -14,30 +14,35 @@ mod dma;
 mod ed;
 mod gfx;
 mod global;
+mod gorev;
 mod hda;
 mod heap;
 mod kbd;
 mod nvme;
 mod pci;
+mod pencere;
 mod ses;
 mod virtio;
 mod xhci;
 
 use alloc::string::String;
 use core::arch::asm;
-use core::sync::atomic::Ordering::Relaxed;
 use hstd::hal::Hal;
 use uefi::boot::{self, AllocateType, MemoryType};
 use uefi::prelude::*;
 use uefi::proto::console::gop::{GraphicsOutput, PixelFormat};
 use uefi::runtime::ResetType;
 
-const STACK: usize = 16 << 20;
+/// Açılışın ve zamanlayıcının yığını; pencerelerinki `gorev`dedir.
+const STACK: usize = 1 << 20;
 
 static DISK: &[(&str, Option<&[u8]>)] = include!(concat!(env!("OUT_DIR"), "/disk.rs"));
 
 static HAL: Hal = Hal {
-    write: con::print,
+    write: |s| {
+        con::print(s);
+        gorev::check();
+    },
     read_line: || {
         con::read_line(false).map(|mut l| {
             l.push('\n');
@@ -46,15 +51,14 @@ static HAL: Hal = Hal {
     },
     sleep_ms: |ms| {
         let end = arch::ticks().saturating_add(ms);
-        while arch::ticks() < end && !kbd::break_pending() {
-            con::tick();
-            arch::idle();
+        while arch::ticks() < end && !pencere::cur().break_pending() {
+            gorev::sleep_until(end);
         }
     },
     now_ms: arch::unix_ms,
     interrupted: || {
-        con::tick();
-        kbd::take_break()
+        gorev::check();
+        pencere::cur().take_break()
     },
 };
 
@@ -128,7 +132,7 @@ static FB: global::Global<Option<gfx::Fb>> = global::Global::new(None);
 
 extern "win64" fn kernel() -> ! {
     gfx::init(FB.get().unwrap());
-    con::init();
+    pencere::init();
     arch::init();
     #[cfg(feature = "disk-dene")]
     virtio::disk_dene();
@@ -144,26 +148,25 @@ extern "win64" fn kernel() -> ! {
     hda::init();
     xhci::init();
     disk::init();
-    shell()
+    pencere::run()
 }
 
-fn shell() -> ! {
+/// Uçbirim penceresinin görevi. `first` boş değilse ilk komuttur.
+pub fn shell(first: String) {
     let mut s = holyp::ReplSession::new_stdout();
+    // Karşılama yazısı yalnız ilk pencerede çıkar.
+    pencere::cur().con.muted = pencere::cur().id != 1;
     run(&mut s, "#include \"/Adam.HC\"", false);
+    pencere::cur().con.muted = false;
+    if !first.is_empty() {
+        run(&mut s, &first, true);
+    }
     let mut buf = String::new();
-    let mut clip = None;
-    loop {
-        while let Some(path) = ed::take_request() {
-            if let Err(e) = ed::run(&path, &mut clip) {
-                con::set_fg(4);
-                con::print_raw(&alloc::format!("Ed: {e}\n"));
-                con::reset_color();
-            }
-        }
+    while !pencere::cur().closing() {
         con::print(if buf.is_empty() { "$FG,4$/>$FG$ " } else { "$FG,4$..$FG$ " });
         let Some(line) = con::read_line(true) else {
             buf.clear();
-            ses::stop();
+            ses::stop_of(pencere::cur().id);
             continue;
         };
         buf.push_str(&line);
@@ -195,10 +198,11 @@ fn run(s: &mut holyp::ReplSession, src: &str, show: bool) {
 /// Çalıştırır ve programın bıraktığını toparlar: ton, renk, elle yenileme, bekleyen kesme.
 fn eval(s: &mut holyp::ReplSession, src: &str) -> holyp::Result<String> {
     let r = s.eval(src);
-    ses::tone(0);
+    let w = pencere::cur();
+    ses::tone_off_of(w.id);
     con::reset_color();
-    con::auto_draw();
-    kbd::take_break();
+    w.manual = false;
+    w.take_break();
     con::fresh_line();
     hstd::kalici::sync(false);
     match r {
@@ -206,8 +210,8 @@ fn eval(s: &mut holyp::ReplSession, src: &str) -> holyp::Result<String> {
         Err(e) if e.message == holyp::EXIT_MSG => Ok(String::new()),
         Err(mut e) => {
             if e.message.starts_with("interrupted") {
-                ses::stop();
-                gfx::get().dc.fill(gfx::TRANSPARENT);
+                ses::stop_of(w.id);
+                w.layer.clear();
             }
             // Oturum, dosyadaki hataya komut satırının metnini ekler; doğrusu diskten okunur.
             if e.span.as_ref().is_some_and(|s| !s.file.starts_with('<')) {
@@ -226,17 +230,39 @@ fn print_error(e: &holyp::Error) {
 
 /// Editörün F5'i: dosya, kabuk komutları yüklü yeni bir oturumda çalışır. Kabuğun tanımlarını
 /// ne görür ne bozar; oturum sonunda atıldığından ikinci çalıştırma da temiz başlar.
-pub fn run_file(path: &str) -> holyp::Result<()> {
+fn run_file(path: &str) -> holyp::Result<()> {
     let mut s = holyp::ReplSession::new_stdout();
-    con::MUTED.store(true, Relaxed);
+    pencere::cur().con.muted = true;
     let adam = eval(&mut s, "#include \"/Adam.HC\";");
-    con::MUTED.store(false, Relaxed);
+    pencere::cur().con.muted = false;
     let path = path.replace('\\', "\\\\").replace('"', "\\\"").replace('$', "$$");
     let r = adam.and_then(|_| eval(&mut s, &alloc::format!("#include \"{path}\";")));
     if let Err(e) = &r {
         print_error(e);
     }
     r.map(|_| ())
+}
+
+/// Çalıştırma penceresinin görevi: sıradaki işi yapar, sonra bir tuş ya da yeni F5 bekler.
+pub fn runner() {
+    while let Some(path) = pencere::cur().job.take() {
+        let w = pencere::cur();
+        w.take_break();
+        w.keys.clear();
+        ses::stop_of(w.id);
+        con::clear();
+        con::print_raw(&alloc::format!("── {path} ──\n"));
+        let r = run_file(&path);
+        if pencere::cur().job.is_some() {
+            continue; // yeni F5 bunu kesti
+        }
+        pencere::report(r);
+        con::print("$FG,5$[Kapatmak için bir tuşa bas]$FG$");
+        // Programın okumadığı tuşlar beklemeyi atlatmasın.
+        pencere::cur().keys.clear();
+        con::wait_key();
+    }
+    pencere::back_to_editor();
 }
 
 /// Önce UEFI, olmazsa ACPI; kapatma hiç olmazsa kullanıcıya bırakılır.
@@ -251,7 +277,7 @@ pub fn reset(off: bool) -> ! {
     acpi::power_off();
     con::fresh_line();
     con::print("$FG,4$Makine kapatılamadı. Güç düğmesinden elle kapatabilirsiniz.$FG$\n");
-    con::draw();
+    pencere::draw();
     arch::halt()
 }
 
@@ -308,10 +334,10 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
         }
         let g = gfx::get();
         g.cells.fill(gfx::Cell { ch: b' ', fg: 15, bg: 4 });
-        g.dc.fill(gfx::TRANSPARENT);
+        g.owner.fill(gfx::NO_LAYER);
         g.cursor = None;
         let _ = write!(Screen(2, 2), "ÇEKİRDEK PANİĞİ\n\n{info}\n\nMakineyi yeniden başlatın.");
-        g.present(false);
+        g.present(false, &[]);
     }
     arch::halt()
 }

@@ -1,9 +1,9 @@
 //! Metin editörü. `Ed` verilen hücre dikdörtgenine çizer, tuşları tek tek alır ve genel durum
-//! tutmaz; `run` onu tam ekran açar. HolyC'deki `Ed` yalnız istek bırakır, kabuk komut bitince
-//! açar: böylece F5 ile çalışan program kabuğun yarım kalmış komutunun içine girmez.
-use crate::gfx::{self, COLS, Cell, ROWS, glyph};
+//! tutmaz; `run` onun penceresinin görevidir. F5, programı ayrı bir pencerede çalıştırır.
+use crate::gfx::{COLS, Cell, glyph};
 use crate::global::Global;
-use crate::{arch, con, heap, kbd, ses};
+use crate::pencere::{self, Outcome, Rect};
+use crate::{arch, gorev, heap, kbd};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -18,23 +18,8 @@ const TAB: usize = 8;
 const KEYS: &str =
     "F5 Çalıştır  ^S Kaydet  ^F Ara  F3 Sonraki  ^G Satır  ^Z/^Y Geri/İleri  Esc Çık";
 
-static REQUEST: Global<Option<String>> = Global::new(None);
-
-pub fn request(path: String) {
-    *REQUEST.get() = Some(path);
-}
-pub fn take_request() -> Option<String> {
-    REQUEST.get().take()
-}
-
-/// Hücre cinsinden pencere alanı.
-#[derive(Clone, Copy)]
-pub struct Rect {
-    pub x: usize,
-    pub y: usize,
-    pub w: usize,
-    pub h: usize,
-}
+/// Pano; bütün editör pencereleri paylaşır.
+static CLIP: Global<Option<Part>> = Global::new(None);
 
 #[derive(PartialEq)]
 pub enum Act {
@@ -118,14 +103,19 @@ fn bar(row: &mut [Cell], s: &str, fg: u8, bg: u8) {
     }
 }
 
+/// Adsız çağrı `/Home/Adsiz.HC`, klasörsüz ad `/Home` demektir.
+pub fn full_path(path: &str) -> String {
+    match path {
+        "" => "/Home/Adsiz.HC".into(),
+        p if p.starts_with('/') || p.starts_with("::") => fs::canonical(p),
+        p => fs::canonical(&format!("/Home/{p}")),
+    }
+}
+
 impl Ed {
-    /// Dosyayı açar; yoksa boş başlar ve ilk kayıtta oluşur.
+    /// `full_path`ten geçmiş yolu açar; dosya yoksa boş başlar ve ilk kayıtta oluşur.
     pub fn open(path: &str) -> Result<Self, String> {
-        let path = match path {
-            "" => "/Home/Adsiz.HC".into(),
-            p if p.starts_with('/') || p.starts_with("::") => fs::canonical(p),
-            p => fs::canonical(&format!("/Home/{p}")),
-        };
+        let path = String::from(path);
         if fs::is_dir(&path) {
             return Err(format!("Bu bir klasör: {path}"));
         }
@@ -193,21 +183,8 @@ impl Ed {
         true
     }
 
-    /// Kaydeder ve kendi oturumunda çalıştırır; hata bu dosyadaysa imleç oraya gider.
-    pub fn run(&mut self) {
-        if !self.save() {
-            return;
-        }
-        con::fresh_line();
-        con::print_raw(&format!("── {} ──\n", self.path));
-        let r = crate::run_file(&self.path);
-        con::fresh_line();
-        con::print("$FG,5$[Editöre dönmek için bir tuşa bas]$FG$");
-        // Programın okumadığı tuşlar beklemeyi atlatmasın.
-        while kbd::pop().is_some() {}
-        con::wait_key();
-        kbd::take_break();
-        con::print_raw("\n");
+    /// F5 ile çalışan programın sonucu; hata bu dosyadaysa imleç oraya gider.
+    fn result(&mut self, r: Outcome) {
         match r {
             Ok(()) => self.say("Program bitti"),
             Err(e) => match &e.span {
@@ -222,9 +199,6 @@ impl Ed {
                 _ => self.warn(&e.message),
             },
         }
-        if take_request().is_some() {
-            self.warn("Programdaki Ed() yok sayıldı: editör zaten açık");
-        }
     }
 
     fn find(&mut self) {
@@ -235,7 +209,6 @@ impl Ed {
         }
     }
 
-    /// `clip` pano; pencereler paylaşabilsin diye dışarıdadır.
     pub fn key(&mut self, k: u32, clip: &mut Option<Part>) -> Act {
         (self.msg, self.bad) = (String::new(), false);
         if self.ask != Ask::None {
@@ -453,48 +426,49 @@ fn free() -> usize {
     heap::HEAP.total() - heap::HEAP.used()
 }
 
-/// Editörü tam ekran açar; çıkınca döner.
-pub fn run(path: &str, clip: &mut Option<Part>) -> Result<(), String> {
-    const FULL: Rect = Rect { x: 0, y: 0, w: COLS, h: ROWS };
-    let mut ed = Ed::open(path)?;
-    gfx::get().dc.fill(gfx::TRANSPARENT);
-    let (mut dirty, mut held) = (true, false);
-    let (mut shown, mut blink, mut dragged) = (0, arch::ticks(), 0);
+/// Editör penceresinin görevi; dönünce pencere kapanır.
+pub fn run(mut ed: Ed) {
+    let (mut dirty, mut dragged) = (true, 0);
     loop {
         let now = arch::ticks();
-        kalici::tick(now);
-        if kbd::take_break() {
-            ses::stop();
+        let w = pencere::cur();
+        w.take_break(); // editörde kesilecek program yok
+        if let Some(r) = w.report.take() {
+            ed.result(r);
+            dirty = true;
         }
-        while let Some(k) = kbd::pop() {
-            (dirty, blink) = (true, now);
-            match ed.key(k, clip) {
-                Act::None => {}
-                Act::Exit => return Ok(()),
-                Act::Run => {
-                    ed.run();
-                    gfx::get().dc.fill(gfx::TRANSPARENT);
-                }
+        if core::mem::take(&mut w.ask_close) {
+            if !ed.buf.modified() {
+                return;
             }
+            (ed.ask, dirty) = (Ask::Quit, true);
         }
-        use core::sync::atomic::Ordering::Relaxed;
-        let down = kbd::MOUSE_B.load(Relaxed) & 1 != 0;
-        if down && (!held || now - dragged >= 40) {
-            let cell = |v: i32| v.max(0) as usize / 8;
-            let (x, y) = (kbd::MOUSE_X.load(Relaxed), kbd::MOUSE_Y.load(Relaxed));
-            ed.mouse(cell(x), cell(y), !held, FULL);
-            (dirty, blink, dragged) = (true, now, now);
-        }
-        held = down;
-        if now - shown >= 16 {
-            let g = gfx::get();
-            if core::mem::take(&mut dirty) {
-                g.cursor = Some(ed.draw(&mut g.cells, FULL, con::theme()));
-            }
+        while let Some(k) = w.keys.pop_front() {
             // Tuştan hemen sonra imleç görünür.
-            g.present(now.saturating_sub(blink) / 400 % 2 == 0);
-            shown = now;
+            (dirty, w.blink) = (true, now);
+            match ed.key(k, CLIP.get()) {
+                Act::None => {}
+                Act::Exit => return,
+                Act::Run if ed.save() => {
+                    if let Err(e) = pencere::run_program(&ed.path) {
+                        ed.warn(&e);
+                    }
+                }
+                Act::Run => {}
+            }
         }
-        arch::idle();
+        let r = Rect { x: 0, y: 0, w: w.con.w, h: w.con.h };
+        let held = w.buttons & 1 != 0;
+        let click = w.click.take();
+        if click.is_some() || held && now - dragged >= 40 {
+            let (x, y) = click.unwrap_or_else(|| w.mouse_cell());
+            ed.mouse(x, y, click.is_some(), r);
+            (dirty, w.blink, dragged) = (true, now, now);
+        }
+        if core::mem::take(&mut w.resized) | core::mem::take(&mut dirty) {
+            w.view.cursor = Some(ed.draw(&mut w.view.cells, r, w.con.theme));
+            w.unsaved = ed.buf.modified();
+        }
+        gorev::sleep_until(if held { now + 40 } else { u64::MAX });
     }
 }

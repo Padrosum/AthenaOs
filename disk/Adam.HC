@@ -90,7 +90,12 @@ U0 Append(U8 *file, U8 *text)
     Write(file, text);
 }
 
-// Komut bitince açılır; adsız çağrı /Home/Adsiz.HC dosyasını açar.
+// ---- Pencereler
+
+// Yeni uçbirim açar, src varsa ilk komut olarak çalıştırır; pencere numarasını döndürür.
+I64 Spawn(U8 *src = "", U8 *title = "") { return WinOpen(src, title); }
+
+// Kendi penceresinde açılır; adsız çağrı /Home/Adsiz.HC dosyasını açar.
 U0 Ed(U8 *file = "") { EdOpen(file); }
 
 // TempleOS diskindeki dosyaları kopyalar; diske yazmaz.
