@@ -136,6 +136,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "redsea"
+version = "0.4.0"
+dependencies = [
+ "blok",
+]
+
+[[package]]
 name = "renk"
 version = "0.4.0"
 
