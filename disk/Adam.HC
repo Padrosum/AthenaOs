@@ -117,6 +117,50 @@ U0 Hex(U8 *file)
   }
 }
 
+// ---- Ağ
+
+U0 NetRep()
+{
+  U8 *s = NetInfo;
+  "%s", s;
+  Free(s);
+}
+
+// Adresi dosyaya indirir. Ctrl+Alt+C keser.
+U0 Wget(U8 *url, U8 *file)
+{
+  U8 *s;
+  I64 n, h = HttpOpen(url, "", ""), t = Ticks, son = 0;
+  if (h < 0) {
+    "En çok 8 istek açık olabilir; birinin bitmesini bekle.\n";
+    return;
+  }
+  while (!HttpState(h)) {
+    Sleep(20);
+    if (Ticks - son >= 250) {
+      son = Ticks;
+      "\r%d KB ", HttpGot(h) / 1024;
+    }
+  }
+  n = HttpLen(h);
+  t = Ticks - t;
+  if (HttpState(h) < 0) {
+    s = HttpErr(h);
+    "\rİndirilemedi: %s\n", s;
+  } else if (HttpStatus(h) != 200) {
+    s = HttpUrl(h);
+    "\rSunucu %d yanıtını verdi: %s\n", HttpStatus(h), s;
+  } else {
+    s = HttpBody(h);
+    if (FileWrite(file, s, n) < 0)
+      "\rYazılamadı: %s\n", file;
+    else
+      "\r%s: %d bayt, %d ms\n", file, n, t;
+  }
+  Free(s);
+  HttpClose(h);
+}
+
 U0 HelpText()
 {
   "$FG,4$Kabuğun dili HolyP'dir; yazdığın her satır derlenip çalışır.$FG$\n";
@@ -135,6 +179,7 @@ U0 HelpText()
   "$FG,5$Girdi$FG$    KeyGet KeyScan KeyDown KeyEvent MsX MsY MsBtn\n";
   "$FG,5$Pencere$FG$  Spawn(komut);  WinTitle(ad);  WinMax(1);  WinW  WinH  TaskRep;  Kill(no);\n";
   "         Ctrl+Alt ile T yeni, X kapat, F tam pencere, C programı kes; Alt+Tab sonraki\n";
+  "$FG,5$Ağ$FG$       NetRep;  Wget(adres,dosya);\n";
   "$FG,5$Oyun$FG$     #include \"Yilan.HC\"\n\n";
   "RUSTTEMPLE etiketli disk ya da USB bellek varsa /Home kalıcıdır; ötekiler RAM'de,\n";
   "kapanınca sıfırlanır. Ctrl+Alt+C programı ve müziğini keser, PgUp/PgDn ekranı\n";

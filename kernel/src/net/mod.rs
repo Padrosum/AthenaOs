@@ -1,6 +1,9 @@
 //! Ağ: kart sürücüleri, TCP/IP ve HTTP.
 mod e1000;
+pub mod istemci;
+mod rastgele;
 mod virtio;
+pub mod yigin;
 
 use crate::arch;
 use crate::pci;
@@ -13,7 +16,6 @@ pub(crate) const MIN_FRAME: usize = 14;
 pub(crate) const MIN_WIRE_FRAME: usize = 60;
 
 /// Ethernet kartı; yoklamalıdır, hiçbir işlevi beklemez.
-#[allow(dead_code)]
 pub trait Nic {
     fn name(&self) -> &'static str;
     fn mac(&self) -> [u8; 6];
@@ -28,7 +30,6 @@ pub trait Nic {
 }
 
 /// Desteklenen ilk ağ kartını bulur ve başlatır; virtio önceliklidir.
-#[allow(dead_code)]
 pub fn find() -> Option<Box<dyn Nic>> {
     let devs = pci::scan();
     virtio::find(&devs).or_else(|| e1000::find(&devs))

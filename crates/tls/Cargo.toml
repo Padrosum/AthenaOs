@@ -1,0 +1,15 @@
+[package]
+name = "tls"
+description = "rustls üstünde, dışarıdan verilen akışla çalışan TLS istemcisi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rustls = { version = "=0.23.49", default-features = false, features = ["tls12"] }
+rustls-rustcrypto = { version = "=0.1.0-pre.0", default-features = false, features = ["alloc", "tls12", "zeroize"] }
+webpki-roots = "=1.0.12"
+
+[dev-dependencies]
+rustls = { version = "=0.23.49", default-features = false, features = ["std", "tls12"] }
+webpki = { package = "rustls-webpki", version = "=0.103.17", default-features = false }
