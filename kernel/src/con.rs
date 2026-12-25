@@ -247,6 +247,7 @@ pub fn draw() {
 /// Program çalışırken sık çağrılır; ekranı en çok ~60 Hz yeniler, bekleyen dosyaları yazar.
 pub fn tick() {
     hstd::kalici::tick(arch::ticks());
+    crate::xhci::tick();
     if !MANUAL.load(Relaxed) && arch::ticks() - LAST_DRAW.load(Relaxed) >= 16 {
         draw();
     }

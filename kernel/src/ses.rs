@@ -2,9 +2,10 @@
 //!
 //! Hoparlöre yalnız saat kesmesi ([`on_tick`]) dokunur; geri kalan her şey atomik
 //! değerlere istek yazar. PC hoparlörü tek ses verir, öncelik sırası:
-//! `Snd` > efekt > müzik. Alttaki katman susarken de ilerler, geri gelince yerindedir.
-//! Başka bir ses kartı eklenecekse değişecek tek yer [`speaker`].
+//! `Snd` > efekt > müzik. Alttaki katman susarken de ilerler, geri gelince yerindedir. İstenen ton
+//! hem PC hoparlörüne hem ses kartına ([`crate::hda`]) gider.
 use crate::arch::{inb, outb};
+use crate::hda;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -86,7 +87,9 @@ pub fn on_tick() {
     };
     if NOW.swap(want, Relaxed) != want {
         speaker(want);
+        hda::tone(want);
     }
+    hda::on_tick();
 }
 
 /// PC hoparlörü. 20 Hz'in altı susturur.

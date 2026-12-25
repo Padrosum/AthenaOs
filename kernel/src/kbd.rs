@@ -132,10 +132,7 @@ fn mouse_byte(b: u8) {
     }
     let dx = MP[1].load(Relaxed) as i32 - (f << 4 & 0x100);
     let dy = b as i32 - (f << 3 & 0x100);
-    MOUSE_X.store((MOUSE_X.load(Relaxed) + dx).clamp(0, 639), Relaxed);
-    MOUSE_Y.store((MOUSE_Y.load(Relaxed) - dy).clamp(0, 479), Relaxed);
-    MOUSE_B.store(f as u8 & 7, Relaxed);
-    MOUSE_SEEN.store(true, Relaxed);
+    move_mouse(dx, -dy, f as u8);
 }
 
 fn push_event(ix: usize, press: bool, was_down: bool) {
@@ -170,8 +167,29 @@ fn key_byte(b: u8) {
     }
     let ext = EXT.swap(false, Relaxed);
     let sc = b & 0x7F;
-    let ix = sc as usize + if ext { 128 } else { 0 };
-    let press = b & 0x80 == 0;
+    key(sc as usize + if ext { 128 } else { 0 }, b & 0x80 == 0);
+}
+
+/// USB klavyeden bir basma ya da bırakma. `ix` `KeyDown` dizinidir: küme 1 tarama kodu,
+/// genişletilmişler +128. Basılı tutma yinelemesi yeni basmayla bildirilir. Yalnız kesmeden.
+pub fn usb_key(ix: u8, press: bool) {
+    key(ix as usize, press);
+}
+
+/// USB fareden göreli hareket (sağ ve aşağı artı) ve düğmeler. Yalnız kesmeden.
+pub fn usb_mouse(dx: i32, dy: i32, buttons: u8) {
+    move_mouse(dx, dy, buttons);
+}
+
+fn move_mouse(dx: i32, dy: i32, buttons: u8) {
+    MOUSE_X.store((MOUSE_X.load(Relaxed) + dx).clamp(0, 639), Relaxed);
+    MOUSE_Y.store((MOUSE_Y.load(Relaxed) + dy).clamp(0, 479), Relaxed);
+    MOUSE_B.store(buttons & 7, Relaxed);
+    MOUSE_SEEN.store(true, Relaxed);
+}
+
+fn key(ix: usize, press: bool) {
+    let (sc, ext) = (ix as u8 & 0x7F, ix >= 128);
     let was_down = DOWNS[ix].swap(press, Relaxed);
     if sc != 0 {
         push_event(ix, press, was_down);

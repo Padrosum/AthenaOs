@@ -2,8 +2,8 @@
 //!
 //! Yalnız etiketi tam olarak `RUSTTEMPLE` olan birime yazılır; ötekiler yalnız okunur, çünkü
 //! kullanıcının gerçek diskleri takılı olabilir.
-use crate::virtio::{self, VirtioBlk};
-use crate::{con, heap};
+use crate::{ahci, con, heap, nvme, virtio};
+use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::String;
 use blok::{BlockDev, Part, bolum};
@@ -15,7 +15,7 @@ use hstd::kalici;
 const LABEL: &str = "RUSTTEMPLE";
 
 /// Etiketi okurken aygıtı ödünç almak için. Yazmaz: tanınmayan birim güvende kalsın.
-struct ReadOnly<'a>(&'a mut VirtioBlk);
+struct ReadOnly<'a>(&'a mut Box<dyn BlockDev>);
 
 impl BlockDev for ReadOnly<'_> {
     fn sectors(&self) -> u64 {
@@ -40,9 +40,14 @@ fn red(s: &str) {
     con::print_raw("\n");
 }
 
+fn all() -> impl Iterator<Item = Box<dyn BlockDev>> {
+    let v = virtio::find().into_iter().map(|d| Box::new(d) as Box<dyn BlockDev>);
+    v.chain(ahci::find()).chain(nvme::find())
+}
+
 /// İlk `RUSTTEMPLE` birimini bağlar. Disk yoksa sessizdir.
 pub fn init() {
-    for mut dev in virtio::find() {
+    for mut dev in all() {
         for r in bolum::scan(&mut dev).unwrap_or_default() {
             match Fat::mount(Part {
                 dev: ReadOnly(&mut dev),

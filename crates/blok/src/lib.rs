@@ -4,6 +4,7 @@ extern crate alloc;
 
 pub mod bolum;
 
+use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::fmt;
 
@@ -39,6 +40,21 @@ pub trait BlockDev {
     fn write(&mut self, lba: u64, buf: &[u8]) -> Result<()>;
     /// Dönünce önceki yazmalar kalıcıdır.
     fn flush(&mut self) -> Result<()>;
+}
+
+impl BlockDev for Box<dyn BlockDev> {
+    fn sectors(&self) -> u64 {
+        (**self).sectors()
+    }
+    fn read(&mut self, lba: u64, buf: &mut [u8]) -> Result<()> {
+        (**self).read(lba, buf)
+    }
+    fn write(&mut self, lba: u64, buf: &[u8]) -> Result<()> {
+        (**self).write(lba, buf)
+    }
+    fn flush(&mut self) -> Result<()> {
+        (**self).flush()
+    }
 }
 
 /// İsteğin sınır ve hizasını denetler.

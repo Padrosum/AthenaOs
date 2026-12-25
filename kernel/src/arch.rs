@@ -133,6 +133,7 @@ extern "sysv64" fn on_interrupt(f: &Frame) {
         32 => {
             TICKS.fetch_add(1, Relaxed);
             crate::ses::on_tick();
+            crate::xhci::on_tick();
         }
         33 | 44 => crate::kbd::on_irq(),
         // 7 ve 15 sahte olabilir; sahte kesmede EOI verilmez.

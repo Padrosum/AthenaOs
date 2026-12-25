@@ -1,10 +1,9 @@
 //! virtio-blk sürücüsü (virtio 1.x, PCI, yoklamalı).
+use crate::dma::DmaBuf;
 use crate::{arch, pci};
-use alloc::alloc::{Layout, alloc_zeroed, dealloc};
 use alloc::vec::Vec;
 use blok::{BlockDev, Error, Result, SECTOR, check};
 use core::hint::spin_loop;
-use core::mem::forget;
 use core::sync::atomic::{Ordering, fence};
 
 const PCI_VENDOR_VIRTIO: u16 = 0x1AF4;
@@ -86,35 +85,6 @@ struct BlkReqHdr {
     req_type: u32,
     reserved: u32,
     sector: u64,
-}
-
-struct DmaBuf {
-    ptr: *mut u8,
-    layout: Layout,
-}
-
-unsafe impl Send for DmaBuf {}
-
-impl DmaBuf {
-    fn new_zeroed(size: usize, align: usize) -> Option<Self> {
-        let layout = Layout::from_size_align(size, align).ok()?;
-        let ptr = unsafe { alloc_zeroed(layout) };
-        if ptr.is_null() { None } else { Some(Self { ptr, layout }) }
-    }
-
-    fn phys(&self) -> u64 {
-        self.ptr as u64
-    }
-
-    fn leak(self) {
-        forget(self);
-    }
-}
-
-impl Drop for DmaBuf {
-    fn drop(&mut self) {
-        unsafe { dealloc(self.ptr, self.layout) }
-    }
 }
 
 /// `arch::ticks` kesmeler kapalıyken ilerlemez; bu yüzden TSC ile birlikte denetlenir.

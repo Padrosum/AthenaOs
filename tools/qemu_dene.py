@@ -52,7 +52,7 @@ class Rapor:
 class Vm(Rapor):
     """Kendi QEMU'su olan bağımsız bir oturum."""
 
-    def __init__(self, name, diskler=()):
+    def __init__(self, name, diskler=(), ek=()):
         super().__init__(name)
         self.tmp = tmp = pathlib.Path(tempfile.mkdtemp(prefix=f"rt-{name}-"))
         shutil.copy(str(FW).replace("_CODE", "_VARS"), tmp / "vars.fd")
@@ -71,7 +71,7 @@ class Vm(Rapor):
             ["qemu-system-x86_64", "-M", "q35,pcspk-audiodev=ses", "-audiodev", f"wav,id=ses,path={tmp}/ses.wav", "-nodefaults", "-vga", "std", "-m", "512M", *KVM, "-display", "none", "-net", "none",
              "-drive", f"if=pflash,format=raw,readonly=on,file={FW}",
              "-drive", f"if=pflash,format=raw,file={tmp}/vars.fd", *disk,
-             "-serial", f"file:{self.log}", "-qmp", f"unix:{tmp}/qmp,server=on,wait=off"])
+             "-serial", f"file:{self.log}", *ek, "-qmp", f"unix:{tmp}/qmp,server=on,wait=off"])
         for _ in range(100):
             try:
                 self.s = socket.socket(socket.AF_UNIX)

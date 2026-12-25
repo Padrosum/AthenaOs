@@ -5,18 +5,23 @@
 extern crate alloc;
 
 mod acpi;
+mod ahci;
 mod api;
 mod arch;
 mod con;
 mod disk;
+mod dma;
 mod ed;
 mod gfx;
 mod global;
+mod hda;
 mod heap;
 mod kbd;
+mod nvme;
 mod pci;
 mod ses;
 mod virtio;
+mod xhci;
 
 use alloc::string::String;
 use core::arch::asm;
@@ -136,6 +141,8 @@ extern "win64" fn kernel() -> ! {
         };
         r.expect("RAM disk doldurulamadı");
     }
+    hda::init();
+    xhci::init();
     disk::init();
     shell()
 }
