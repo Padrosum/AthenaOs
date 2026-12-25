@@ -20,6 +20,10 @@ virtio diskteki, etiketi tam olarak `RUSTTEMPLE` olan ilk FAT32 birimi `/Home` o
 yazılan dosya, komut kabuğa döndüğünde diske yazılmıştır. `/Home` dışındaki her şey RAM diskte kalır,
 kapanınca eski hâline döner. Öteki birimlere hiç yazılmaz. Böyle bir disk yoksa her şey RAM'dedir.
 
+`/Home` açılışta belleğe yüklenir; içindekiler belleğin yarısına sığmazsa bağlanmaz ve kırmızı uyarı
+çıkar, dosyalara dokunulmaz. Elektrik yazma sırasında kesilirse dosyanın ya eski ya yeni hâli kalır;
+`fsck.fat` sahipsiz kalan yeri geri kazanır.
+
 ```c
 DskInfo;               // birim etiketi, boyut, boş alan; disk yoksa dosyalar RAM'de der
 Sync;

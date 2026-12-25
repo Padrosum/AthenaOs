@@ -396,14 +396,26 @@ def kalici(r):
             kapat(vm)
         fsck(r, "ikinci kapanış sonrası fsck", img)
 
-        # 2) Komut isteme döner dönmez makine öldürülür; dosya diskte olmalı.
+        # 2) Komut isteme döner dönmez makine öldürülür; dosya diskte olmalı. Disk bu kez GPT'li,
+        #    önünde de başka etiketli bir bölüm var.
         img = d / "oldur.img"
-        part = yeni_disk(img)
+        with open(img, "wb") as f:
+            f.truncate(200 << 20)
+        c = linux("sfdisk", "-q", str(img), girdi="label: gpt\nstart=2048,size=80M\nstart=167936,size=80M\n")
+        assert c.returncode == 0, c.stderr
+        for bas, ad in ((2048, "BASKA"), (167936, "RUSTTEMPLE")):
+            c = linux("mkfs.fat", "-F32", "-n", ad, "--offset", str(bas), str(img), "81920")
+            assert c.returncode == 0, c.stderr
+        part = f"{img}@@82M"
         with makine(r, "kalici-oldur", img) as vm:
             vm.case("öldürmeden önce Write", 'Write("/Home/ani.txt","hemen");', no=["Yazılamadı", "error"])
+            vm.case("SysOpen ile yazma", 'I64 fd=SysOpen("/Home/fd.txt",1); SysWrite(fd,"tanıtıcı",11); SysClose(fd);', no=["error"])
             vm.q.kill()
             vm.q.wait()
         icerik(r, part, "ani.txt", "hemen")
+        icerik(r, part, "fd.txt", "tanıtıcı")
+        c = linux("mdir", "-i", f"{img}@@1M", "-b", "::")
+        r.denetle("GPT'deki öteki bölüm boş kaldı", "txt" not in c.stdout, c.stdout)
 
         # 3) Etiketi başka olan FAT32 diske tek bayt yazılmamalı.
         img = d / "baska.img"
