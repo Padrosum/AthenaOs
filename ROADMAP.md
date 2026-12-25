@@ -60,10 +60,11 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 ### 0.8 Ağ ve tarayıcı
 - Ağ kartları: virtio-net, e1000 ve e1000e (QEMU ve virt-manager). TCP/IP, DHCP, DNS, HTTP, HTTPS.
 - Yazıldı: kart sürücüleri, TCP/IP, HTTP ve HTTPS, `Wget`; QEMU'da sınandı.
-- HolyP ile yazılmış tarayıcı: bağlantı, geri, form, arama. JavaScript yok.
+- Yazıldı: HolyP tarayıcısı (bağlantı, geri, form, arama; JavaScript yok). QEMU'da Vikipedi ve DuckDuckGo ile sınandı.
 - **Bitti:** virt-manager'daki makinede Vikipedi'de bir sayfa açılıp bağlantısına tıklanabiliyor.
 
 ### 0.9 USB'den çalışan sistem
+Üçü de yazıldı ve QEMU'da sınandı; gerçek bilgisayar denemesi bekliyor.
 - `tools/kurulum.rb` USB belleğe kurar, günceller, yedekler.
 - Sistemdeki bütün değişiklikler (yalnız `/Home` değil) USB'de kalır; yeni sürüm onları silmez, `FileReset` ilk hâline döndürür.
 - `pvim`: vim benzeri editör, HolyP ile.

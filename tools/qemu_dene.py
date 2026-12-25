@@ -468,7 +468,7 @@ def kurulum(r):
         usb = ["-device", "qemu-xhci,id=x", "-drive", f"if=none,id=s,format=raw,file={img}",
                "-device", "usb-storage,drive=s,bus=x.0,bootindex=0"]
         with makine(r, "kurulum-usb", ek=usb, esp=False, dene=5) as vm:
-            vm.case("/Home bellekte", "DskInfo;", "/Home diskte: ATHENAOS")
+            vm.case("/Home bellekte", "DskInfo;", "Kalıcı disk: ATHENAOS")
             for ad, metin in dosyalar.items():
                 vm.case(f"çekirdek okuyor: {ad}", f'Type("/Home/{ad}");', metin + "\n")
             vm.case("yazma", 'Write("/Home/yeni.txt","bellekte kalır");', no=["Yazılamadı", "error"])
@@ -1396,7 +1396,7 @@ def ekran(r):
             m.__init__(f"ekran-{ad}", kart=("-device", kart))
             # Bütün ekranı kaplayan 16 renkli dama; metin satırı kalmasın.
             m.type('I64 i; GrRect(0,0,640,480,0); for(i=0;i<16;i++) GrRect(i%4*160,i/4*120,160,120,i); Mem; Sleep(1500);\n')
-            m.wait("Ekran    ", 0)
+            m.wait(" kat\n", 0)
             w, h, s = map(int, re.search(r"Ekran    (\d+)x(\d+), (\d+) kat", m.out()).groups())
             time.sleep(0.6)
             pw, ph, px = ppm(m, "e")

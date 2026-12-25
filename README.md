@@ -36,11 +36,11 @@ kullanmadığı, 2 TB'tan küçük diskler kabul edilir; bunu kapatan bir seçen
 
 Bellekte iki bölüm olur: `ATHENAOS` (FAT32, `/Home`; Windows ve Linux'ta da okunur) ve `ATHENA_EFI`
 (64 MB, sistem). Veri bölümü en çok 4 GB'tır, çünkü AthenaOs onu açılışta belleğe yükler; `--tumu` diskin
-kalanını kullanır. `/Home` içindekiler bilgisayarın belleğinin yarısını aşarsa bağlanmaz.
+kalanını kullanır. İçindekiler bilgisayarın boş belleğine sığmazsa bağlanmaz.
 
 Açmak için: bellek takılıyken bilgisayarı başlatın, önyükleme menüsünden (çoğunda F12, F11, F9, F8 ya da
-Esc) UEFI USB belleği seçin. Secure Boot kapalı olmalı. Bilgisayarın kendi disklerinden birinin etiketi de
-`ATHENAOS` ise `/Home` o olur.
+Esc) UEFI USB belleği seçin. Secure Boot kapalı olmalı. Bilgisayarda
+`ATHENAOS` etiketli başka bir disk de varsa sistemin açıldığı bellektekini kullanır.
 
 ```bash
 ruby tools/kurulum.rb guncelle                     # yalnız sistemi yeniler, dosyalar kalır
@@ -109,6 +109,12 @@ ad `/Home`'da aranır. Açık bir dosyayı yeniden açmak onun penceresini öne 
 F5 her seferinde yalnız kabuk komutları yüklü yeni bir oturum açar: program kabukta tanımlananları
 görmez, tanımladıkları da kabuğa geçmez. Program ayrı pencerede çalışır, editör o sırada da
 kullanılır; yeni F5 aynı pencereyi kullanır ve süren programı keser.
+
+## pvim
+
+Kabukta `pvim dosya`: HolyP ile yazılmış, vim benzeri editör (`disk/Pvim.HC`). NORMAL, INSERT ve VISUAL
+kipleri, sayaçlar, `d c y` ile metin nesneleri, `.`, `u`/`Ctrl+R`, `/` arama, `:s` ve `:w :q :e`.
+Kaydedilmemiş metin 20 saniyede bir kurtarma dosyasına yazılır. Tuşların tamamı `/Doc/Pvim.DD`'de.
 
 ## Pencereler
 
@@ -189,6 +195,11 @@ Programlar `HttpOpen` ile istek açar, hiçbir işlev beklemez. İşlevlerin tam
 | `rustls-rustcrypto` 0.1.0-pre.0 ve RustCrypto, dalek | Şifreler, saf Rust | Apache-2.0/MIT, BSD-3-Clause |
 | `webpki-roots` 1.0.12 | Mozilla kök sertifikaları | CDLA-Permissive-2.0 |
 | `miniz_oxide` 0.9.1 | gzip açma | MIT/Zlib/Apache-2.0 |
+
+### Tarayıcı
+
+Kabukta `web tr.wikipedia.org` ya da yalnız `web`. HolyP ile yazıldı (`disk/Demo/Tarayici/`): bağlantılar,
+formlar, geçmiş, sayfada arama, yer imleri. JavaScript ve resim yok. Tuşlar `/Doc/Web.DD`'de.
 
 ## Sınama
 

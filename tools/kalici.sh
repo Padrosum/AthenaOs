@@ -29,7 +29,11 @@ case $is in
   koy)
     [ $# -ge 2 ] || dur "kullanım: tools/kalici.sh koy <dosya>..."
     hazir
-    mcopy -s -i "$bolum" -- "${@:2}" ::/ ;;
+    # mtools kısa Türkçe adları bozuyor (ş.txt -> s.txt); kurulum aracı doğru yazar.
+    gecici=$(mktemp -d)
+    trap 'rm -rf -- "$gecici"' EXIT
+    cp -r -- "${@:2}" "$gecici/"
+    ruby "$kok/tools/kurulum.rb" geri-yukle "$img" "$gecici" ;;
   al)
     { [ $# -ge 2 ] && [ $# -le 3 ]; } || dur "kullanım: tools/kalici.sh al <ad> [klasör]"
     hazir
