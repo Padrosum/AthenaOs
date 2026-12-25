@@ -139,6 +139,8 @@ extern "win64" fn kernel() -> ! {
     arch::init();
     #[cfg(feature = "disk-dene")]
     virtio::disk_dene();
+    #[cfg(feature = "ag-dene")]
+    net::ag_dene();
     hstd::hal::set(&HAL);
     holyp::host::register(api::FNS);
     for (path, data) in DISK {

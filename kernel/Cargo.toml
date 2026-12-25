@@ -29,3 +29,4 @@ uefi = "0.35"
 [features]
 # tools/surucu_dene.sh: açılışta sürücü öz sınaması
 disk-dene = []
+ag-dene = []
