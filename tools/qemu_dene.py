@@ -1273,6 +1273,125 @@ def belge2(vm):
     vm.case("Help sonrası kabuk", "1+1", "ans=2")
 
 
+def secim(vm):
+    # Tam uçbirim içi: sol üst hücre (1, 2), en 78, boy 57.
+    hucre = lambda x, y: (12 + x * 8, 20 + y * 8)
+
+    # Yazdırılan satırı seçip kabuğa yapıştırarak çalıştırma.
+    vm.case("satır hazırla", r'Clear; "\"calisti=%d\\n\", 6*7;\n";', "calisti=%d")
+    tikla(vm, *hucre(0, 0), *hucre(25, 0))
+    vm.shot("s1-secim")
+    tus(vm, "ctrl-c")
+    adim(vm, "seçilen satır yapıştırılıp çalışıyor",
+         lambda: tus(vm, "ctrl-v", "ret"), "calisti=42\n", "/> ")
+
+    # Çok satır (ters sürükleme) + Ctrl+Shift+C + orta düğmeyle yapıştırma.
+    vm.case("iki satır hazırla",
+            r'Clear; "I64 p=19;\n\"iki=%d\\n\", p+23;\n\n";', "I64 p=19;")
+    tikla(vm, *hucre(0, 2), *hucre(0, 0))
+    tus(vm, "ctrl-shift-c")
+
+    def orta():
+        git(vm, *hucre(10, 10))
+        olay(vm, "btn", down=True, button="middle")
+        olay(vm, "btn", down=False, button="middle")
+        time.sleep(0.1)
+    adim(vm, "çok satır orta düğmeyle çalışıyor", orta, "iki=42\n", "/> ")
+
+    # Yumuşak sarılı satır (87 karakter > 78 sütun): kopyalamada tek satır birleşir.
+    vm.case("sarılı satır hazırla",
+            r'Clear; "\"sar-"; I64 k; for(k=0;k<75;k++) "x"; "-son\\n\";\n";', "sar-")
+    tikla(vm, *hucre(0, 0), *hucre(15, 1))
+    tus(vm, "ctrl-shift-c")
+    adim(vm, "yumuşak sarılı satır birleşiyor",
+         lambda: tus(vm, "ctrl-shift-v", "ret"),
+         "sar-" + "x" * 75 + "-son\n", "/> ", no=["error"])
+
+    # Kaydırılmış geçmişte seçim ve pencere üstüne sürükleyerek kaydırma.
+    vm.case("kaydırma hazırla",
+            r'Clear; "ust-satir\n"; I64 i; for(i=1;i<=70;i++) "satir-%02d\n", i;',
+            "satir-70\n")
+    tus(vm, "pgup")
+    tikla(vm, *hucre(0, 0), *hucre(12, 0))
+    tus(vm, "ctrl-c")
+
+    def gecmis():
+        vm.type('"g=')
+        tus(vm, "ctrl-v")
+        vm.type('\\n";\n')
+    vm.check("geçmişte seçim", gecmis, "g=ust-satir\n")
+
+    git(vm, *hucre(10, 5))
+    olay(vm, "btn", down=True, button="left")
+    git(vm, 12, 4)  # pencere üstü: geçmişe kaydırır
+    time.sleep(1.5)
+    olay(vm, "btn", down=False, button="left")
+    time.sleep(0.1)
+    tus(vm, "ctrl-c")
+    adim(vm, "kaydırarak seçim editöre",
+         lambda: (vm.type('Ed("/Home/Kaydir.txt");\n'), time.sleep(0.3), tus(vm, "ctrl-v", "ctrl-s")),
+         "[Ed] Kaydedildi")
+    tus(vm, "esc")
+    vm.case("üst kenar kaydırdı", 'Type("/Home/Kaydir.txt");', "ust-satir\n", "satir-01\n")
+
+    # Uçbirimden editöre kopyalama (Türkçe harfler) ve editörden kabuğa sekme/denetim temizliği.
+    vm.case("editöre metin", 'Clear; "merhaba ığüşöç\\n";', "merhaba ığüşöç")
+    tikla(vm, *hucre(0, 0), *hucre(20, 0))
+    tus(vm, "ctrl-c")
+    adim(vm, "editör açılıyor", lambda: vm.type('Ed("/Home/Pano.txt");\n'), "[Ed] Yeni dosya")
+    adim(vm, "uçbirimden editöre yapıştırma",
+         lambda: tus(vm, "ctrl-v", "ctrl-s"), "[Ed] Kaydedildi: 1 satır")
+    tus(vm, "esc")
+    vm.case("editöre kopyalanan metin", 'Type("/Home/Pano.txt");', "merhaba ığüşöç\n")
+
+    vm.case("sekme dosyası",
+            r'U8 *q=MAlloc(16); StrCpy(q,"\"a\tbXc\\n\";\n"); q[4]=7; FileWrite("/Home/Tab.txt",q,11);',
+            no=["error"])
+    adim(vm, "editörden kopyalama",
+         lambda: (vm.type('Ed("/Home/Tab.txt");\n'), time.sleep(0.3), tus(vm, "ctrl-a", "ctrl-c", "esc")),
+         "/> ")
+    adim(vm, "sekme iki boşluk, denetim düşer",
+         lambda: tus(vm, "ctrl-v"), "a  bc\n", "/> ")
+
+    # Yeni çıktı seçimi metninde tutar; boyut değişimi ve düz tıklama seçimi temizler.
+    vm.case("kalıcı satır", 'Clear; "kalici-metin\\n";', "kalici-metin")
+    tikla(vm, *hucre(0, 0), *hucre(15, 0))
+    vm.case("çıktı kaydırır", 'I64 j; for(j=0;j<10;j++) "ek-%d\\n", j;', "ek-9\n")
+    tus(vm, "ctrl-shift-c")
+
+    def kalici_oku():
+        vm.type('"k=')
+        tus(vm, "ctrl-v")
+        vm.type('\\n";\n')
+    vm.check("seçim çıktıyla kayar", kalici_oku, "k=kalici-metin\n")
+
+    vm.case("boyut değişince seçim silinir", "WinMax(0); WinMax(1);")
+
+    def ctrl_c_yok():
+        vm.type('k=KeyGet; "tus=%d ctrl=%d\\n", k&255, (k>>25)&1;\n')
+        time.sleep(0.3)
+        tus(vm, "ctrl-c")
+    vm.check("boyut sonrası Ctrl+C programa gider", ctrl_c_yok, "tus=99 ctrl=1\n")
+
+    # Düz tıklama seçimi temizler, seçimsiz Ctrl+C eskisi gibi programa gider.
+    tikla(vm, *hucre(0, 0), *hucre(10, 0))
+    tikla(vm, *hucre(10, 10))
+    vm.check("seçimsiz Ctrl+C eskisi gibi", ctrl_c_yok, "tus=99 ctrl=1\n")
+
+    # MsBtn okuyan program fare düğmelerini eskisi gibi alır (çizimsiz ve çizimli).
+    def msbtn():
+        vm.type('while(!MsBtn) Sleep(5); "btn=%d x=%d\\n", MsBtn, MsX; while(MsBtn) Sleep(5);\n')
+        time.sleep(0.3)
+        tikla(vm, 200, 160, 260, 160)
+    vm.check("MsBtn programı fareyi alıyor", msbtn, "btn=1 ")
+
+    def msbtn_cizimli():
+        vm.type('GrRect(0,0,640,480,1); while(!MsBtn) Sleep(5); "gbtn=%d\\n", MsBtn; while(MsBtn) Sleep(5); GrCls;\n')
+        time.sleep(0.3)
+        tikla(vm, 100, 100, 200, 100)
+    vm.check("çizimli MsBtn programı fareyi alıyor", msbtn_cizimli, "gbtn=1\n")
+
+
 # Belge kodları: `$$` ya da tek satırda `$KOD$` (tırnak içinde `$` yalnız `$$` olarak).
 DD_KOD = re.compile(r'\$\$|\$((?:"(?:\\.|\$\$|[^"\\$])*"|[^"$\n])+)\$')
 DD_AD = re.compile(r'(FG(,\d+)?|BG(,\d+)?|UL,[01]|ID,-?\d+|HL,[01]|TX\+CX,".*"|AN,".*"|TR(\+UC)?,".*"'
@@ -1445,7 +1564,7 @@ jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik",
 jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ders", ders)]
-jobs += [("belge", belge), ("belge2", belge2)]
+jobs += [("belge", belge), ("belge2", belge2), ("secim", secim)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
 with concurrent.futures.ThreadPoolExecutor(len(jobs)) as ex:

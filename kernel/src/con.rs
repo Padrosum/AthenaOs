@@ -4,16 +4,19 @@
 //! kaybolmaz. Buradaki işlevler çalışan görevin penceresine ([`pencere::cur`]) yazar.
 use crate::gfx::{COLS, Cell, glyph};
 use crate::pencere::{self, View};
-use crate::{arch, gorev, kbd};
+use crate::{arch, ed, gorev, kbd};
 use alloc::collections::VecDeque;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
+use metin::{Line, Part};
 
 const KEEP: usize = 1000;
 /// Saklanan toplam hücre ve tek satırın sınırı: satır sonu yazmayan program belleği doldurmasın.
 const KEEP_CELLS: usize = KEEP * 78;
 const LONG: usize = 4096;
+/// Tek seferde kabuğa yapıştırılabilecek en çok karakter.
+const PASTE_CAP: usize = 65_536;
 
 pub struct Con {
     /// Hiç boş kalmaz; imleç hep içinde bir yerdedir.
@@ -35,10 +38,53 @@ pub struct Con {
     pub h: usize,
     /// `print` susar; `Adam.HC` yeniden yüklenirken karşılama yazısı çıkmasın diye.
     pub muted: bool,
+    /// Metin seçimi: (çapa, uç), mutlak satır ve mantıksal sütun (ikisi de dahil).
+    pub sel: Option<((usize, usize), (usize, usize))>,
+    /// Satır düzenleyici şu an girdi bekliyor mu?
+    pub reading: bool,
+    /// Yapıştırılıp satır düzenleyiciye sırayla verilecek karakterler.
+    pub paste: VecDeque<char>,
 }
 
 fn blank((fg, bg): (u8, u8)) -> Cell {
     Cell { ch: b' ', fg, bg }
+}
+
+/// `gfx::glyph`in tersi: ekrandaki hücre kodundan Unicode karakter.
+fn unglyph(b: u8) -> char {
+    const HIGH: &str = "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒıİşŞğĞªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■";
+    match b {
+        b' '..=b'~' => b as char,
+        0x0E => '♪',
+        0x80..=0xFF => HIGH.chars().nth((b - 0x80) as usize).unwrap_or(' '),
+        _ => ' ',
+    }
+}
+
+/// Pano parçasını kabuğa yapıştırılacak karakter dizisine çevirir: sekme iki boşluk olur,
+/// satır sonu korunur, öteki denetim karakterleri düşer.
+pub fn sanitize_paste(part: &[Line], out: &mut VecDeque<char>, cap: usize) {
+    for (i, line) in part.iter().enumerate() {
+        for &c in &line.text {
+            if out.len() >= cap {
+                return;
+            }
+            match c {
+                '\t' => {
+                    out.push_back(' ');
+                    if out.len() < cap {
+                        out.push_back(' ');
+                    }
+                }
+                '\n' => out.push_back('\n'),
+                c if c.is_control() => {}
+                c => out.push_back(c),
+            }
+        }
+        if i + 1 < part.len() && out.len() < cap {
+            out.push_back('\n');
+        }
+    }
 }
 
 fn con() -> &'static mut Con {
@@ -61,6 +107,9 @@ impl Con {
             w: 78,
             h: 57,
             muted: false,
+            sel: None,
+            reading: false,
+            paste: VecDeque::new(),
         }
     }
 
@@ -72,6 +121,9 @@ impl Con {
             while self.lines.len() > KEEP || self.lines.len() > 1 && self.cells > KEEP_CELLS {
                 self.cells -= self.lines.pop_front().map_or(0, |l| l.len());
                 self.dropped += 1;
+            }
+            if self.sel.is_some_and(|(a, b)| a.0.min(b.0) < self.dropped) {
+                self.sel = None;
             }
         }
     }
@@ -116,19 +168,93 @@ impl Con {
 
     /// Satırın ekranda kapladığı satır sayısı.
     fn height(&self, line: &[Cell]) -> usize {
-        line.len().div_ceil(self.w).max(1)
+        line.len().div_ceil(self.w.max(1)).max(1)
     }
 
-    /// Görünen metni `v`nin sol üstüne çizer.
-    pub fn render(&self, v: &mut View) {
-        // Alttan yukarı: ekranı dolduran ilk satır ve onun atlanan sarımları.
+    /// Geçmişte en çok kaç ekran satırı yukarı kaydırılabilir.
+    pub fn max_scroll(&self) -> usize {
+        let rows: usize = self.lines.iter().map(|l| self.height(l)).sum();
+        rows.saturating_sub(self.h)
+    }
+
+    /// Görünümün başı: `(lines dizini, o satırda atlanan sarım)`.
+    fn view_start(&self) -> (usize, usize) {
         let (mut i, mut rows) = (self.lines.len(), 0);
         while i > 0 && rows < self.h + self.scroll {
             i -= 1;
             rows += self.height(&self.lines[i]);
         }
-        let mut skip = rows.saturating_sub(self.h + self.scroll);
+        (i, rows.saturating_sub(self.h + self.scroll))
+    }
+
+    /// Görünür pencere hücresinden mutlak `(satır, sütun)` konumu.
+    pub fn pos_at(&self, vx: usize, vy: usize) -> (usize, usize) {
+        let w = self.w.max(1);
+        let vx = vx.min(w - 1);
+        let (mut i, mut skip) = self.view_start();
+        let mut y = 0;
+        while i < self.lines.len() {
+            let shown = self.height(&self.lines[i]).saturating_sub(skip);
+            if vy < y + shown {
+                let part = skip + (vy - y);
+                return (self.dropped + i, part * w + vx);
+            }
+            y += shown;
+            i += 1;
+            skip = 0;
+        }
+        let last = self.lines.len() - 1;
+        (self.dropped + last, self.height(&self.lines[last]) * w)
+    }
+
+    /// Geçerli seçimi okuma sırasına göre `(baş, son)` (ikisi de dahil) olarak verir.
+    pub fn sel_range(&self) -> Option<((usize, usize), (usize, usize))> {
+        let (a, b) = self.sel?;
+        let (a, b) = if a <= b { (a, b) } else { (b, a) };
+        let last = self.dropped + self.lines.len() - 1;
+        if a.0 < self.dropped || a.0 > last {
+            return None;
+        }
+        Some((a, (b.0.min(last), b.1)))
+    }
+
+    pub fn has_selection(&self) -> bool {
+        self.sel_range().is_some()
+    }
+
+    /// Seçili metni pano parçasına çevirir: yumuşak sarımlar birleşir, satır sonu boşlukları
+    /// atılır, gerçek satır sonları korunur.
+    pub fn copy_selection(&self) -> Option<Part> {
+        let (a, b) = self.sel_range()?;
+        let mut part = Part::new();
+        for row in a.0..=b.0 {
+            let line = &self.lines[row - self.dropped];
+            let from = if row == a.0 { a.1.min(line.len()) } else { 0 };
+            let to = if row == b.0 {
+                b.1.saturating_add(1).min(line.len())
+            } else {
+                line.len()
+            }
+            .max(from);
+            let mut text: Vec<char> = line[from..to].iter().map(|c| unglyph(c.ch)).collect();
+            if row < b.0 || line[to..].iter().all(|c| c.ch == b' ') {
+                while text.last() == Some(&' ') {
+                    text.pop();
+                }
+            }
+            part.push(Line { text, cr: false });
+        }
+        if part.is_empty() || part.len() == 1 && part[0].text.is_empty() {
+            return None;
+        }
+        Some(part)
+    }
+
+    /// Görünen metni `v`nin sol üstüne çizer.
+    pub fn render(&self, v: &mut View) {
+        let (mut i, mut skip) = self.view_start();
         let cy = self.row - self.dropped;
+        let sel = self.sel_range();
         v.cursor = None;
         let mut y = 0;
         while y < self.h {
@@ -145,10 +271,32 @@ impl Con {
                 if y == self.h {
                     break;
                 }
-                let part = &line[part * self.w..line.len().min((part + 1) * self.w)];
+                let start = part * self.w;
+                let slice = &line[start..line.len().min(start + self.w)];
                 let out = &mut v.cells[y * COLS..][..self.w];
-                out[..part.len()].copy_from_slice(part);
-                out[part.len()..].fill(blank(self.theme));
+                out[..slice.len()].copy_from_slice(slice);
+                out[slice.len()..].fill(blank(self.theme));
+                if let Some((a, b)) = sel
+                    && i < self.lines.len()
+                {
+                    let row = self.dropped + i;
+                    if row >= a.0 && row <= b.0 {
+                        let from =
+                            if row == a.0 { a.1.saturating_sub(start) } else { 0 }.min(self.w);
+                        let to = if row == b.0 {
+                            b.1.saturating_add(1).saturating_sub(start).min(self.w)
+                        } else {
+                            self.w
+                        };
+                        if from < to {
+                            for cell in &mut out[from..to] {
+                                let (fg, bg) = (cell.fg & 15, cell.bg & 15);
+                                cell.fg = bg | (cell.fg & !15);
+                                cell.bg = fg;
+                            }
+                        }
+                    }
+                }
                 y += 1;
             }
             (i, skip) = (i + 1, 0);
@@ -161,7 +309,7 @@ pub fn clear() {
     let c = &mut w.con;
     c.lines.clear();
     c.lines.push_back(Vec::new());
-    (c.cells, c.dropped, c.row, c.col, c.scroll) = (0, 0, 0, 0, 0);
+    (c.cells, c.dropped, c.row, c.col, c.scroll, c.sel) = (0, 0, 0, 0, 0, None);
     w.layer.clear();
 }
 
@@ -274,8 +422,54 @@ pub fn wait_key() -> Option<u32> {
     }
 }
 
+enum LineInput {
+    Break,
+    Paste,
+    Key(u32),
+}
+
+fn wait_line_input() -> LineInput {
+    pencere::cur().snapshot();
+    loop {
+        let w = pencere::cur();
+        if w.break_pending() {
+            return LineInput::Break;
+        }
+        if core::mem::take(&mut w.paste_req) {
+            return LineInput::Paste;
+        }
+        if let Some(k) = w.keys.pop_front() {
+            return LineInput::Key(k);
+        }
+        gorev::sleep_until(u64::MAX);
+    }
+}
+
+fn enqueue_clip() {
+    ed::paste_into(&mut con().paste, PASTE_CAP);
+}
+
+fn finish_line(buf: Vec<char>, use_history: bool) -> Option<String> {
+    let s: String = buf.into_iter().collect();
+    arch::serial(&s);
+    print_raw("\n");
+    let hist = &mut con().history;
+    if use_history && !s.trim().is_empty() && hist.last() != Some(&s) {
+        hist.push(s.clone());
+    }
+    Some(s)
+}
+
 /// Satır düzenleyici. Sonuç satır sonu içermez; Ctrl+Alt+C `None` döndürür.
 pub fn read_line(use_history: bool) -> Option<String> {
+    struct Reading;
+    impl Drop for Reading {
+        fn drop(&mut self) {
+            con().reading = false;
+        }
+    }
+    con().reading = true;
+    let _reading = Reading;
     let anchor = (con().row, con().col);
     let mut buf: Vec<char> = Vec::new();
     let mut pos = 0;
@@ -295,23 +489,70 @@ pub fn read_line(use_history: bool) -> Option<String> {
         if pos < buf.len() {
             (c.row, c.col) = at;
         }
-        let k = wait_key();
-        let c = con();
-        (c.row, c.col) = end;
-        let k = match k {
-            Some(k) => k,
-            None => {
-                pencere::cur().take_break();
+        if core::mem::take(&mut pencere::cur().paste_req) {
+            enqueue_clip();
+        }
+        if !con().paste.is_empty() {
+            gorev::check();
+            if pencere::cur().break_pending() {
+                let w = pencere::cur();
+                (w.con.row, w.con.col) = end;
+                w.con.paste.clear();
+                w.paste_req = false;
+                w.take_break();
                 print_raw("^C\n");
                 return None;
             }
+            let c = con();
+            c.scroll = 0;
+            if c.paste.front() == Some(&'\n') {
+                c.paste.pop_front();
+                (c.row, c.col) = end;
+                return finish_line(buf, use_history);
+            }
+            while let Some(&ch) = c.paste.front() {
+                if ch == '\n' {
+                    break;
+                }
+                c.paste.pop_front();
+                if buf.len() < 2000 {
+                    buf.insert(pos, ch);
+                    pos += 1;
+                }
+            }
+            continue;
+        }
+        let k = match wait_line_input() {
+            LineInput::Break => {
+                let w = pencere::cur();
+                (w.con.row, w.con.col) = end;
+                w.con.paste.clear();
+                w.paste_req = false;
+                w.take_break();
+                print_raw("^C\n");
+                return None;
+            }
+            LineInput::Paste => {
+                enqueue_clip();
+                continue;
+            }
+            LineInput::Key(k) => k,
         };
+        let c = con();
+        (c.row, c.col) = end;
         let code = k & 0x1F_FFFF;
+        if k & kbd::CTRL != 0
+            && k & kbd::ALT == 0
+            && code < 128
+            && (code as u8 | 0x20) == b'v'
+        {
+            enqueue_clip();
+            continue;
+        }
         let page = c.h.saturating_sub(2).max(1);
         match code {
             kbd::PGUP => {
-                let rows: usize = c.lines.iter().map(|l| c.height(l)).sum();
-                c.scroll = (c.scroll + page).min(rows.saturating_sub(c.h));
+                c.scroll = (c.scroll + page).min(c.max_scroll());
                 continue;
             }
             kbd::PGDN => {
@@ -321,16 +562,7 @@ pub fn read_line(use_history: bool) -> Option<String> {
             _ => c.scroll = 0,
         }
         match code {
-            0x0A => {
-                let s: String = buf.into_iter().collect();
-                arch::serial(&s);
-                print_raw("\n");
-                let hist = &mut con().history;
-                if use_history && !s.trim().is_empty() && hist.last() != Some(&s) {
-                    hist.push(s.clone());
-                }
-                return Some(s);
-            }
+            0x0A => return finish_line(buf, use_history),
             0x08 if pos > 0 => {
                 pos -= 1;
                 buf.remove(pos);
