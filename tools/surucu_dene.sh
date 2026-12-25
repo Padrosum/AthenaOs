@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Çekirdeği `disk-dene` özelliğiyle derler, boş 64 MB'lık virtio diskle 15 sn açar, seri çıktıyı basar.
+# Çekirdeği `disk-dene` özelliğiyle derler, boş 64 MB'lık virtio diskle açar (en çok 15 sn), seri çıktıyı basar.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cargo cekirdek --features disk-dene
@@ -12,4 +12,4 @@ hiz=(); [ -w /dev/kvm ] && hiz=(-enable-kvm -cpu host)
 timeout 15 qemu-system-x86_64 -M q35 -nodefaults -vga std -m 512M "${hiz[@]}" \
   -drive if=pflash,format=raw,readonly=on,file="$kod" -drive if=pflash,format=raw,file=$d/vars.fd \
   -drive if=virtio,format=raw,file=fat:rw:$d/esp -drive if=virtio,format=raw,file=$d/bos.img \
-  -net none -display none -serial stdio | tr -d '\r' || true
+  -net none -display none -serial stdio | tr -d '\r' | sed '/^DISK-DENE/q' || true
