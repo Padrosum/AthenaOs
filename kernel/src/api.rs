@@ -1,6 +1,6 @@
 //! HolyC'den çağrılabilen çekirdek işlevleri.
 use crate::gfx::{self, TRANSPARENT};
-use crate::{arch, con, heap, kbd, ses};
+use crate::{arch, con, disk, heap, kbd, ses};
 use core::sync::atomic::Ordering::Relaxed;
 use holyp::host::HostFn;
 use holyp::{Error, Result, Value, Vm};
@@ -84,6 +84,11 @@ host! {
     "MemUsed", 0, |_, _| Ok(I64(heap::HEAP.used() as i64));
     "MemTotal", 0, |_, _| Ok(I64(heap::HEAP.total() as i64));
     "DskUsed", 0, |_, _| Ok(I64(hstd::fs::used() as i64));
-    "Reboot", 0, |_, _| -> R { crate::reset(false) };
-    "ShutDown", 0, |_, _| -> R { crate::reset(true) };
+    "DskInfo", 0, |_, _| { disk::print_info(); Ok(Nil) };
+    "Sync", 0, |_, _| match hstd::kalici::sync(true) {
+        0 => Ok(Nil),
+        n => Err(Error::msg(alloc::format!("{n} dosya diske yazılamadı"))),
+    };
+    "Reboot", 0, |_, _| -> R { disk::before_off()?; crate::reset(false) };
+    "ShutDown", 0, |_, _| -> R { disk::before_off()?; crate::reset(true) };
 }

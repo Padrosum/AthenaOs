@@ -235,8 +235,9 @@ pub fn draw() {
     g.present(arch::ticks() / 400 % 2 == 0);
 }
 
-/// Program çalışırken sık çağrılır; ekranı en çok ~60 Hz yeniler.
+/// Program çalışırken sık çağrılır; ekranı en çok ~60 Hz yeniler, bekleyen dosyaları yazar.
 pub fn tick() {
+    hstd::kalici::tick(arch::ticks());
     if !MANUAL.load(Relaxed) && arch::ticks() - LAST_DRAW.load(Relaxed) >= 16 {
         draw();
     }

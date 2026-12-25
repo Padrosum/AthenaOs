@@ -130,6 +130,7 @@ extern "win64" fn kernel() -> ! {
         };
         r.expect("RAM disk doldurulamadı");
     }
+    disk::init();
     shell()
 }
 
@@ -165,6 +166,7 @@ fn run(s: &mut holyp::ReplSession, src: &str, show: bool) {
     con::auto_draw();
     kbd::take_break();
     con::fresh_line();
+    hstd::kalici::sync(false);
     match r {
         Ok(o) if show && !o.ans.is_empty() && o.ans != "NULL" => {
             con::print(&alloc::format!("$FG,2${}.{:06}s ans=", us / 1_000_000, us % 1_000_000));

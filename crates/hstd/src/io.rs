@@ -10,6 +10,8 @@ pub enum Error {
     IsDir,
     NotEmpty,
     Invalid,
+    /// Kalıcı diske yazılamadı.
+    Disk,
 }
 
 impl fmt::Display for Error {
@@ -21,6 +23,7 @@ impl fmt::Display for Error {
             Error::IsDir => "is a directory",
             Error::NotEmpty => "directory not empty",
             Error::Invalid => "invalid operation",
+            Error::Disk => "disk error",
         })
     }
 }

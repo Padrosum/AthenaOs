@@ -210,8 +210,8 @@ impl<D: BlockDev> Fat<D> {
         if (1980..2108).contains(&y) {
             let t = s.rem_euclid(86400);
             self.stamp = (
-                ((y - 1980) << 9 | m << 5 | d) as u16,
-                (t / 3600 << 11 | t / 60 % 60 << 5 | t % 60 / 2) as u16,
+                (((y - 1980) << 9) | (m << 5) | d) as u16,
+                ((t / 3600 << 11) | ((t / 60 % 60) << 5) | (t % 60 / 2)) as u16,
             );
         }
     }
