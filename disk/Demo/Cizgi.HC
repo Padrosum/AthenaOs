@@ -16,7 +16,7 @@ U0 Cizgi()
     GrLine(x1, y1, x2, y2, 9 + c % 7);
     if (i % 600 == 0) GrRect(0, 16, 640, 464, 0);
     GrCircle(320, 248, 60, 15);
-    GrPrint(280, 244, "RustTemple", 14);
+    GrPrint(280, 244, "AthenaOs", 14);
     GrFlip;
     Sleep(16);
   }

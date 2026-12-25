@@ -1,4 +1,4 @@
-//! RustTemple: UEFI'den açılan, ring 0'da HolyC çalıştıran pencereli sistem.
+//! AthenaOs: UEFI'den açılan, ring 0'da HolyC çalıştıran pencereli sistem.
 #![no_main]
 #![no_std]
 
@@ -70,6 +70,7 @@ static HAL: Hal = Hal {
         gorev::check();
         pencere::cur().take_break()
     },
+    cwd: || pencere::cur().cwd.clone(),
     mem: || heap::HEAP.mem(),
 };
 
@@ -80,7 +81,7 @@ fn main() -> Status {
         // Ürün yazılımının yazı tipinde yalnız Latin-1 var; metin ona göre seçildi.
         uefi::system::with_stdout(|o| {
             let _ = o.output_string(cstr16!(
-                "\r\nRustTemple: 640x480 veya daha büyük, uygun bir ekran yok (GOP).\r\n10 saniye sonra geri dönülüyor.\r\n"
+                "\r\nAthenaOs: 640x480 veya daha büyük, uygun bir ekran yok (GOP).\r\n10 saniye sonra geri dönülüyor.\r\n"
             ));
         });
         boot::stall(10_000_000);
@@ -140,20 +141,47 @@ extern "win64" fn kernel() -> ! {
     pencere::run()
 }
 
-/// İstemde tek başına yazılan bu sözcüklerde harf boyu ve noktalı virgül önemsizdir. `exit`
-/// pencereyi kapatır; programların içindeki `Exit` bundan etkilenmez.
-fn shell_word(src: &str) -> Option<&'static str> {
-    let w = src.trim().trim_end_matches(';').trim_end();
-    let w = w.strip_suffix("()").unwrap_or(w);
-    [
+/// HolyP dizgisi olarak yazar.
+fn quote(s: &str) -> String {
+    let s = s.replace('\\', "\\\\").replace('"', "\\\"").replace('$', "$$");
+    alloc::format!("\"{s}\"")
+}
+
+/// Kabuğa HolyP yerine yazılabilen kısa komutlar. Tek başına yazılan ilk beşinde harf boyu
+/// önemsizdir. Ötekiler `cd Demo` biçimindedir: satırın kalanı olduğu gibi tek dosya adıdır.
+/// `exit` pencereyi kapatır; programların içindeki `Exit` bundan etkilenmez.
+fn shell_word(src: &str) -> Option<String> {
+    const ALONE: [(&str, &str); 5] = [
         ("exit", "exit"),
         ("clear", "Clear;"),
         ("help", "Help;"),
         ("ayarlar", "Ayarlar;"),
         ("shutdown", "ShutDown;"),
-    ]
-        .into_iter()
-        .find_map(|(k, cmd)| w.eq_ignore_ascii_case(k).then_some(cmd))
+    ];
+    const WITH_PATH: [(&str, &str); 8] = [
+        ("cd", "Cd"),
+        ("ls", "Ls"),
+        ("pwd", "Pwd"),
+        ("cat", "Type"),
+        ("mkdir", "NewDir"),
+        ("rm", "Rm"),
+        ("ed", "Ed"),
+        ("pvim", "Pvim"),
+    ];
+    let line = src.trim().trim_end_matches(';').trim_end();
+    let word = line.strip_suffix("()").unwrap_or(line);
+    if let Some((_, cmd)) = ALONE.iter().find(|(k, _)| word.eq_ignore_ascii_case(k)) {
+        return Some(String::from(*cmd));
+    }
+    let (name, arg) = line.split_once(' ').unwrap_or((word, ""));
+    let (_, f) = WITH_PATH.iter().find(|(k, _)| *k == name)?;
+    let arg = arg.trim();
+    // `cd = 5` gibi satırlar bu adda bir değişkendir; çok satırlı metin de HolyP'dir.
+    if arg.contains('\n') || arg.starts_with(|c| "=(+-*<>&|!?^%,[".contains(c)) {
+        return None;
+    }
+    let arg = arg.strip_prefix('"').and_then(|a| a.strip_suffix('"')).unwrap_or(arg);
+    Some(if arg.is_empty() { alloc::format!("{f};") } else { alloc::format!("{f}({});", quote(arg)) })
 }
 
 /// Uçbirim penceresinin görevi. `first` boş değilse ilk komuttur.
@@ -168,7 +196,14 @@ pub fn shell(first: String) {
     }
     let mut buf = String::new();
     while !pencere::cur().closing() {
-        con::print(if buf.is_empty() { "$FG,18$/>$FG$ " } else { "$FG,18$..$FG$ " });
+        con::print("$FG,18$");
+        if buf.is_empty() {
+            let cwd = pencere::cur().cwd.clone();
+            con::print_raw(if cwd.is_empty() { "/" } else { &cwd });
+            con::print(">$FG$ ");
+        } else {
+            con::print("..$FG$ ");
+        }
         let Some(line) = con::read_line(true) else {
             buf.clear();
             ses::stop_of(pencere::cur().id);
@@ -178,7 +213,7 @@ pub fn shell(first: String) {
         buf.push('\n');
         if holyp::balanced(&buf) {
             let src = core::mem::take(&mut buf);
-            match shell_word(&src) {
+            match shell_word(&src).as_deref() {
                 Some("exit") => _ = pencere::close(pencere::cur().id),
                 Some(cmd) => run(&mut s, cmd, true),
                 None if src.trim().is_empty() => {}
@@ -243,8 +278,7 @@ fn run_file(path: &str) -> holyp::Result<()> {
     pencere::cur().con.muted = true;
     let adam = eval(&mut s, "#include \"/Adam.HC\";");
     pencere::cur().con.muted = false;
-    let path = path.replace('\\', "\\\\").replace('"', "\\\"").replace('$', "$$");
-    let r = adam.and_then(|_| eval(&mut s, &alloc::format!("#include \"{path}\";")));
+    let r = adam.and_then(|_| eval(&mut s, &alloc::format!("#include {};", quote(path))));
     if let Err(e) = &r {
         print_error(e);
     }

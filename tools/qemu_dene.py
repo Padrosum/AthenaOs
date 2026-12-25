@@ -61,7 +61,7 @@ class Vm(Rapor):
                     "-device", "scsi-cd,drive=cd"]
         else:
             (tmp / "esp/EFI/BOOT").mkdir(parents=True)
-            shutil.copy(ROOT / "target/x86_64-unknown-uefi/release/rusttemple.efi", tmp / "esp/EFI/BOOT/BOOTX64.EFI")
+            shutil.copy(ROOT / "target/x86_64-unknown-uefi/release/athenaos.efi", tmp / "esp/EFI/BOOT/BOOTX64.EFI")
             disk = ["-drive", f"if=virtio,format=raw,file=fat:rw:{tmp}/esp"]
         for d in diskler:
             disk += ["-drive", f"if=virtio,format=raw,file={d}"]
@@ -266,7 +266,7 @@ def kapat(vm):
 
 def komutlar(vm):
     vm.case("Clear", "Clear;", no=["error"])
-    vm.case("Ver", "Ver;", "RustTemple 0.4")
+    vm.case("Ver", "Ver;", "AthenaOs 0.6")
     vm.case("Date", "Date;", ".2026 " if time.gmtime().tm_year == 2026 else ":")
     vm.case("Uptime", "Uptime;", "0 sa 0 dk")
     vm.case("Mem", "Mem;", "KB toplam")
@@ -403,7 +403,7 @@ def kalici(r):
             f.truncate(200 << 20)
         c = linux("sfdisk", "-q", str(img), girdi="label: gpt\nstart=2048,size=80M\nstart=167936,size=80M\n")
         assert c.returncode == 0, c.stderr
-        for bas, ad in ((2048, "BASKA"), (167936, "RUSTTEMPLE")):
+        for bas, ad in ((2048, "BASKA"), (167936, "ATHENAOS")):
             c = linux("mkfs.fat", "-F32", "-n", ad, "--offset", str(bas), str(img), "81920")
             assert c.returncode == 0, c.stderr
         part = f"{img}@@82M"
@@ -420,12 +420,12 @@ def kalici(r):
         # 3) Etiketi başka olan FAT32 diske tek bayt yazılmamalı.
         img = d / "baska.img"
         part = yeni_disk(img, "64")
-        for cmd in (("mlabel", "-i", part, "::RUSTTEMPLE2"), ("mcopy", "-i", part, "-", "::benim.txt")):
+        for cmd in (("mlabel", "-i", part, "::ATHENAOS2"), ("mcopy", "-i", part, "-", "::benim.txt")):
             c = linux(*cmd, girdi="dokunma")
             assert c.returncode == 0, f"{cmd[0]}: {c.stderr}"
         with open(img, "rb") as f:
             f.seek((1 << 20) + 71)  # BPB'deki birim etiketi
-            assert f.read(11) == b"RUSTTEMPLE2", "etiket değişmedi"
+            assert f.read(11) == b"ATHENAOS2  ", "etiket değişmedi"
         once = ozet(img)
         with makine(r, "kalici-baska", img) as vm:
             vm.case("başka diskle Write", 'Write("/Home/n.txt","bir"); Type("/Home/n.txt");', "bir\n")
@@ -1539,6 +1539,45 @@ def secim(vm):
     vm.check("çizimli MsBtn programı fareyi alıyor", msbtn_cizimli, "gbtn=1\n")
 
 
+def klasor(vm):
+    """cd ve kısa komutlar; üst çubuktaki Yardım düğmesi."""
+    adim(vm, "cd", lambda: vm.type("cd Demo\n"), "/Demo> ", no=["error"])
+    ad = lambda ad, satir, *want, no=("error",): adim(vm, ad, lambda: vm.type(satir + "\n"), *want, no=list(no))
+    ad("ls bulunduğu klasörde", "ls", "Yilan.HC", "/Demo> ")
+    ad("göreli cat", "cat Fib.HC", "Fib", "/Demo> ")
+    ad("HolyP göreli okur", '"boy=%d\\n", FileSize("Fib.HC") == FileSize("/Demo/Fib.HC");', "boy=1\n")
+    ad("üst klasör", "cd ../Doc", "/Doc> ")
+    ad("pwd", "pwd", "/Doc\n")
+    ad("olmayan klasör", "cd Yok", "Klasör yok: Yok", "/Doc> ")
+    ad("dosyaya cd", "cd Kabuk.DD", "Klasör yok: Kabuk.DD", "/Doc> ")
+    ad("yalnız cd", "cd", "/Home> ")
+    ad("boşluklu ad", 'mkdir Yeni "Klasör" $1', "/Home> ")
+    ad("boşluklu klasöre gir", 'cd Yeni "Klasör" $1', 'Klasör" $1> ')
+    ad("göreli yazma", 'Write("a.txt","selam");', "> ")
+    ad("mutlak yoldan görünür", "cat ../Yeni \"Klasör\" $1/a.txt", "selam\n")
+    ad("sil", "rm a.txt", "> ")
+    ad("silindi", "cat a.txt", "Dosya yok: a.txt")
+    ad("yeni pencere klasörü alır", 'Spawn("Pwd; WinTitle(DirGet);");', "Klasör")
+    tus(vm, "ctrl-alt-x")
+    time.sleep(0.4)
+    ad("kök", "cd /", "\n/> ")
+    ad("kökün üstü", "cd ../..", "\n/> ")
+    ad("değişken olarak cd", "I64 cd = 5; cd = cd + 1;", "/> ")
+    ad("eşitlik HolyP'dir", "cd = 40;", "ans=40")
+    ad("işlem HolyP'dir", "cd + 2;", "ans=42")
+    ad("Find kökten arar", 'Cd("/Doc"); Find("Yilan.HC");', "Demo/Yilan.HC", "/Doc> ")
+    ad("Dir deseni bulunduğu yerde", '"%s\\n", Dir("Ders1*.DD");', "Ders1.DD\n", "Ders10.DD")
+    ad("yardım metni", "HelpText;", "pvim dosya")
+    vm.shot("k1-yardim")
+    vm.type('cd /\nEd("Adam.HC");\n')  # kökte duran dosya, /Home'da yenisi değil
+    time.sleep(0.6)
+    tus(vm, "esc")
+    ad("kökteki dosya açıldı", '"yeni=%d\\n", FileExists("/Home/Adam.HC");', "yeni=0\n", no=["Yeni dosya"])
+    adim(vm, "Yardım düğmesi", lambda: tikla(vm, 440, 3), "[Belge] açıldı: /Doc/Baslangic.DD")
+    vm.shot("k2-belge")
+    tus(vm, "esc")
+
+
 def ayarlar(r):
     """Ayarlar penceresi: çubuk düğmesi, fare, tuşlar, tema renkleri, yeniden açılışta kalıcılık."""
     with tempfile.TemporaryDirectory(prefix="rt-ayar-") as d:
@@ -1546,10 +1585,10 @@ def ayarlar(r):
         yeni_disk(img)
         with makine(r, "ayarlar1", img) as vm:
             vm.shot("y0-bordo")
-            tikla(vm, 500, 3)  # çubuktaki düğme; pencere sağ yarıda, çizimin sol üstü (328, 16)
+            tikla(vm, 512, 3)  # çubuktaki düğme; pencere sağ yarıda, çizimin sol üstü (328, 16)
             time.sleep(1.2)
             vm.shot("y1-ayarlar")
-            tikla(vm, 500, 3)  # açıkken yenisini açmaz
+            tikla(vm, 512, 3)  # açıkken yenisini açmaz
             tus(vm, "down", "ret")
             time.sleep(0.2)
             vm.shot("y2-gece")
@@ -1763,7 +1802,7 @@ jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("bellek", bellek)]
 jobs += [("ders", ders)]
-jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar)]
+jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
 with concurrent.futures.ThreadPoolExecutor(len(jobs)) as ex:

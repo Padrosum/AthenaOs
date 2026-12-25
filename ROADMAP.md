@@ -1,6 +1,6 @@
 # Yol haritası
 
-RustTemple, TempleOS'un fikrini taşır: açılınca doğrudan programlama ortamına düşen, tek kişinin
+AthenaOs, TempleOS'un fikrini taşır: açılınca doğrudan programlama ortamına düşen, tek kişinin
 baştan sona anlayabileceği, dili HolyP olan bir sistem. Kodunu çevirmeyi amaçlamaz.
 
 Her aşama tek başına kullanılabilir bir sistem bırakır. "Bitti" satırı sağlanmadan ve
@@ -23,7 +23,7 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 
 ### 0.2 Kalıcı dosyalar
 - PCI taraması ve virtio-blk sürücüsü.
-- FAT32: `RUSTTEMPLE` etiketli birim `/Home` olur, Linux da aynı bölümü okur. Öteki birimlere yazılmaz.
+- FAT32: `ATHENAOS` etiketli birim `/Home` olur, Linux da aynı bölümü okur. Öteki birimlere yazılmaz.
 - `DskInfo` ve `Sync` komutları; `tools/disk.sh` ile disk imajı.
 
 ### 0.3 Editör

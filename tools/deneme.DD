@@ -1,4 +1,4 @@
-$FG,4$$TX+CX,"RustTemple Belge Denemesi"$$FG$
+$FG,4$$TX+CX,"AthenaOs Belge Denemesi"$$FG$
 $LK,"Alt Çapa",A="FI:,alt"$  $LK,"Gizli",A="FI:Deneme.DD,gizli"$  $LK,"Kayıp",A="FI:/Doc/Yok.DD"$  $LK,"Fib.HC",A="FA:/Demo/Fib.HC"$
 $BT,"Hesapla",LM="\"belge-sonuc=%d\\n\", 6*7;"$  $MA,"Makro",LM="\"makro-ok\\n\";"$
 $TR,"Kapalı Ağaç"$

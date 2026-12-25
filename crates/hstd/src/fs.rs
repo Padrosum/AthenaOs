@@ -1,4 +1,5 @@
-//! RAM disk. Yollar `/Klasör/Dosya` biçimindedir; göreli yollar köke göre çözülür.
+//! RAM disk. Yollar `/Klasör/Dosya` biçimindedir; göreli yollar pencerenin
+//! klasörüne göre çözülür (`cd`), boş yol köktür.
 //! Değişiklikler yeniden başlatınca kaybolur; disk bağlıysa `/Home` kalıcıdır ([`kalici`]).
 use crate::io::{Error, Read, Result, Write};
 use crate::kalici;
@@ -26,8 +27,12 @@ fn with<R>(f: impl FnOnce(&mut BTreeMap<String, Node>) -> R) -> R {
 
 /// `.` ve `..` çözülmüş mutlak yol; kök boş dizgidir.
 fn norm(path: &str) -> String {
+    let base = match path.is_empty() || path.starts_with('/') || path.starts_with("::") {
+        true => String::new(),
+        false => (crate::hal::get().cwd)(),
+    };
     let mut parts: Vec<&str> = Vec::new();
-    for p in path.trim_start_matches("::").split('/') {
+    for p in base.split('/').chain(path.trim_start_matches("::").split('/')) {
         match p {
             "" | "." => {}
             ".." => {

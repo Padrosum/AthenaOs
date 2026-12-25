@@ -1,4 +1,5 @@
-$TX+CX,"RustTemple"$
+$TX+CX,"AthenaOs"$
+$TX+CX,"TempleOs-Like İşletim Sistemi"$
 $TX+CX,"Alihan (Padros) yazdı"$
 
 Açılınca karşında bir programlama ortamı bulursun. Yazdığın her satır $FG,19$HolyP$FG$ ile derlenir ve hemen çalışır. HolyP, Alihan'ın Rust ile yazdığı dildir; TempleOS'un dili HolyC'yi sürdürür.
@@ -15,6 +16,9 @@ Renkleri, klavyeyi ve sesi değiştir: $BT,"Ayarlar",LM="Ayarlar;"$
 $FG,18$Programlamayı öğren$FG$
 Hiç kod yazmadıysan buradan başla: $LK,"HolyP dersleri",A="FI:/Doc/Dersler.DD"$
 On kısa ders var. Sonunda kendi oyununu yazmış olursun.
+
+$FG,18$Dosyalarda gezin$FG$
+Kabukta $FG,19$ls$FG$ listeler, $FG,19$cd Demo$FG$ klasöre girer, $FG,19$cat Fib.HC$FG$ dosyayı gösterir, $FG,19$cd ..$FG$ çıkar. $LK,"Kısa komutların hepsi",A="FI:/Doc/Kabuk.DD,kisa"$
 
 $FG,18$Kılavuz$FG$
   $LK,"Kabuk ve dosyalar",A="FI:/Doc/Kabuk.DD"$

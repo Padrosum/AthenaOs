@@ -70,7 +70,7 @@ fn kalici_home() {
     let p = concat!(env!("CARGO_TARGET_TMPDIR"), "/kalici");
     std::fs::write(p, vec![0; 34 << 20]).unwrap();
     let mk = Command::new("mkfs.fat")
-        .args(["-F", "32", "-s", "1", "-n", "RUSTTEMPLE", p])
+        .args(["-F", "32", "-s", "1", "-n", "ATHENAOS", p])
         .output();
     let Ok(o) = mk else {
         eprintln!("ATLANDI: mkfs.fat yok");

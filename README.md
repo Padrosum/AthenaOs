@@ -1,4 +1,4 @@
-# RustTemple
+# AthenaOs
 
 TempleOS'tan esinlenen, Rust ile sıfırdan yazılmış küçük bir işletim sistemi. UEFI'den açılır,
 640x480 ve 16 renkte çalışır, kabuğunun dili [HolyP](https://github.com/padrosum/holyp)'dir: HolyC'yi
@@ -11,7 +11,7 @@ ring 0'da çalışır.
 rustup target add x86_64-unknown-uefi
 tools/calistir.sh      # derler, QEMU'da açar; disk imajı yoksa oluşturup bağlar
 tools/kalici.sh usb    # aynısı, /Home diski USB bellek olarak (virtio, sata, nvme de olur)
-tools/iso.sh           # dist/RustTemple.iso
+tools/iso.sh           # dist/AthenaOs.iso
 tools/virt-manager.sh  # virt-manager'a makine olarak ekler ve açar (kök yetkisi istemez)
 ```
 
@@ -19,7 +19,7 @@ QEMU, OVMF (edk2), mtools, dosfstools ve xorriso gerekir.
 
 ## Kalıcı dosyalar
 
-virtio, SATA (AHCI), NVMe diskteki ya da USB bellekteki, etiketi tam olarak `RUSTTEMPLE` olan ilk FAT32 birimi `/Home` olur. `/Home`'a
+virtio, SATA (AHCI), NVMe diskteki ya da USB bellekteki, etiketi tam olarak `ATHENAOS` olan ilk FAT32 birimi `/Home` olur. `/Home`'a
 yazılan dosya, komut kabuğa döndüğünde diske yazılmıştır. `/Home` dışındaki her şey RAM diskte kalır,
 kapanınca eski hâline döner. Öteki birimlere hiç yazılmaz. Böyle bir disk yoksa her şey RAM'dedir.
 
@@ -37,7 +37,7 @@ tools/disk.sh                      # kalici/home.img, 256 MB; var olan dosyanın
 tools/disk.sh yedek.img 512        # dosya ve MB cinsinden boyut
 ```
 
-RustTemple kapalıyken Linux aynı bölümü okuyup yazabilir. Bölüm 2048. sektörde, yani 1048576.
+AthenaOs kapalıyken Linux aynı bölümü okuyup yazabilir. Bölüm 2048. sektörde, yani 1048576.
 baytta başlar:
 
 ```bash
@@ -120,7 +120,7 @@ PlayWait; PlayStop; Mute(1);
 cargo test                                          # RAM disk + holyp uyumluluk paketi
 tools/qemu_dene.py                                  # açar, klavyeden yazar, çıktıyı denetler
 GRUP=ses,komutlar tools/qemu_dene.py               # yalnız bu gruplar
-tools/qemu_dene.py target/ekran-iso --iso dist/RustTemple.iso
+tools/qemu_dene.py target/ekran-iso --iso dist/AthenaOs.iso
 ```
 
 ## Yapı

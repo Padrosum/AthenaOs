@@ -61,7 +61,7 @@ U0 AySistemCiz()
     GrPrint(16, AY_SATIR_Y + 32, "/Home     kalıcı diskte", AY_YAZI);
   else
     GrPrint(16, AY_SATIR_Y + 32, "/Home     bellekte, geçici", AY_VURGU);
-  GrPrint(16, AY_SATIR_Y + 56, "RustTemple - Alihan (Padros)", AY_BASLIK);
+  GrPrint(16, AY_SATIR_Y + 56, "AthenaOs - Alihan (Padros)", AY_BASLIK);
 }
 
 U0 AySecenekCiz()

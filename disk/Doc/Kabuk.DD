@@ -75,12 +75,23 @@ $HL,1$  "%dx%d, %d kat\n", ScrW, ScrH, ScrScale;$HL,0$
 $FG,19$Reboot;$FG$ yeniden başlatır. $FG,19$ShutDown;$FG$ kapatır. İkisi de önce /Home'u diske yazar. Editörde kaydedilmemiş metin varsa bir kez uyarır; yine istiyorsan komutu yinele.
 
 $FG,18$Dosyalar$FG$ $AN,"dosya"$
-Yollar $FG,19$/$FG$ ile başlar. Açılışta her şey bellektedir. Yalnız $LK,"/Home",A="FI:/Doc/Home.DD"$ kalıcı olabilir.
+$FG,19$Cd(klasör)$FG$ pencerenin klasörünü değiştirir; istem nerede olduğunu gösterir. $FG,19$/$FG$ ile başlamayan yollar o klasörden aranır. $FG,19$Pwd;$FG$ klasörü yazar, $FG,19$NewDir(ad)$FG$ yenisini açar. Programlar $FG,19$DirSet(yol)$FG$ ve $FG,19$DirGet$FG$ kullanır.
+$HL,1$  Cd("/Demo");
+  Pwd;
+  Cd("..");
+  if (DirSet("/Doc")) "Şimdi: %s\n", DirGet;
+  Cd("/");$HL,0$
+$FG,18$Kısa komutlar$FG$ $AN,"kisa"$
+Kabukta şu komutlar tırnaksız ve noktalı virgülsüz de yazılır. Satırın kalanı dosya adıdır, boşluk içerebilir.
+  cd ls pwd cat mkdir rm ed pvim
+Örnek: $FG,19$cd Demo$FG$, $FG,19$ls$FG$, $FG,19$cat Fib.HC$FG$, $FG,19$cd ..$FG$. Yalnız $FG,19$cd$FG$ seni /Home'a götürür. Bunlar istemde geçerlidir; programın içinde HolyP biçimini yaz.
 
-$FG,19$Ls(yol)$FG$ klasörü, $FG,19$Tree(yol)$FG$ alt klasörlerle birlikte listeler. Yol verilmezse "/" alınır.
+Tam yollar $FG,19$/$FG$ ile başlar. Açılışta her şey bellektedir. Yalnız $LK,"/Home",A="FI:/Doc/Home.DD"$ kalıcı olabilir.
+
+$FG,19$Ls(yol)$FG$ klasörü, $FG,19$Tree(yol)$FG$ alt klasörlerle birlikte listeler. Yol verilmezse bulunduğun klasör alınır.
 $HL,1$  Ls("/Demo");
   Tree("/Demo");$HL,0$
-$FG,19$Find(kalıp)$FG$ her klasörde arar. $FG,19$*$FG$ "herhangi bir şey" demektir.
+$FG,19$Find(kalıp)$FG$ her klasörde arar. $FG,19$*$FG$ "herhangi bir şey" demektir; yıldızsız yazılan, adın bir parçası sayılır.
 $HL,1$  Find("*.DD");$HL,0$
 $FG,19$Type(dosya)$FG$ içeriği yazar. $FG,19$Hex(dosya)$FG$ ilk 256 baytı onaltılık gösterir.
 $HL,1$  Type("/Demo/Fib.HC");

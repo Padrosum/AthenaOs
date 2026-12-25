@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 cargo cekirdek --features disk-dene
 d=target/dene; mkdir -p $d/esp/EFI/BOOT
-cp target/x86_64-unknown-uefi/release/rusttemple.efi $d/esp/EFI/BOOT/BOOTX64.EFI
+cp target/x86_64-unknown-uefi/release/athenaos.efi $d/esp/EFI/BOOT/BOOTX64.EFI
 kod=${OVMF:-/usr/share/edk2/x64/OVMF_CODE.4m.fd}
 hiz=(); [ -w /dev/kvm ] && hiz=(-enable-kvm -cpu host)
 [ $# -gt 0 ] || set -- virtio ahci nvme nvme4k

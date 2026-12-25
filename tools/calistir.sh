@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 cargo cekirdek
 d=target/esp; mkdir -p $d/EFI/BOOT
-cp target/x86_64-unknown-uefi/release/rusttemple.efi $d/EFI/BOOT/BOOTX64.EFI
+cp target/x86_64-unknown-uefi/release/athenaos.efi $d/EFI/BOOT/BOOTX64.EFI
 kod=${OVMF:-/usr/share/edk2/x64/OVMF_CODE.4m.fd}
 cp "${kod/_CODE/_VARS}" target/vars.fd
 # Disk virtio: OVMF, QEMU 11'in ATA/SATA diskinde çekirdeğe gelmeden takılabiliyor.

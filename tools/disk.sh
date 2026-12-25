@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kalıcı disk imajı üretir: MBR ve tek FAT32 bölümü, etiketi RUSTTEMPLE (çekirdek /Home yapar).
+# Kalıcı disk imajı üretir: MBR ve tek FAT32 bölümü, etiketi ATHENAOS (çekirdek /Home yapar).
 # Kullanım: tools/disk.sh [dosya] [MB]    (varsayılan: kalici/home.img, 256)
 # Kök yetkisi istemez; var olan bir yola ve /dev altına dokunmaz.
 set -euo pipefail
@@ -20,7 +20,7 @@ gecici=$(mktemp -- "$dizin/.disk.XXXXXX")
 trap 'rm -f -- "$gecici"' EXIT
 truncate -s "${mb}M" -- "$gecici"
 echo "start=2048, size=$((mb * 2048 - 2048)), type=c" | sfdisk -q --label dos -- "$gecici"
-mkfs.fat -F 32 -n RUSTTEMPLE -h 2048 --offset 2048 -- "$gecici" >/dev/null
+mkfs.fat -F 32 -n ATHENAOS -h 2048 --offset 2048 -- "$gecici" >/dev/null
 
 # Küme sayısı 65525'in altındaysa Linux ve çekirdek bunu FAT32 saymaz; BPB'den doğrula.
 oku() { od -An -t "u$2" -j $((2048 * 512 + $1)) -N "$2" -- "$gecici" | tr -d ' '; }
@@ -30,4 +30,4 @@ kume=$((($(oku 32 4) - $(oku 14 2) - $(oku 16 1) * $(oku 36 4)) / $(oku 13 1)))
 chmod "$(printf %o $((0666 & ~$(umask))))" -- "$gecici"
 mv -n -T -- "$gecici" "$img"
 [ ! -e "$gecici" ] || dur "bu arada oluşmuş, dokunulmadı: $img"
-echo "disk hazır: $img ($mb MB, FAT32, RUSTTEMPLE)"
+echo "disk hazır: $img ($mb MB, FAT32, ATHENAOS)"
