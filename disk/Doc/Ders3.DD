@@ -1,24 +1,24 @@
 $TX+CX,"Ders 3: Koşullar"$
 
-Program karar verebilir. $FG,4$if$FG$ "eğer" demektir. Parantezdeki koşul doğruysa ardından gelen buyruk çalışır, değilse $FG,4$else$FG$ kısmı çalışır:
+Program karar verebilir. $FG,19$if$FG$ "eğer" demektir. Parantezdeki koşul doğruysa ardından gelen buyruk çalışır, değilse $FG,19$else$FG$ kısmı çalışır:
 $HL,1$  I64 yas = 15;
   if (yas >= 18)
     "Yetişkin\n";
   else
     "Çocuk\n";$HL,0$
-Karşılaştırmalar: $FG,4$==$FG$ eşit, $FG,4$!=$FG$ farklı, $FG,4$<$FG$ küçük, $FG,4$>$FG$ büyük, $FG,4$<=$FG$ küçük ya da eşit, $FG,4$>=$FG$ büyük ya da eşit. Eşitlik sorarken iki tane = yazılır.
+Karşılaştırmalar: $FG,19$==$FG$ eşit, $FG,19$!=$FG$ farklı, $FG,19$<$FG$ küçük, $FG,19$>$FG$ büyük, $FG,19$<=$FG$ küçük ya da eşit, $FG,19$>=$FG$ büyük ya da eşit. Eşitlik sorarken iki tane = yazılır.
 
-İki koşulu birleştirmek için $FG,4$&&$FG$ (ve), $FG,4$||$FG$ (ya da) kullan. Birden çok buyruk süslü parantez içine alınır:
+İki koşulu birleştirmek için $FG,19$&&$FG$ (ve), $FG,19$||$FG$ (ya da) kullan. Birden çok buyruk süslü parantez içine alınır:
 $HL,1$  I64 isi = 22;
   if (isi > 15 && isi < 30) {
     "Hava güzel.\n";
     "Dışarı çık.\n";
   }$HL,0$
-$FG,4$Rand$FG$ rastgele bir sayı verir. $FG,4$Rand % 6$FG$ 0 ile 5 arasıdır.
+$FG,19$Rand$FG$ rastgele bir sayı verir. $FG,19$Rand % 6$FG$ 0 ile 5 arasıdır.
 
 $BT,"Zar at",LM="#include \"/Demo/Ders/Ders3.HC\";"$  $LK,"Kodu aç",A="FA:/Demo/Ders/Ders3.HC"$
 
-$FG,5$Alıştırma$FG$
+$FG,18$Alıştırma$FG$
 Bir sayı tut ve tek mi çift mi olduğunu yazdır. İpucu: çift sayının 2'ye bölümünden kalan 0'dır.
 $TR,"Bir çözüm"$
 $ID,2$

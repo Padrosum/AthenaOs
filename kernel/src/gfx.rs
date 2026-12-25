@@ -3,7 +3,7 @@ use crate::global::Global;
 use crate::kbd;
 use alloc::vec;
 use alloc::vec::Vec;
-use core::sync::atomic::Ordering::Relaxed;
+use core::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 pub const W: usize = 640;
 pub const H: usize = 480;
@@ -21,6 +21,51 @@ const PALETTE: [u32; 16] = [
     0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF,
 ];
 
+// Tema renkleri: 16 rengin ardından gelir, Ayarlar'dan değişir. `$FG,18$` ve `Gr*` de tanır.
+pub const TEXT: u8 = 16;
+pub const GROUND: u8 = 17;
+pub const HEAD: u8 = 18;
+pub const EMPH: u8 = 19;
+pub const LINK: u8 = 20;
+pub const BAR_TEXT: u8 = 21;
+pub const BAR: u8 = 22;
+/// Kullanılabilen renk sayısı.
+pub const COLORS: u8 = 23;
+
+/// Sırasıyla `TEXT`..`BAR`: bordo, gece, TempleOS.
+pub const THEMES: [[u32; 7]; 3] = [
+    [0x6B0F22, 0xFFF5F2, 0xD01030, 0xB83C0C, 0xA3154F, 0xFFF5F2, 0x7A1026],
+    [0xFFD8D2, 0x26060F, 0xFF6B5E, 0xFFB070, 0xFF9EC0, 0xFFE9E5, 0x8C1230],
+    [0x0000AA, 0xFFFFFF, 0xAA00AA, 0xAA0000, 0x00AA00, 0xFFFFFF, 0x0000AA],
+];
+static THEME: AtomicUsize = AtomicUsize::new(0);
+
+pub fn theme() -> usize {
+    THEME.load(Relaxed)
+}
+
+/// Temayı değiştirir; açık bütün pencereler hemen yeni renklere döner.
+pub fn set_theme(n: usize) {
+    THEME.store(n, Relaxed);
+    let g = get();
+    for (to, c) in g.pal[TEXT as usize..].iter_mut().zip(THEMES[n]) {
+        *to = g.fb.color(c);
+    }
+    g.prev_cells.fill(None);
+    g.shown.fill(TRANSPARENT);
+}
+
+/// Koyu temada sabit renkler tema zemininde okunmaz; yalnız ekrana basılırken parlak eşine döner.
+fn readable(fg: u8, bg: u8) -> u8 {
+    match fg {
+        _ if theme() != 1 => fg,
+        TEXT if matches!(bg, 7 | 10..=15) => 0,
+        0 | 8 if bg == GROUND => 7,
+        1..=7 if bg == GROUND => fg | 8,
+        _ => fg,
+    }
+}
+
 /// UEFI'nin verdiği doğrusal çerçeve arabelleği.
 #[derive(Clone, Copy)]
 pub struct Fb {
@@ -30,6 +75,12 @@ pub struct Fb {
     pub stride: usize,
     /// Kırmızı düşük baytta mı?
     pub rgb: bool,
+}
+
+impl Fb {
+    fn color(&self, c: u32) -> u32 {
+        if self.rgb { c.swap_bytes() >> 8 } else { c }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -76,8 +127,8 @@ static GFX: Global<Option<Gfx>> = Global::new(None);
 pub fn init(fb: Fb) {
     let pal = core::array::from_fn(|i| {
         let own = i.checked_sub(POINTER_AT).and_then(|i| POINTER_PAL.get(i));
-        let c = *own.unwrap_or(&PALETTE[i & 15]);
-        if fb.rgb { c.swap_bytes() >> 8 } else { c }
+        let own = own.or(i.checked_sub(TEXT as usize).and_then(|i| THEMES[0].get(i)));
+        fb.color(*own.unwrap_or(&PALETTE[i & 15]))
     });
     let scale = (fb.w / W).min(fb.h / H).max(1);
     for y in 0..fb.h {
@@ -89,7 +140,7 @@ pub fn init(fb: Fb) {
         fb,
         pal,
         scale,
-        cells: vec![Cell { ch: b' ', fg: 1, bg: 15 }; COLS * ROWS],
+        cells: vec![Cell { ch: b' ', fg: TEXT, bg: GROUND }; COLS * ROWS],
         prev_cells: vec![None; COLS * ROWS],
         text_fb: vec![0; W * H],
         owner: vec![NO_LAYER; COLS * ROWS],
@@ -117,22 +168,23 @@ pub fn glyph(c: char) -> u8 {
 }
 
 /// Fare imleci: Alihan'ın çizdiği P. Harfler [`POINTER_PAL`] renkleri, boşluk saydam; ucu sol üst.
-const POINTER: [&[u8]; 15] = [
+const POINTER: [&[u8]; 16] = [
     b"aaa           ",
-    b"abbaaaaaaaaa  ",
-    b" abbbbbbbcdda ",
-    b" abeeeecccddda",
+    b"abeaaaaaaaa   ",
+    b"abbbbbbbccca  ",
+    b" abeeeeccccda ",
     b" abeeeaaaaddda",
     b"  abeeaaaaddfa",
-    b"  abeeaaaaddfa",
-    b"  abeccccddffa",
-    b"  abecccdddfa ",
-    b"   abcccaaaa  ",
-    b"   abcca      ",
-    b"   abcca      ",
-    b"   abcca      ",
-    b"   abcca      ",
-    b"    aaa       ",
+    b"  abeecaaaddfa",
+    b"   abecccddda ",
+    b"   abcccddaa  ",
+    b"    abccaa    ",
+    b"    abcca     ",
+    b"     abdda    ",
+    b"     abdda    ",
+    b"      abdfa   ",
+    b"      abffa   ",
+    b"       aaa    ",
 ];
 /// İmlecin kendi renkleri; 16 rengin dışındadır, ekran dizininde [`POINTER_AT`]ten başlar.
 const POINTER_PAL: [u32; 6] = [0x2B0511, 0xFF7A6B, 0xB3122B, 0x820D29, 0xE3202F, 0x5C0A20];
@@ -373,7 +425,7 @@ impl Layer {
     pub fn peek(&self, x: i64, y: i64) -> i64 {
         if (0..W as i64).contains(&x) && (0..H as i64).contains(&y) {
             let c = self.px[y as usize * W + x as usize];
-            if c < 16 {
+            if c != TRANSPARENT {
                 return c as i64;
             }
         }
@@ -390,12 +442,12 @@ impl Gfx {
                 let i = base + cx;
                 let mut c = self.cells[i];
                 if blink && self.cursor == Some((cx, cy)) {
-                    (c.fg, c.bg) = (c.bg | (c.fg & UNDERLINE), c.fg & 15);
+                    (c.fg, c.bg) = (c.bg | (c.fg & UNDERLINE), c.fg & !UNDERLINE);
                 }
                 if self.prev_cells[i] != Some(c) {
                     self.prev_cells[i] = Some(c);
                     let ul = c.fg & UNDERLINE != 0;
-                    let fg = c.fg & 15;
+                    let fg = readable(c.fg & !UNDERLINE, c.bg);
                     let g = &FONT[c.ch as usize * 8..][..8];
                     for r in 0..8 {
                         let bits = if r == 7 && ul { 0xFF } else { g[r] };

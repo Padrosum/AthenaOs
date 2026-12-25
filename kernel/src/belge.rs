@@ -1,6 +1,6 @@
 //! Belge penceresi (`.DD` ve düz metin). `Belge` verilen hücre dikdörtgenine çizer, tuşları ve
 //! fare tıklamalarını işler; `run` onun penceresinin görevidir.
-use crate::gfx::{COLS, Cell, UNDERLINE, glyph};
+use crate::gfx::{BAR_TEXT, COLS, Cell, GROUND, HEAD, LINK, TEXT, UNDERLINE, glyph};
 use crate::pencere::{self, Rect};
 use crate::{arch, gorev, heap, kbd};
 use alloc::collections::VecDeque;
@@ -58,7 +58,13 @@ pub struct Belge {
 }
 
 /// Rengin parlaklığı, 0-255.
-fn light(c: u8) -> i32 {
+pub fn light(c: u8) -> i32 {
+    // Koyu temaya uyarlamayı ekran yapar (`gfx::readable`); burada zemin hep açık sayılır.
+    match c {
+        GROUND | BAR_TEXT => return 255,
+        16.. => return 60,
+        _ => {}
+    }
     let on = |bit: u8| (c >> bit & 1) as i32 * 170 + (c >> 3 & 1) as i32 * 85;
     (on(2) * 3 + on(1) * 6 + on(0)) / 10
 }
@@ -69,7 +75,8 @@ fn theme_colors((fg, bg): (u8, u8)) -> Colors {
     let adapt = |c: u8| {
         let c = match (dark, c) {
             (true, 8) => 7,
-            (true, c) => c | 8,
+            (true, c) if c < 16 => c | 8,
+            (true, c) => c,
             (false, c) => c,
         };
         if (light(c) - light(bg)).abs() < 60 { fg } else { c }
@@ -77,10 +84,10 @@ fn theme_colors((fg, bg): (u8, u8)) -> Colors {
     Colors {
         fg,
         bg,
-        link_fg: adapt(doldoc::LINK_FG),
+        link_fg: if bg == GROUND { LINK } else { adapt(doldoc::LINK_FG) },
         button_fg: bg,
         button_bg: fg,
-        tree_fg: adapt(doldoc::TREE_FG),
+        tree_fg: if bg == GROUND { HEAD } else { adapt(doldoc::TREE_FG) },
         hl_keyword: adapt(doldoc::HL_KEYWORD),
         hl_type: adapt(doldoc::HL_TYPE),
         hl_number: adapt(doldoc::HL_NUMBER),
@@ -149,7 +156,7 @@ impl Belge {
     /// `full_path`ten geçmiş belgeyi okur; yerleşim ilk çizimde gerçek pencere enine göre kurulur.
     pub fn open(path: &str, anchor: Option<&str>) -> Result<Self, String> {
         let doc = load_doc(path)?;
-        let theme = (1, 15);
+        let theme = (TEXT, GROUND);
         let colors = theme_colors(theme);
         let layout = doc.layout_with(0, &colors);
         Ok(Self {
@@ -555,8 +562,8 @@ impl Belge {
             let doc_row = self.top + y;
             let Some(line) = self.layout.row(doc_row) else { continue };
             for (x, dc) in line.iter().enumerate().take(r.w) {
-                let mut f = dc.fg & 15;
-                let mut b = dc.bg & 15;
+                let mut f = dc.fg & !UNDERLINE;
+                let mut b = dc.bg;
                 if self.selected.is_some() && dc.item == self.selected {
                     if b == bg {
                         (f, b) = (b, f);

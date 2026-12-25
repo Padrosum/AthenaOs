@@ -15,7 +15,7 @@ Dersler HolyP dilini öğretir. HolyP, HolyC'yi sürdürür: programların adı 
   $LK,"9. Ses",A="FI:/Doc/Ders9.DD"$
   $LK,"10. Oyun: Yıldız Sepeti",A="FI:/Doc/Ders10.DD"$
 
-$FG,5$Kodu nereye yazacağım?$FG$
+$FG,18$Kodu nereye yazacağım?$FG$
 Kısa denemeleri doğrudan kabuğa yaz. Uzun programlar için editörü aç:
 $HL,1$  Ed("/Home/Deneme.HC");$HL,0$
 Editör kendi penceresinde açılır. F5 programı kaydeder ve ayrı bir pencerede çalıştırır. Esc editörü kapatır.

@@ -2,7 +2,7 @@
 //!
 //! Satırlar sarılmadan saklanır, pencerenin enine çizerken sarılır; boyut değişince metin
 //! kaybolmaz. Buradaki işlevler çalışan görevin penceresine ([`pencere::cur`]) yazar.
-use crate::gfx::{COLS, Cell, glyph};
+use crate::gfx::{COLORS, COLS, Cell, UNDERLINE, glyph};
 use crate::pencere::{self, View};
 use crate::{arch, ed, gorev, kbd};
 use alloc::collections::VecDeque;
@@ -290,8 +290,8 @@ impl Con {
                         };
                         if from < to {
                             for cell in &mut out[from..to] {
-                                let (fg, bg) = (cell.fg & 15, cell.bg & 15);
-                                cell.fg = bg | (cell.fg & !15);
+                                let (fg, bg) = (cell.fg & !UNDERLINE, cell.bg);
+                                cell.fg = bg | (cell.fg & UNDERLINE);
                                 cell.bg = fg;
                             }
                         }
@@ -317,7 +317,7 @@ pub fn clear() {
 pub fn set_fg(fg: u8) {
     let c = con();
     let dark = c.bg < 7 || c.bg == 8;
-    c.fg = if dark { fg | 8 } else { fg };
+    c.fg = if dark && fg < 16 { fg | 8 } else { fg };
 }
 pub fn reset_color() {
     let c = con();
@@ -369,7 +369,7 @@ pub fn print(s: &str) {
             continue;
         };
         let (name, arg) = code.split_once(',').unwrap_or((code, ""));
-        let n = arg.trim().parse::<u8>().ok().filter(|n| *n < 16);
+        let n = arg.trim().parse::<u8>().ok().filter(|n| *n < COLORS);
         let c = con();
         match name {
             "" if arg.is_empty() => print_raw("$"),

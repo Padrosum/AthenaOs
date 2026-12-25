@@ -10,7 +10,7 @@
 //! `Gr*` katmana, ekran ise `front`tan çizilir: `GrFlip` kullanan programın yarım karesi görünmez.
 use crate::belge::{self, Belge};
 use crate::ed::{self, Ed};
-use crate::gfx::{self, COLS, Cell, Layer, NO_LAYER, Placed, ROWS, glyph};
+use crate::gfx::{self, BAR, BAR_TEXT, COLS, Cell, GROUND, HEAD, Layer, NO_LAYER, Placed, ROWS, TEXT, glyph};
 use crate::global::Global;
 use crate::gorev::{self, Task};
 use crate::kbd::{self, Input};
@@ -27,6 +27,9 @@ use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 pub const MAX: usize = 8;
 const MIN_W: usize = 16;
 const MIN_H: usize = 6;
+/// Durum çubuğundaki düğme ve sütunu.
+const SETTINGS: &str = " Ayarlar ";
+const SETTINGS_AT: usize = COLS - 12 - SETTINGS.len();
 /// Yeni pencereden sonra boş kalması gereken bellek.
 const SPARE: usize = 8 << 20;
 /// Okunmamış tuş ve olay sınırı.
@@ -385,8 +388,8 @@ fn open(title: &str, place: Place, draws: bool, body: Box<dyn FnOnce()>) -> Resu
         title: title.into(),
         rect: LEFT,
         full: true,
-        con: con::Con::new((1, 15)),
-        view: View { cells: vec![Cell { ch: b' ', fg: 1, bg: 15 }; COLS * ROWS], cursor: None },
+        con: con::Con::new((TEXT, GROUND)),
+        view: View { cells: vec![Cell { ch: b' ', fg: TEXT, bg: GROUND }; COLS * ROWS], cursor: None },
         layer,
         front,
         manual: false,
@@ -477,6 +480,16 @@ pub fn document(path: &str, anchor: Option<&str>) -> Result<(), String> {
     w.belge = Some(path);
     w.manual = true;
     Ok(())
+}
+
+/// Ayarlar penceresini açar; zaten açıksa öne alır.
+pub fn settings() {
+    const TITLE: &str = "Ayarlar";
+    if let Some(w) = WINS.get().iter().find(|w| w.title == TITLE && !w.closing) {
+        raise(w.id);
+    } else if let Err(e) = open(TITLE, Place::Beside, true, Box::new(crate::settings)) {
+        notice(&e);
+    }
 }
 
 /// Editörün F5'i: `.DD` dosyası açıksa o belge penceresini yeniden yükleyip öne alır, değilse açar.
@@ -654,6 +667,12 @@ fn mouse_buttons(px: usize, py: usize, b: u8) {
     }
     if was == 0 && b != 0 {
         let (x, y) = (px / 8, py / 8);
+        // Tam ekran çizen programın altında çubuk görünmez.
+        let bar = y == 0 && !(top().full && top().front.used);
+        if bar && (SETTINGS_AT..COLS - 12).contains(&x) {
+            settings();
+            return;
+        }
         let hit = |w: &&Box<Win>| w.frame().has(x, y) || w.full && w.front.used;
         let Some(id) = WINS.get().iter().rev().find(hit).map(|w| w.id) else { return };
         raise(id);
@@ -825,11 +844,11 @@ pub fn draw() {
     FLIP.store(false, Relaxed);
     let (wins, g) = (WINS.get(), gfx::get());
     let last = wins.len() - 1;
-    let (fg, bg) = wins[last].con.theme;
     g.owner.fill(NO_LAYER);
-    g.cells.fill(Cell { ch: glyph('░'), fg, bg });
-    g.text(0, 0, &format!("{:<COLS$}", status(now)), bg, fg);
-    g.text(COLS - 11, 0, "RustTemple ", bg, fg);
+    g.cells.fill(Cell { ch: glyph('░'), fg: TEXT, bg: GROUND });
+    g.text(0, 0, &format!("{:<COLS$}", status(now)), BAR_TEXT, BAR);
+    g.text(SETTINGS_AT, 0, SETTINGS, BAR_TEXT, HEAD);
+    g.text(COLS - 12, 0, " RustTemple ", BAR_TEXT, BAR);
     // En üstteki tam pencerenin altındakiler görünmez.
     let base = wins.iter().rposition(|w| w.full).unwrap_or(0);
     for (i, w) in wins.iter_mut().enumerate().skip(base) {

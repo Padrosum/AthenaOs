@@ -1,6 +1,6 @@
 $TX+CX,"Ders 5: İşlevler"$
 
-İşlev, ad verdiğin bir buyruk öbeğidir. Bir kez yazarsın, istediğin kadar çağırırsın. $FG,4$U0$FG$ "geriye bir şey vermez" demektir:
+İşlev, ad verdiğin bir buyruk öbeğidir. Bir kez yazarsın, istediğin kadar çağırırsın. $FG,19$U0$FG$ "geriye bir şey vermez" demektir:
 $HL,1$  U0 Selam()
   {
     "Selam!\n";
@@ -9,7 +9,7 @@ $HL,1$  U0 Selam()
   Selam;$HL,0$
 Parametresi olmayan işlev parantezsiz de çağrılır.
 
-İşleve bilgi verebilirsin. Parantezdekilere parametre denir. $FG,4$return$FG$ sonucu geri verir:
+İşleve bilgi verebilirsin. Parantezdekilere parametre denir. $FG,19$return$FG$ sonucu geri verir:
 $HL,1$  I64 Topla(I64 a, I64 b)
   {
     return a + b;
@@ -27,8 +27,8 @@ $HL,1$  U0 Merhaba(U8 *ad = "dünya")
 
 $BT,"Çalıştır",LM="#include \"/Demo/Ders/Ders5.HC\";"$  $LK,"Kodu aç",A="FA:/Demo/Ders/Ders5.HC"$
 
-$FG,5$Alıştırma$FG$
-İki sayıdan büyüğünü geri veren $FG,4$Buyuk$FG$ işlevini yaz.
+$FG,18$Alıştırma$FG$
+İki sayıdan büyüğünü geri veren $FG,19$Buyuk$FG$ işlevini yaz.
 $TR,"Bir çözüm"$
 $ID,2$
 $HL,1$I64 Buyuk(I64 a, I64 b)

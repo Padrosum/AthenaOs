@@ -564,7 +564,7 @@ fn parse_color(arg: &str) -> Option<u8> {
     if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    s.parse::<u8>().ok().filter(|&n| n < 16)
+    s.parse::<u8>().ok().filter(|&n| n < 23)
 }
 
 fn parse_bool(arg: &str) -> Option<bool> {

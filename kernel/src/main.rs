@@ -8,6 +8,7 @@ mod acpi;
 mod ahci;
 mod api;
 mod arch;
+mod ayar;
 mod belge;
 mod con;
 mod disk;
@@ -151,15 +152,22 @@ extern "win64" fn kernel() -> ! {
     hda::init();
     xhci::init();
     disk::init();
+    ayar::load();
     pencere::run()
 }
 
-/// İstemde tek başına yazılan bu dört sözcükte harf boyu ve noktalı virgül önemsizdir. `exit`
+/// İstemde tek başına yazılan bu sözcüklerde harf boyu ve noktalı virgül önemsizdir. `exit`
 /// pencereyi kapatır; programların içindeki `Exit` bundan etkilenmez.
 fn shell_word(src: &str) -> Option<&'static str> {
     let w = src.trim().trim_end_matches(';').trim_end();
     let w = w.strip_suffix("()").unwrap_or(w);
-    [("exit", "exit"), ("clear", "Clear;"), ("help", "Help;"), ("shutdown", "ShutDown;")]
+    [
+        ("exit", "exit"),
+        ("clear", "Clear;"),
+        ("help", "Help;"),
+        ("ayarlar", "Ayarlar;"),
+        ("shutdown", "ShutDown;"),
+    ]
         .into_iter()
         .find_map(|(k, cmd)| w.eq_ignore_ascii_case(k).then_some(cmd))
 }
@@ -176,7 +184,7 @@ pub fn shell(first: String) {
     }
     let mut buf = String::new();
     while !pencere::cur().closing() {
-        con::print(if buf.is_empty() { "$FG,4$/>$FG$ " } else { "$FG,4$..$FG$ " });
+        con::print(if buf.is_empty() { "$FG,18$/>$FG$ " } else { "$FG,18$..$FG$ " });
         let Some(line) = con::read_line(true) else {
             buf.clear();
             ses::stop_of(pencere::cur().id);
@@ -273,12 +281,19 @@ pub fn runner() {
             continue; // yeni F5 bunu kesti
         }
         pencere::report(r);
-        con::print("$FG,5$[Kapatmak için bir tuşa bas]$FG$");
+        con::print("$FG,18$[Kapatmak için bir tuşa bas]$FG$");
         // Programın okumadığı tuşlar beklemeyi atlatmasın.
         pencere::cur().keys.clear();
         con::wait_key();
     }
     pencere::back_to_editor();
+}
+
+/// Ayarlar penceresinin görevi; program bitince pencere kapanır.
+pub fn settings() {
+    if run_file("/Ayarlar.HC").is_err() && !pencere::cur().closing() {
+        con::wait_key();
+    }
 }
 
 /// Önce UEFI, olmazsa ACPI; kapatma hiç olmazsa kullanıcıya bırakılır.

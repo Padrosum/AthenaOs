@@ -1,25 +1,25 @@
 $TX+CX,"Ders 4: Döngüler"$
 
-Aynı işi çok kez yaptırmak için döngü kullanılır. $FG,4$while$FG$ "olduğu sürece" demektir:
+Aynı işi çok kez yaptırmak için döngü kullanılır. $FG,19$while$FG$ "olduğu sürece" demektir:
 $HL,1$  I64 n = 1;
   while (n <= 5) {
     "%d ", n;
     n++;              // n'yi bir artır
   }
   "\n";$HL,0$
-$FG,4$for$FG$ aynı işin kısa yazılışıdır. Parantezde üç parça vardır: başlangıç, devam koşulu, her turun sonunda yapılan iş.
+$FG,19$for$FG$ aynı işin kısa yazılışıdır. Parantezde üç parça vardır: başlangıç, devam koşulu, her turun sonunda yapılan iş.
 $HL,1$  I64 i;
   for (i = 0; i < 5; i++)
     "Tur %d\n", i;$HL,0$
 Saymaya 0'dan başlamak bilgisayarda çok yaygındır. Yukarıdaki döngü 0'dan 4'e kadar sayar.
 
-$FG,4$Sleep(500)$FG$ yarım saniye bekletir. Süre milisaniyedir, yani saniyenin binde biri.
+$FG,19$Sleep(500)$FG$ yarım saniye bekletir. Süre milisaniyedir, yani saniyenin binde biri.
 
-Koşul hiç yanlış olmazsa döngü bitmez. O zaman $FG,4$Ctrl+Alt+C$FG$ ile kes.
+Koşul hiç yanlış olmazsa döngü bitmez. O zaman $FG,19$Ctrl+Alt+C$FG$ ile kes.
 
 $BT,"Çalıştır",LM="#include \"/Demo/Ders/Ders4.HC\";"$  $LK,"Kodu aç",A="FA:/Demo/Ders/Ders4.HC"$
 
-$FG,5$Alıştırma$FG$
+$FG,18$Alıştırma$FG$
 1. 1'den 100'e kadar olan sayıları topla.
 2. 10'dan 1'e geriye say.
 $TR,"Bir çözüm"$

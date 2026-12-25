@@ -150,6 +150,9 @@ pub fn playing() -> bool {
 pub fn mute(on: bool) {
     MUTED.store(on, Relaxed);
 }
+pub fn muted() -> bool {
+    MUTED.load(Relaxed)
+}
 /// Dakikadaki dörtlük nota sayısı.
 pub fn tempo(bpm: i64) {
     TEMPO.store(bpm.clamp(20, 600) as u32, Relaxed);

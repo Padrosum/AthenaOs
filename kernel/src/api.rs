@@ -1,7 +1,7 @@
 //! HolyC'den çağrılabilen çekirdek işlevleri.
 use crate::gfx::{self, TRANSPARENT};
 use crate::pencere::{self, cur};
-use crate::{arch, con, disk, gorev, heap, kbd, ses};
+use crate::{arch, ayar, con, disk, gorev, heap, kbd, ses};
 use alloc::format;
 use alloc::string::String;
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -14,9 +14,9 @@ type R = Result<Value>;
 fn int(a: &[Value], i: usize) -> i64 {
     a.get(i).map_or(0, Value::as_i64)
 }
-/// Renk 0-15; dışındaki her değer (ör. TRANSPARENT) katmanı siler.
+/// Renk 0-15 ya da tema rengi 16-22; dışındaki her değer (ör. TRANSPARENT) katmanı siler.
 fn color(a: &[Value], i: usize) -> u8 {
-    u8::try_from(int(a, i)).ok().filter(|c| *c < 16).unwrap_or(TRANSPARENT)
+    u8::try_from(int(a, i)).ok().filter(|c| *c < gfx::COLORS).unwrap_or(TRANSPARENT)
 }
 
 /// Yazı bekleyen yerde sayı ya da `NULL` boş sayılır.
@@ -123,9 +123,15 @@ host! {
     "Date", 0, |_, _| { con::print_raw(&con::clock()); con::print_raw("\n"); Ok(Nil) };
     "History", 0, |_, _| { con::print_history(); Ok(Nil) };
     "Color", 2, |_, a| match (color(a, 0), color(a, 1)) {
-        (fg, bg) if fg < 16 && bg < 16 && fg != bg => { con::set_theme(fg, bg); Ok(Nil) }
+        (fg, bg) if fg != TRANSPARENT && bg != TRANSPARENT && fg != bg => { con::set_theme(fg, bg); Ok(Nil) }
         _ => Err(Error::msg("Color: iki farklı renk ister, 0-15")),
     };
+    "CfgGet", 1, |vm: &mut Vm, a: &[Value]| ayar::get(&text(vm, a, 0)).map(I64).map_err(Error::msg);
+    "CfgSet", 2, |vm: &mut Vm, a: &[Value]| {
+        ayar::set(&text(vm, a, 0), int(a, 1)).map(|_| Nil).map_err(Error::msg)
+    };
+    "CfgOpen", 0, |_, _| { pencere::settings(); Ok(Nil) };
+    "HomeDsk", 0, |_, _| Ok(Bool(hstd::kalici::mounted()));
     "Ticks", 0, |_, _| Ok(I64(arch::ticks() as i64));
     "MemUsed", 0, |_, _| Ok(I64(heap::HEAP.used() as i64));
     "MemTotal", 0, |_, _| Ok(I64(heap::HEAP.total() as i64));

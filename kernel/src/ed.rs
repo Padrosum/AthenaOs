@@ -1,5 +1,6 @@
 //! Metin editörü. `Ed` verilen hücre dikdörtgenine çizer, tuşları tek tek alır ve genel durum
 //! tutmaz; `run` onun penceresinin görevidir. F5, programı ayrı bir pencerede çalıştırır.
+use crate::belge::light;
 use crate::gfx::{COLS, Cell, glyph};
 use crate::global::Global;
 use crate::pencere::{self, Outcome, Rect};
@@ -72,12 +73,6 @@ pub struct Ed {
     ask: Ask,
     input: String,
     needle: Vec<char>,
-}
-
-/// Rengin parlaklığı, 0-255.
-fn light(c: u8) -> i32 {
-    let on = |bit: u8| (c >> bit & 1) as i32 * 170 + (c >> 3 & 1) as i32 * 85;
-    (on(2) * 3 + on(1) * 6 + on(0)) / 10
 }
 
 /// Zemine göre koyu ya da parlak eş; zeminden seçilmeyen renk yerine temanın yazı rengi.

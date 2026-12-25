@@ -1,24 +1,24 @@
 $TX+CX,"Ders 2: Değişkenler"$
 
-Değişken, içinde bir değer duran adlı bir kutudur. Kutuyu açarken türünü söylersin. $FG,4$I64$FG$ tam sayı demektir:
+Değişken, içinde bir değer duran adlı bir kutudur. Kutuyu açarken türünü söylersin. $FG,19$I64$FG$ tam sayı demektir:
 $HL,1$  I64 elma = 3;
   "%d elmam var.\n", elma;$HL,0$
-Kutudaki değeri değiştirebilirsin. Buradaki $FG,4$=$FG$ "eşittir" değil, "içine koy" demektir:
+Kutudaki değeri değiştirebilirsin. Buradaki $FG,19$=$FG$ "eşittir" değil, "içine koy" demektir:
 $HL,1$  I64 para = 10;
   para = para + 5;
   para -= 3;          // para = para - 3 ile aynı
   "%d lira\n", para;$HL,0$
-$FG,4$//$FG$ işaretinden sonrası nottur. Bilgisayar onu okumaz.
+$FG,19$//$FG$ işaretinden sonrası nottur. Bilgisayar onu okumaz.
 
-Başka türler: $FG,4$F64$FG$ küsuratlı sayı, $FG,4$U8 *$FG$ yazı. Yazıyı yazdırırken $FG,4$%s$FG$ kullanılır. $FG,4$GetS$FG$ klavyeden bir satır okur:
+Başka türler: $FG,19$F64$FG$ küsuratlı sayı, $FG,19$U8 *$FG$ yazı. Yazıyı yazdırırken $FG,19$%s$FG$ kullanılır. $FG,19$GetS$FG$ klavyeden bir satır okur:
 $HL,1$  "Adın ne? ";
   U8 *ad = GetS;
   "Merhaba %s!\n", ad;$HL,0$
 
 $BT,"Çalıştır",LM="#include \"/Demo/Ders/Ders2.HC\";"$  $LK,"Kodu aç",A="FA:/Demo/Ders/Ders2.HC"$
 
-$FG,5$Alıştırma$FG$
-1. $FG,4$en$FG$ ve $FG,4$boy$FG$ adlı iki değişken aç. Dikdörtgenin alanını yazdır.
+$FG,18$Alıştırma$FG$
+1. $FG,19$en$FG$ ve $FG,19$boy$FG$ adlı iki değişken aç. Dikdörtgenin alanını yazdır.
 2. Programa bir soru daha ekle: en sevdiğin rengi sorsun.
 $TR,"Bir çözüm"$
 $ID,2$

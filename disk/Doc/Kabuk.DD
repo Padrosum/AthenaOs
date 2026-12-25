@@ -2,10 +2,10 @@ $TX+CX,"Kabuk ve dosyalar"$
 
 Kabuk, komut yazdığın yerdir. Komutlar HolyP işlevleridir: her satır derlenip çalışır. Parametresi olmayan ya da hepsi isteğe bağlı olan işlev parantezsiz çağrılır. Tanımladığın değişken ve işlevler kabukta kalır.
 
-Parantez ya da süslü parantez açık kalırsa $FG,4$..$FG$ istemi çıkar; yazmayı sürdür.
+Parantez ya da süslü parantez açık kalırsa $FG,19$..$FG$ istemi çıkar; yazmayı sürdür.
 
-$FG,5$Tuşlar$FG$
-Tek başına yazılan $FG,4$help$FG$, $FG,4$clear$FG$, $FG,4$shutdown$FG$ ve $FG,4$exit$FG$ küçük harfle ve noktalı virgülsüz de anlaşılır. $FG,4$exit$FG$ pencereyi kapatır.
+$FG,18$Tuşlar$FG$
+Tek başına yazılan $FG,19$help$FG$, $FG,19$clear$FG$, $FG,19$shutdown$FG$ ve $FG,19$exit$FG$ küçük harfle ve noktalı virgülsüz de anlaşılır. $FG,19$exit$FG$ pencereyi kapatır.
 
   Yukarı, aşağı ok   önceki komutlar
   Sol, sağ, Home, End, Delete   satırı düzenle
@@ -17,7 +17,7 @@ Tek başına yazılan $FG,4$help$FG$, $FG,4$clear$FG$, $FG,4$shutdown$FG$ ve $FG
 
 Fareyle sol düğmeyi sürükleyerek uçbirimden metin seçilir; üst ya da alt kenara çekmek ekranı kaydırır, düz tıklama seçimi siler. Pano editörle ortaktır.
 
-$FG,5$Pencereler$FG$ $AN,"pencere"$
+$FG,18$Pencereler$FG$ $AN,"pencere"$
 Her pencerenin kendi HolyP oturumu, yazısı, geçmişi ve çizimi vardır. Biri takılsa da ötekiler çalışır. En çok 8 pencere açılır. İkinci pencere açılınca ekran ikiye bölünür.
 
   Ctrl+Alt+T         yeni uçbirim
@@ -26,74 +26,77 @@ Her pencerenin kendi HolyP oturumu, yazısı, geçmişi ve çizimi vardır. Biri
   Ctrl+Alt+X         pencereyi kapat
   Ctrl+Alt+C         yalnız öndeki pencerenin programını kes
 
-Fareyle: tıkladığın pencere öne gelir. Başlığından tutup taşırsın. Yan ve alt kenardan boyunu değiştirirsin. $FG,4$[X]$FG$ kapatır. Kaydedilmemiş editör kapanmadan önce sorar.
+Fareyle: tıkladığın pencere öne gelir. Başlığından tutup taşırsın. Yan ve alt kenardan boyunu değiştirirsin. $FG,19$[X]$FG$ kapatır. Kaydedilmemiş editör kapanmadan önce sorar.
 
-$FG,4$Spawn(komut, ad)$FG$ yeni uçbirim açar, komutu orada çalıştırır ve pencerenin numarasını verir. İkisi de yazılmayabilir. (Bunu $FG,4$WinOpen$FG$ ile yapar.) $FG,4$TaskRep;$FG$ pencereleri listeler. $FG,4$Kill(no)$FG$ o numaralı pencereyi kapatır.
+$FG,19$Spawn(komut, ad)$FG$ yeni uçbirim açar, komutu orada çalıştırır ve pencerenin numarasını verir. İkisi de yazılmayabilir. (Bunu $FG,19$WinOpen$FG$ ile yapar.) $FG,19$TaskRep;$FG$ pencereleri listeler. $FG,19$Kill(no)$FG$ o numaralı pencereyi kapatır.
 $HL,1$  I64 no = Spawn("\"Selam\\n\";", "Deneme");
   Sleep(1500);
   TaskRep;
   Kill(no);
   WinMax(1);$HL,0$
-$FG,4$WinTitle(ad)$FG$ kendi pencerenin başlığını değiştirir. $FG,4$WinMax(1)$FG$ tam pencere yapar, $FG,4$WinMax(0)$FG$ küçültür. $FG,4$WinW$FG$, $FG,4$WinH$FG$ çizilebilen alanı nokta olarak verir.
+$FG,19$WinTitle(ad)$FG$ kendi pencerenin başlığını değiştirir. $FG,19$WinMax(1)$FG$ tam pencere yapar, $FG,19$WinMax(0)$FG$ küçültür. $FG,19$WinW$FG$, $FG,19$WinH$FG$ çizilebilen alanı nokta olarak verir.
 $HL,1$  WinTitle("Oyunum");
   WinMax(0);
   "%d x %d\n", WinW, WinH;
   WinMax(1);
   WinTitle("Uçbirim");$HL,0$
-Ses bütün pencerelerde ortaktır. $FG,4$Ctrl+Alt+C$FG$ ve pencere kapatma yalnız o pencerenin başlattığı sesi keser.
+Ses bütün pencerelerde ortaktır. $FG,19$Ctrl+Alt+C$FG$ ve pencere kapatma yalnız o pencerenin başlattığı sesi keser.
 
-$FG,5$Ekran ve sistem$FG$
-$FG,4$Help;$FG$ başlangıç sayfasını açar. $FG,4$HelpText;$FG$ kısa yardımı yazı olarak gösterir. $FG,4$DocOpen(dosya)$FG$ herhangi bir belgeyi ya da metni böyle bir pencerede açar. $FG,4$Ver;$FG$ sürümü yazar.
+$FG,18$Ekran ve sistem$FG$
+$FG,19$Help;$FG$ başlangıç sayfasını açar. $FG,19$HelpText;$FG$ kısa yardımı yazı olarak gösterir. $FG,19$DocOpen(dosya)$FG$ herhangi bir belgeyi ya da metni böyle bir pencerede açar. $FG,19$Ver;$FG$ sürümü yazar.
 $HL,1$  Ver;$HL,0$
-$FG,4$Clear;$FG$ ya da $FG,4$Cls;$FG$ ekranı ve çizimleri siler.
+$FG,19$Clear;$FG$ ya da $FG,19$Cls;$FG$ ekranı ve çizimleri siler.
 $HL,1$  Clear;
   Cls;$HL,0$
-$FG,4$Color(yazı, zemin)$FG$ iki farklı renk ister (0-15).
+$FG,19$Color(yazı, zemin)$FG$ iki farklı renk ister: 0-15 sabit renkler, 16-22 tema renkleri.
 $HL,1$  Color(14, 1);      // lacivert üstüne sarı
-  Color(1, 15);      // eski hâli$HL,0$
-$FG,4$History;$FG$ yazdığın komutları listeler.
+  Color(16, 17);     // temaya dön$HL,0$
+$FG,19$Ayarlar;$FG$ renk temasını, klavyeyi ve sesi değiştiren pencereyi açar; üst çubuktaki $FG,19$Ayarlar$FG$ düğmesi de aynı işi görür. Seçimler /Home/Ayarlar.txt dosyasında saklanır. Programdan: $FG,19$CfgGet(ad)$FG$ okur, $FG,19$CfgSet(ad, değer)$FG$ değiştirir ve saklar. Adlar: "tema" (0 bordo, 1 gece bordosu, 2 TempleOS mavisi), "klavye" (0 Türkçe, 1 ABD), "ses" (0 kapalı, 1 açık).
+$HL,1$  Ayarlar;
+  "Tema: %d\n", CfgGet("tema");$HL,0$
+$FG,19$History;$FG$ yazdığın komutları listeler.
 $HL,1$  History;$HL,0$
-$FG,4$KbdUS(1);$FG$ ABD klavyesine, $FG,4$KbdUS(0);$FG$ Türkçe Q'ya geçer.
+$FG,19$KbdUS(1);$FG$ ABD klavyesine, $FG,19$KbdUS(0);$FG$ Türkçe Q'ya geçer; saklanmaz, kalıcısı Ayarlar'dadır.
 $HL,1$  KbdUS(1);
   KbdUS(0);$HL,0$
-$FG,4$Date;$FG$ tarihi ve saati yazar. $FG,4$Uptime;$FG$ açık kalma süresini. $FG,4$Ticks$FG$ açılıştan beri geçen milisaniyedir.
+$FG,19$Date;$FG$ tarihi ve saati yazar. $FG,19$Uptime;$FG$ açık kalma süresini. $FG,19$Ticks$FG$ açılıştan beri geçen milisaniyedir.
 $HL,1$  Date;
   Uptime;
   I64 basi = Ticks;
   Sleep(100);
   "%d ms geçti\n", Ticks - basi;$HL,0$
-$FG,4$Mem;$FG$ bellek durumunu gösterir. $FG,4$MemUsed$FG$, $FG,4$MemTotal$FG$ ve $FG,4$DskUsed$FG$ aynı sayıları bayt olarak verir.
+$FG,19$Mem;$FG$ bellek durumunu gösterir. $FG,19$MemUsed$FG$, $FG,19$MemTotal$FG$ ve $FG,19$DskUsed$FG$ aynı sayıları bayt olarak verir.
 $HL,1$  Mem;
   "%d / %d bayt, RAM disk %d\n", MemUsed, MemTotal, DskUsed;$HL,0$
-$FG,4$Reboot;$FG$ yeniden başlatır. $FG,4$ShutDown;$FG$ kapatır. İkisi de önce /Home'u diske yazar. Editörde kaydedilmemiş metin varsa bir kez uyarır; yine istiyorsan komutu yinele.
+$FG,19$Reboot;$FG$ yeniden başlatır. $FG,19$ShutDown;$FG$ kapatır. İkisi de önce /Home'u diske yazar. Editörde kaydedilmemiş metin varsa bir kez uyarır; yine istiyorsan komutu yinele.
 
-$FG,5$Dosyalar$FG$ $AN,"dosya"$
-Yollar $FG,4$/$FG$ ile başlar. Açılışta her şey bellektedir. Yalnız $LK,"/Home",A="FI:/Doc/Home.DD"$ kalıcı olabilir.
+$FG,18$Dosyalar$FG$ $AN,"dosya"$
+Yollar $FG,19$/$FG$ ile başlar. Açılışta her şey bellektedir. Yalnız $LK,"/Home",A="FI:/Doc/Home.DD"$ kalıcı olabilir.
 
-$FG,4$Ls(yol)$FG$ klasörü, $FG,4$Tree(yol)$FG$ alt klasörlerle birlikte listeler. Yol verilmezse "/" alınır.
+$FG,19$Ls(yol)$FG$ klasörü, $FG,19$Tree(yol)$FG$ alt klasörlerle birlikte listeler. Yol verilmezse "/" alınır.
 $HL,1$  Ls("/Demo");
   Tree("/Demo");$HL,0$
-$FG,4$Find(kalıp)$FG$ her klasörde arar. $FG,4$*$FG$ "herhangi bir şey" demektir.
+$FG,19$Find(kalıp)$FG$ her klasörde arar. $FG,19$*$FG$ "herhangi bir şey" demektir.
 $HL,1$  Find("*.DD");$HL,0$
-$FG,4$Type(dosya)$FG$ içeriği yazar. $FG,4$Hex(dosya)$FG$ ilk 256 baytı onaltılık gösterir.
+$FG,19$Type(dosya)$FG$ içeriği yazar. $FG,19$Hex(dosya)$FG$ ilk 256 baytı onaltılık gösterir.
 $HL,1$  Type("/Demo/Fib.HC");
   Hex("/Demo/Fib.HC");$HL,0$
-$FG,4$Write(dosya, yazı)$FG$ dosyayı baştan yazar. $FG,4$Append$FG$ sonuna ekler.
+$FG,19$Write(dosya, yazı)$FG$ dosyayı baştan yazar. $FG,19$Append$FG$ sonuna ekler.
 $HL,1$  Write("/Home/not.txt", "bir\n");
   Append("/Home/not.txt", "iki\n");
   Type("/Home/not.txt");$HL,0$
-$FG,4$Cp(kaynak, hedef)$FG$ kopyalar, $FG,4$Mv$FG$ taşır ya da adını değiştirir, $FG,4$Rm(dosya)$FG$ siler. Silinen dosya geri gelmez.
+$FG,19$Cp(kaynak, hedef)$FG$ kopyalar, $FG,19$Mv$FG$ taşır ya da adını değiştirir, $FG,19$Rm(dosya)$FG$ siler. Silinen dosya geri gelmez.
 $HL,1$  Write("/Home/a.txt", "deneme");
   Cp("/Home/a.txt", "/Home/b.txt");
   Mv("/Home/b.txt", "/Home/c.txt");
   Rm("/Home/a.txt");
   Rm("/Home/c.txt");$HL,0$
-Bir programı çalıştırmak için $FG,4$#include$FG$ yaz:
+Bir programı çalıştırmak için $FG,19$#include$FG$ yaz:
 $HL,1$  #include "/Demo/Fib.HC"$HL,0$
 
 $TR,"Programların içinden dosya işlemleri"$
 $ID,2$
-$FG,4$MkDir$FG$ klasör açar, $FG,4$IsDir$FG$ klasör mü diye sorar, $FG,4$RmDir$FG$ boş klasörü siler. $FG,4$FileWrite(dosya, veri, bayt)$FG$, $FG,4$FileRead(dosya)$FG$, $FG,4$FileSize(dosya)$FG$ ve $FG,4$FileExists(dosya)$FG$ dosyayla çalışır.
+$FG,19$MkDir$FG$ klasör açar, $FG,19$IsDir$FG$ klasör mü diye sorar, $FG,19$RmDir$FG$ boş klasörü siler. $FG,19$FileWrite(dosya, veri, bayt)$FG$, $FG,19$FileRead(dosya)$FG$, $FG,19$FileSize(dosya)$FG$ ve $FG,19$FileExists(dosya)$FG$ dosyayla çalışır.
 $HL,1$MkDir("/Home/Deneme");
 "%d\n", IsDir("/Home/Deneme");
 FileWrite("/Home/Deneme/x.txt", "selam", 5);

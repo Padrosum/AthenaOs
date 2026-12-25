@@ -1,10 +1,10 @@
 $TX+CX,"Editör"$
 
-$FG,4$Ed(dosya)$FG$ editörü kendi penceresinde açar. Kabuk beklemez, istem hemen geri gelir. Klasörsüz ad /Home'da aranır. Ad vermezsen $FG,4$/Home/Adsiz.HC$FG$ açılır. Dosya yoksa ilk kayıtta oluşur. Açık bir dosyayı yeniden açarsan onun penceresi öne gelir.
+$FG,19$Ed(dosya)$FG$ editörü kendi penceresinde açar. Kabuk beklemez, istem hemen geri gelir. Klasörsüz ad /Home'da aranır. Ad vermezsen $FG,19$/Home/Adsiz.HC$FG$ açılır. Dosya yoksa ilk kayıtta oluşur. Açık bir dosyayı yeniden açarsan onun penceresi öne gelir.
 $HL,1$  Ed("/Home/Oyun.HC");$HL,0$
-$FG,4$Ed$FG$ bunu $FG,4$EdOpen(dosya)$FG$ ile yapar; sen $FG,4$Ed$FG$ kullan.
+$FG,19$Ed$FG$ bunu $FG,19$EdOpen(dosya)$FG$ ile yapar; sen $FG,19$Ed$FG$ kullan.
 
-$FG,5$Tuşlar$FG$
+$FG,18$Tuşlar$FG$
   F5                 kaydet ve çalıştır
   Ctrl+S             kaydet
   Esc                editörü kapat
@@ -22,9 +22,9 @@ $FG,5$Tuşlar$FG$
 
 Fareyle tıklayınca imleç oraya gider. Basılı tutup sürükleyince metin seçilir.
 
-Kaydetmeden çıkarsan sorar: $FG,4$K$FG$ kaydet, $FG,4$A$FG$ at ve çık, $FG,4$V$FG$ vazgeç.
+Kaydetmeden çıkarsan sorar: $FG,19$K$FG$ kaydet, $FG,19$A$FG$ at ve çık, $FG,19$V$FG$ vazgeç.
 
-$FG,5$F5 ile çalıştırma$FG$
+$FG,18$F5 ile çalıştırma$FG$
 F5 dosyayı kaydeder ve programı ayrı bir pencerede çalıştırır. Editör o sırada da kullanılabilir. Yeniden F5'e basarsan aynı pencere kullanılır; süren program kesilir. Program bitince bir tuşa bas, pencere kapanır ve editöre dönersin. Hata olursa imleç hatalı yere gider ve alt satırda açıklaması yazar.
 
 F5 her seferinde temiz bir oturum açar. Programın, kabukta tanımladıklarını görmez; tanımladıkları da kabuğa geçmez.

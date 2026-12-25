@@ -1,8 +1,8 @@
 $TX+CX,"Ders 7: Çizim"$
 
-Çizim alanı en çok 640 nokta eninde, 480 nokta boyundadır. Bir noktayı iki sayı anlatır: $FG,4$x$FG$ soldan uzaklık, $FG,4$y$FG$ yukarıdan uzaklık. (0,0) sol üst köşedir. y aşağı doğru büyür.
+Çizim alanı en çok 640 nokta eninde, 480 nokta boyundadır. Bir noktayı iki sayı anlatır: $FG,19$x$FG$ soldan uzaklık, $FG,19$y$FG$ yukarıdan uzaklık. (0,0) sol üst köşedir. y aşağı doğru büyür.
 
-Programın penceresi tam ekransa (0,0) ekranın köşesidir. Küçük pencerede (0,0) pencerenin içinin köşesidir ve yalnız sol üstten sığan kadarı görünür. $FG,4$Ctrl+Alt+F$FG$ pencereyi tam yapar.
+Programın penceresi tam ekransa (0,0) ekranın köşesidir. Küçük pencerede (0,0) pencerenin içinin köşesidir ve yalnız sol üstten sığan kadarı görünür. $FG,19$Ctrl+Alt+F$FG$ pencereyi tam yapar.
 
 Renkler 0 ile 15 arasında sayıdır:
   0 siyah      1 mavi        2 yeşil       3 camgöbeği
@@ -21,13 +21,13 @@ $HL,1$  GrLine(0, 100, 200, 160, 2);     // çizgi: baş, son, renk
   GrPrint(60, 260, "Çizim!", 1);  // yazı
   Sleep(1500);
   GrCls;$HL,0$
-Çizim, yazıların üstünde durur. Silmek için $FG,4$GrCls$FG$ yaz.
+Çizim, yazıların üstünde durur. Silmek için $FG,19$GrCls$FG$ yaz.
 
-Aşağıdaki program bir ev çizer. $FG,4$KeyGet$FG$ bir tuşa basılmasını bekler.
+Aşağıdaki program bir ev çizer. $FG,19$KeyGet$FG$ bir tuşa basılmasını bekler.
 
 $BT,"Çalıştır",LM="#include \"/Demo/Ders/Ders7.HC\";"$  $LK,"Kodu aç",A="FA:/Demo/Ders/Ders7.HC"$
 
-$FG,5$Alıştırma$FG$
+$FG,18$Alıştırma$FG$
 1. Eve bir pencere ekle.
 2. Döngüyle yan yana beş ağaç çiz.
 $TR,"Ağaçlar için bir çözüm"$

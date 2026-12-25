@@ -4,18 +4,18 @@ Hazır efektler adıyla çağrılır:
 $HL,1$  Beep;  Sleep(300);
   Coin;  Sleep(400);
   Boom;$HL,0$
-Ötekiler: $FG,4$Jump$FG$, $FG,4$Laser$FG$, $FG,4$Error$FG$.
+Ötekiler: $FG,19$Jump$FG$, $FG,19$Laser$FG$, $FG,19$Error$FG$.
 
-Kendi efektini $FG,4$Sweep$FG$ ile yaparsın: başlangıç sesi, bitiş sesi, süre. Ses yüksekliği hertz ile ölçülür. Büyük sayı ince sestir.
+Kendi efektini $FG,19$Sweep$FG$ ile yaparsın: başlangıç sesi, bitiş sesi, süre. Ses yüksekliği hertz ile ölçülür. Büyük sayı ince sestir.
 $HL,1$  Sweep(300, 1200, 400);    // yükselen düdük$HL,0$
-Müzik için $FG,4$Play$FG$ kullanılır. Notalar harfle yazılır: C do, D re, E mi, F fa, G sol, A la, B si. $FG,4$q$FG$ dörtlük, $FG,4$h$FG$ ikilik, $FG,4$4$FG$ dördüncü oktav.
+Müzik için $FG,19$Play$FG$ kullanılır. Notalar harfle yazılır: C do, D re, E mi, F fa, G sol, A la, B si. $FG,19$q$FG$ dörtlük, $FG,19$h$FG$ ikilik, $FG,19$4$FG$ dördüncü oktav.
 $HL,1$  Play("4qCDEFGAB5C");
   PlayWait;                 // bitmesini bekle$HL,0$
 Müzik arkada çalar: program beklemeden devam eder. Bu yüzden oyunlarda çok işe yarar.
 
 $BT,"Çalıştır",LM="#include \"/Demo/Ders/Ders9.HC\";"$  $LK,"Kodu aç",A="FA:/Demo/Ders/Ders9.HC"$
 
-$FG,5$Alıştırma$FG$
+$FG,18$Alıştırma$FG$
 1. Kendi ezgini yaz.
 2. Yukarıdan aşağı inen bir ses yap.
 $TR,"Bir çözüm"$

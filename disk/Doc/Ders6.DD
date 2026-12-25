@@ -15,7 +15,7 @@ $HL,1$  I64 kare[10], i;
   "\n";$HL,0$
 Olmayan bir kutuya, örneğin 3 kutuluk dizide 3 numaraya, yazma. Program yanlış çalışır ya da hata verir.
 
-Yazı da bir dizidir: harflerin sayıları art arda durur, sonunda 0 vardır. $FG,4$StrLen$FG$ uzunluğu verir. Türkçe harfler (ç, ğ, ş...) iki yer tutar.
+Yazı da bir dizidir: harflerin sayıları art arda durur, sonunda 0 vardır. $FG,19$StrLen$FG$ uzunluğu verir. Türkçe harfler (ç, ğ, ş...) iki yer tutar.
 $HL,1$  U8 *soz = "kedi";
   "%d harf, ilki %c\n", StrLen(soz), soz[0];
   if (!StrCmp(soz, "kedi"))    // 0: iki yazı aynı
@@ -25,14 +25,14 @@ $HL,1$  U8 *ad[2];
   ad[0] = "Ada";
   ad[1] = "Deniz";
   "Merhaba %s\n", ad[1];$HL,0$
-$FG,4$StrPrint$FG$ ekrana yazmak yerine yeni bir yazı üretir. İşin bitince $FG,4$Free$FG$ ile geri ver:
+$FG,19$StrPrint$FG$ ekrana yazmak yerine yeni bir yazı üretir. İşin bitince $FG,19$Free$FG$ ile geri ver:
 $HL,1$  U8 *s = StrPrint("Puan: %d", 42);
   "%s\n", s;
   Free(s);$HL,0$
 
 $BT,"Çalıştır",LM="#include \"/Demo/Ders/Ders6.HC\";"$  $LK,"Kodu aç",A="FA:/Demo/Ders/Ders6.HC"$
 
-$FG,5$Alıştırma$FG$
+$FG,18$Alıştırma$FG$
 5 sayılık bir dizi doldur ve en büyüğünü bul.
 $TR,"Bir çözüm"$
 $ID,2$

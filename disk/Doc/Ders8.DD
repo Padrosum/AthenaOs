@@ -9,11 +9,11 @@ $HL,1$  I64 x;
     Sleep(16);                    // saniyede yaklaşık 60 kare
   }
   GrCls;$HL,0$
-$FG,4$GrFlip$FG$ hazırladığın resmi tek seferde gösterir, böylece ekran titremez.
+$FG,19$GrFlip$FG$ hazırladığın resmi tek seferde gösterir, böylece ekran titremez.
 
 Klavyeyi iki yoldan sorabilirsin:
-- $FG,4$KeyScan$FG$ bekleyen tuşu verir, tuş yoksa 0. Beklemez. Esc 27'dir.
-- $FG,4$KeyDown(n)$FG$ tuş şu an basılı mı diye sorar. Sol ok 203, sağ ok 205, yukarı 200, aşağı 208, boşluk 57.
+- $FG,19$KeyScan$FG$ bekleyen tuşu verir, tuş yoksa 0. Beklemez. Esc 27'dir.
+- $FG,19$KeyDown(n)$FG$ tuş şu an basılı mı diye sorar. Sol ok 203, sağ ok 205, yukarı 200, aşağı 208, boşluk 57.
 
 Oyunun kalbi şu döngüdür:
 $HL,1$  while (KeyScan != 27) {         // Esc'e basılmadıkça
@@ -28,8 +28,8 @@ $HL,1$  while (KeyScan != 27) {         // Esc'e basılmadıkça
 
 $BT,"Çalıştır",LM="#include \"/Demo/Ders/Ders8.HC\";"$  $LK,"Kodu aç",A="FA:/Demo/Ders/Ders8.HC"$
 
-$FG,5$Alıştırma$FG$
+$FG,18$Alıştırma$FG$
 1. Kareyi daha hızlı yap.
-2. Kare kenardan çıkınca öbür kenardan girsin. İpucu: $FG,4$if (x > 288) x = 0;$FG$
+2. Kare kenardan çıkınca öbür kenardan girsin. İpucu: $FG,19$if (x > 288) x = 0;$FG$
 
 $LK,"Sonraki: Ses",A="FI:/Doc/Ders9.DD"$  $LK,"Önceki",A="FI:/Doc/Ders7.DD"$

@@ -1,41 +1,41 @@
 $TX+CX,"Çizim, klavye ve fare"$
 
-Her pencerenin 640x480 noktalık kendi çizim katmanı vardır. (0,0) sol üst köşedir. Renkler 0-15 arasıdır; bunların dışındaki bir renk (örneğin -1) o noktadaki çizimi siler. Çizim, yazıların üstünde ayrı bir katmandadır.
+Her pencerenin 640x480 noktalık kendi çizim katmanı vardır. (0,0) sol üst köşedir. Renkler 0-15 arasıdır; 16-22 temanın renkleridir (yazı, zemin, başlık, vurgu, bağlantı, çubuk yazısı, çubuk). Bunların dışındaki bir renk (örneğin -1) o noktadaki çizimi siler. Çizim, yazıların üstünde ayrı bir katmandadır.
 
 Renkler: 0 siyah, 1 mavi, 2 yeşil, 3 camgöbeği, 4 kırmızı, 5 mor, 6 kahverengi, 7 açık gri, 8 koyu gri, 9-13 sırasıyla açık mavi, yeşil, camgöbeği, kırmızı, pembe, 14 sarı, 15 beyaz.
 
-$FG,5$Pencerede çizim$FG$
-Tam pencerede (0,0) ekranın köşesidir ve 640x480'in hepsi görünür. Küçük pencerede (0,0) çerçevenin içinden başlar. Yalnız katmanın sol üstünden sığan kadarı görünür. Tamamını görmek için pencereyi $FG,4$Ctrl+Alt+F$FG$ ile ya da programdan $FG,4$WinMax(1);$FG$ ile tam yap. $FG,4$WinW$FG$ ve $FG,4$WinH$FG$ görünen alanın enini ve boyunu verir.
+$FG,18$Pencerede çizim$FG$
+Tam pencerede (0,0) ekranın köşesidir ve 640x480'in hepsi görünür. Küçük pencerede (0,0) çerçevenin içinden başlar. Yalnız katmanın sol üstünden sığan kadarı görünür. Tamamını görmek için pencereyi $FG,19$Ctrl+Alt+F$FG$ ile ya da programdan $FG,19$WinMax(1);$FG$ ile tam yap. $FG,19$WinW$FG$ ve $FG,19$WinH$FG$ görünen alanın enini ve boyunu verir.
 $HL,1$  "%d x %d nokta\n", WinW, WinH;$HL,0$
 
-$FG,5$Çizim$FG$
-$FG,4$GrPlot(x, y, renk)$FG$ tek nokta. $FG,4$GrLine(x1, y1, x2, y2, renk)$FG$ çizgi.
+$FG,18$Çizim$FG$
+$FG,19$GrPlot(x, y, renk)$FG$ tek nokta. $FG,19$GrLine(x1, y1, x2, y2, renk)$FG$ çizgi.
 $HL,1$  GrPlot(100, 100, 4);
   GrLine(0, 16, 639, 479, 2);$HL,0$
-$FG,4$GrRect(x, y, en, boy, renk)$FG$ dolu dikdörtgen. $FG,4$GrCircle(x, y, r, renk)$FG$ içi boş çember. $FG,4$GrFill(x, y, renk)$FG$ o noktayla aynı renkteki bitişik alanı boyar.
+$FG,19$GrRect(x, y, en, boy, renk)$FG$ dolu dikdörtgen. $FG,19$GrCircle(x, y, r, renk)$FG$ içi boş çember. $FG,19$GrFill(x, y, renk)$FG$ o noktayla aynı renkteki bitişik alanı boyar.
 $HL,1$  GrRect(50, 50, 80, 40, 1);
   GrCircle(200, 200, 50, 4);
   GrFill(200, 200, 14);$HL,0$
-$FG,4$GrPrint(x, y, yazı, renk)$FG$ yazı çizer. Biçim almaz; sayı için $FG,4$StrPrint$FG$ kullan.
+$FG,19$GrPrint(x, y, yazı, renk)$FG$ yazı çizer. Biçim almaz; sayı için $FG,19$StrPrint$FG$ kullan.
 $HL,1$  U8 *s = StrPrint("Puan %d", 10);
   GrPrint(8, 24, s, 1);
   Free(s);$HL,0$
-$FG,4$GrPeek(x, y)$FG$ noktanın rengini verir; çizim yoksa ya da ekran dışıysa -1.
+$FG,19$GrPeek(x, y)$FG$ noktanın rengini verir; çizim yoksa ya da ekran dışıysa -1.
 $HL,1$  GrPlot(10, 30, 5);
   "%d %d\n", GrPeek(10, 30), GrPeek(-1, 0);$HL,0$
-$FG,4$GrScroll(dx, dy)$FG$ tüm çizimi kaydırır.
+$FG,19$GrScroll(dx, dy)$FG$ tüm çizimi kaydırır.
 $HL,1$  GrRect(100, 100, 20, 20, 2);
   GrScroll(50, 0);$HL,0$
-$FG,4$GrCls;$FG$ çizimleri siler; yazılar kalır.
+$FG,19$GrCls;$FG$ çizimleri siler; yazılar kalır.
 $HL,1$  GrCls;$HL,0$
-$FG,4$GrFlip;$FG$ resmi ekrana basar. Onu kullanan program bitene kadar ekran yalnız $FG,4$GrFlip$FG$ çağrıldığında yenilenir.
+$FG,19$GrFlip;$FG$ resmi ekrana basar. Onu kullanan program bitene kadar ekran yalnız $FG,19$GrFlip$FG$ çağrıldığında yenilenir.
 $HL,1$  GrRect(20, 20, 40, 40, 4);
   GrFlip;
   Sleep(500);
   GrCls;$HL,0$
 
-$FG,5$Sprite$FG$
-$FG,4$GrSprite(x, y, en, boy, noktalar, ayna)$FG$ küçük bir resmi çizer. $FG,4$noktalar$FG$ en × boy baytlık dizidir; her bayt bir renktir, 255 saydamdır. $FG,4$ayna$FG$: 0 düz, 1 yatay, 2 dikey, 3 ikisi.
+$FG,18$Sprite$FG$
+$FG,19$GrSprite(x, y, en, boy, noktalar, ayna)$FG$ küçük bir resmi çizer. $FG,19$noktalar$FG$ en × boy baytlık dizidir; her bayt bir renktir, 255 saydamdır. $FG,19$ayna$FG$: 0 düz, 1 yatay, 2 dikey, 3 ikisi.
 $HL,1$  U8 r[4];
   r[0] = 4;   r[1] = 14;
   r[2] = 255; r[3] = 2;
@@ -45,18 +45,18 @@ $HL,1$  U8 r[4];
   GrCls;$HL,0$
 Daha büyük örnek: $BT,"Balıklar",LM="#include \"/Demo/Sprite.HC\";"$  $LK,"kodu",A="FA:/Demo/Sprite.HC"$
 
-$FG,5$Klavye$FG$
+$FG,18$Klavye$FG$
 Tuşlar ve fare düğmeleri yalnız odaktaki, yani en öndeki pencereye gider.
-$FG,4$KeyGet$FG$ tuş bekler. $FG,4$KeyScan$FG$ beklemez, tuş yoksa 0 verir. İkisi de harfin kodunu verir.
+$FG,19$KeyGet$FG$ tuş bekler. $FG,19$KeyScan$FG$ beklemez, tuş yoksa 0 verir. İkisi de harfin kodunu verir.
 $HL,1$  "Bir tuşa bas\n";
   I64 k = KeyGet;
   "Kod: %d\n", k & 0x1FFFFF;
   "Bekleyen tuş: %d\n", KeyScan;$HL,0$
-Shift, Ctrl ve Alt koda bit olarak eklenir; $FG,4$k & 0x1FFFFF$FG$ onları atar. Özel tuşlar: yukarı 0x1F0048, aşağı 0x1F0050, sol 0x1F004B, sağ 0x1F004D, Home 0x1F0047, End 0x1F004F, PgUp 0x1F0049, PgDn 0x1F0051, Delete 0x1F0053. Enter 10, Esc 27.
+Shift, Ctrl ve Alt koda bit olarak eklenir; $FG,19$k & 0x1FFFFF$FG$ onları atar. Özel tuşlar: yukarı 0x1F0048, aşağı 0x1F0050, sol 0x1F004B, sağ 0x1F004D, Home 0x1F0047, End 0x1F004F, PgUp 0x1F0049, PgDn 0x1F0051, Delete 0x1F0053. Enter 10, Esc 27.
 
-$FG,4$KeyDown(n)$FG$ tuş basılı mı diye sorar. $FG,4$n$FG$ klavyenin tarama numarasıdır: Esc 1, W 17, A 30, S 31, D 32, boşluk 57, yukarı 200, sol 203, sağ 205, aşağı 208.
+$FG,19$KeyDown(n)$FG$ tuş basılı mı diye sorar. $FG,19$n$FG$ klavyenin tarama numarasıdır: Esc 1, W 17, A 30, S 31, D 32, boşluk 57, yukarı 200, sol 203, sağ 205, aşağı 208.
 $HL,1$  "%d\n", KeyDown(57);$HL,0$
-$FG,4$KeyEvent$FG$ basma ve bırakmaları sırayla verir: tarama numarası, bırakmada 256 fazlası, olay yoksa 0.
+$FG,19$KeyEvent$FG$ basma ve bırakmaları sırayla verir: tarama numarası, bırakmada 256 fazlası, olay yoksa 0.
 $HL,1$  I64 o;
   while (KeyEvent) {}      // eskileri at
   "İki saniye içinde tuşlara bas\n";
@@ -68,10 +68,10 @@ $HL,1$  I64 o;
       "basıldı %d\n", o;
   }
   while (KeyScan) {}$HL,0$
-KeyDown kullanan bir oyun bitince bekleyen tuşları at: $FG,4$while (KeyScan) {}$FG$
+KeyDown kullanan bir oyun bitince bekleyen tuşları at: $FG,19$while (KeyScan) {}$FG$
 
-$FG,5$Fare$FG$
-$FG,4$MsX$FG$, $FG,4$MsY$FG$ farenin yeridir; çizimle aynı (0,0) noktasından ölçülür. $FG,4$MsBtn$FG$ basılı düğmeleri verir: 1 sol, 2 sağ, 4 orta.
+$FG,18$Fare$FG$
+$FG,19$MsX$FG$, $FG,19$MsY$FG$ farenin yeridir; çizimle aynı (0,0) noktasından ölçülür. $FG,19$MsBtn$FG$ basılı düğmeleri verir: 1 sol, 2 sağ, 4 orta.
 $HL,1$  "x=%d y=%d düğme=%d\n", MsX, MsY, MsBtn;$HL,0$
 Fareyle resim: sol düğmeyle çiz, bir tuşla çık.
 $HL,1$  while (KeyScan) {}
