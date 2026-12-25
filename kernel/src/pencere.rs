@@ -63,7 +63,7 @@ pub struct View {
     pub cursor: Option<(usize, usize)>,
 }
 
-/// F5 ile açılan pencere için iş, editör için sonuç.
+/// F5 ile çalışan programın sonucu.
 pub type Outcome = Result<(), holyp::Error>;
 
 pub struct Win {
@@ -252,7 +252,8 @@ impl Win {
         usize::try_from(ix).ok().and_then(|i| self.down.get(i)).is_some_and(|d| *d)
     }
 
-    fn hit(&self, x: usize, y: usize) -> Part {
+    /// `alone`: başka pencere yok. Tek ve tam pencerenin çerçevesinde [X] yoktur.
+    fn hit(&self, x: usize, y: usize, alone: bool) -> Part {
         // Tam pencerede çizim çerçeveyi de örter.
         if self.full && self.front.used {
             return Part::Inside;
@@ -261,7 +262,7 @@ impl Win {
         let (left, right) = (x == r.x, x == r.x + r.w - 1);
         let bottom = y == r.y + r.h - 1;
         if y == r.y {
-            let close = self.closable() && (r.x + r.w - 4..r.x + r.w - 1).contains(&x);
+            let close = !(alone && self.full) && (r.x + r.w - 4..r.x + r.w - 1).contains(&x);
             if close { Part::Close } else { Part::Title }
         } else if (left || right || bottom) && !self.full {
             Part::Edge { left, right, bottom }
@@ -269,12 +270,8 @@ impl Win {
             Part::Inside
         }
     }
-    /// Tek ve tam pencerenin çerçevesinde düğme yoktur.
-    fn closable(&self) -> bool {
-        !self.full || WINS.get().len() > 1
-    }
 
-    fn paint(&self, g: &mut gfx::Gfx, index: u8, focus: bool) {
+    fn paint(&self, g: &mut gfx::Gfx, index: u8, focus: bool, alone: bool) {
         let r = self.frame();
         let (fg, bg) = self.con.theme;
         let line = if focus { ['╔', '╗', '╚', '╝', '═', '║'] } else { ['┌', '┐', '└', '┘', '─', '│'] };
@@ -311,7 +308,7 @@ impl Win {
         let title: String = title.chars().take(r.w - 8).collect();
         let (f, b) = if focus { (bg, fg) } else { (fg, bg) };
         g.text(r.x + 3, r.y, &title, f, b);
-        if self.closable() {
+        if !(alone && self.full) {
             g.text(r.x + r.w - 4, r.y, "[X]", fg, bg);
         }
     }
@@ -339,8 +336,7 @@ fn beside(r: Rect) -> Rect {
 fn open(title: &str, place: Place, draws: bool, body: Box<dyn FnOnce()>) -> Result<&'static mut Win, String> {
     static NEXT_ID: AtomicU64 = AtomicU64::new(1);
     let full = || String::from("Pencere için bellek yetmiyor");
-    let wins = WINS.get();
-    if wins.len() >= MAX {
+    if WINS.get().len() >= MAX {
         return Err(format!("En çok {MAX} pencere açılabilir"));
     }
     if heap::HEAP.free() < SPARE + gorev::STACK {
@@ -378,24 +374,24 @@ fn open(title: &str, place: Place, draws: bool, body: Box<dyn FnOnce()>) -> Resu
         task,
     };
     let mut at = 0;
-    if !wins.is_empty() {
+    if !WINS.get().is_empty() {
         let me = cur();
-        w.con = con::Con::new(me.con.theme);
-        w.rect = beside(me.rect);
-        w.full = me.full && place == Place::Full;
         if me.full && place == Place::Beside {
-            me.rect = LEFT;
-            me.full = false;
+            (me.full, me.rect) = (false, LEFT);
             me.layout();
-            w.rect = beside(LEFT);
         }
+        w.con = con::Con::new(me.con.theme);
+        w.full = me.full;
+        w.rect = beside(me.rect);
         // Arkadaki programın açtığı pencere odağı kapmaz.
-        at = wins.len() - (me.id != top().id) as usize;
-        if at == wins.len() {
+        let front = me.id == top().id;
+        at = WINS.get().len() - !front as usize;
+        if front {
             top().blur();
         }
     }
     w.layout();
+    let wins = WINS.get();
     wins.insert(at, Box::new(w));
     if CUR.get().is_null() {
         *CUR.get() = &raw mut *wins[at];
@@ -465,9 +461,8 @@ pub fn raise(id: u32) {
     if let Some(i) = wins.iter().position(|w| w.id == id)
         && i + 1 < wins.len()
     {
-        top().blur();
-        let w = wins.remove(i);
-        wins.push(w);
+        wins.last_mut().unwrap().blur();
+        wins[i..].rotate_left(1);
         MOUSE.get().grab = None;
     }
 }
@@ -564,38 +559,39 @@ fn mouse_cell() -> (usize, usize) {
 }
 
 fn mouse_buttons(px: usize, py: usize, b: u8) {
-    let m = MOUSE.get();
-    let was = core::mem::replace(&mut m.buttons, b);
+    // `raise` ve `drag_to` da MOUSE'a bakar; başvuru her seferinde yeniden alınır.
+    let was = core::mem::replace(&mut MOUSE.get().buttons, b);
     if b == 0 {
         drag_to(px / 8, py / 8);
-        m.drag = None;
+        MOUSE.get().drag = None;
     }
     if was == 0 && b != 0 {
         let (x, y) = (px / 8, py / 8);
         let hit = |w: &&Box<Win>| w.frame().has(x, y) || w.full && w.front.used;
         let Some(id) = WINS.get().iter().rev().find(hit).map(|w| w.id) else { return };
         raise(id);
+        let alone = WINS.get().len() == 1;
         let w = top();
-        match w.hit(x, y) {
+        match w.hit(x, y, alone) {
             Part::Inside => {
                 let r = w.frame().inside();
                 w.click = Some((x.saturating_sub(r.x), y.saturating_sub(r.y)));
-                m.grab = Some(id);
+                MOUSE.get().grab = Some(id);
             }
             Part::Close if b & 1 != 0 => _ = close(id),
             part if b & 1 != 0 => {
                 let r = w.frame();
-                m.drag = Some(Drag { id, part, dx: x - r.x, dy: y - r.y, from: (x, y) });
+                MOUSE.get().drag = Some(Drag { id, part, dx: x - r.x, dy: y - r.y, from: (x, y) });
             }
             _ => {}
         }
     }
-    if let Some(w) = m.grab.and_then(find) {
+    if let Some(w) = MOUSE.get().grab.and_then(find) {
         w.buttons = b;
         w.wake();
     }
     if b == 0 {
-        m.grab = None;
+        MOUSE.get().grab = None;
     }
 }
 
@@ -677,19 +673,19 @@ pub fn draw() {
     LAST_DRAW.store(now, Relaxed);
     FLIP.store(false, Relaxed);
     let (wins, g) = (WINS.get(), gfx::get());
-    let (fg, bg) = top().con.theme;
+    let last = wins.len() - 1;
+    let (fg, bg) = wins[last].con.theme;
     g.owner.fill(NO_LAYER);
     g.cells.fill(Cell { ch: glyph('░'), fg, bg });
     g.text(0, 0, &format!("{:<COLS$}", status(now)), bg, fg);
     g.text(COLS - 11, 0, "RustTemple ", bg, fg);
     // En üstteki tam pencerenin altındakiler görünmez.
     let base = wins.iter().rposition(|w| w.full).unwrap_or(0);
-    let last = wins.len() - 1;
     for (i, w) in wins.iter_mut().enumerate().skip(base) {
         if !w.manual {
             w.snapshot();
         }
-        w.paint(g, i as u8, i == last);
+        w.paint(g, i as u8, i == last, last == 0);
     }
     let w = &wins[last];
     let r = w.frame().inside();

@@ -325,8 +325,9 @@ pub fn read_line(use_history: bool) -> Option<String> {
                 let s: String = buf.into_iter().collect();
                 arch::serial(&s);
                 print_raw("\n");
-                if use_history && !s.trim().is_empty() && c.history.last() != Some(&s) {
-                    c.history.push(s.clone());
+                let hist = &mut con().history;
+                if use_history && !s.trim().is_empty() && hist.last() != Some(&s) {
+                    hist.push(s.clone());
                 }
                 return Some(s);
             }

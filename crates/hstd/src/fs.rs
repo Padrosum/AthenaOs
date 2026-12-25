@@ -14,7 +14,8 @@ enum Node {
 }
 
 struct Disk(UnsafeCell<BTreeMap<String, Node>>);
-// Tek çekirdek ve tek görev var; kesme işleyicileri diske dokunmaz.
+// Tek çekirdek var, görevler iş birlikli; buradaki hiçbir işlev sırayı bırakmaz ve kesme
+// işleyicileri diske dokunmaz.
 unsafe impl Sync for Disk {}
 static DISK: Disk = Disk(UnsafeCell::new(BTreeMap::new()));
 
