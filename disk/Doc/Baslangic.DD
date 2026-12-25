@@ -21,6 +21,7 @@ $FG,18$Dosyalarda gezin$FG$
 Kabukta $FG,19$ls$FG$ listeler, $FG,19$cd Demo$FG$ klasöre girer, $FG,19$cat Fib.HC$FG$ dosyayı gösterir, $FG,19$cd ..$FG$ çıkar. $LK,"Kısa komutların hepsi",A="FI:/Doc/Kabuk.DD,kisa"$
 
 $FG,18$Kılavuz$FG$
+  $LK,"Kısayollar",A="FI:/Doc/Kisayol.DD"$
   $LK,"Kabuk ve dosyalar",A="FI:/Doc/Kabuk.DD"$
   $LK,"Kalıcı klasör /Home",A="FI:/Doc/Home.DD"$
   $LK,"Editör",A="FI:/Doc/Editor.DD"$  $LK,"pvim (Vim benzeri)",A="FI:/Doc/Pvim.DD"$

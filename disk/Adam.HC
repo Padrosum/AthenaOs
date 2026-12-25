@@ -240,7 +240,7 @@ U0 HelpText()
   "$FG,19$Girdi$FG$    KeyGet KeyScan KeyDown KeyEvent MsX MsY MsBtn\n";
   "$FG,19$Ağ$FG$       Web(adres);  Wget(adres,dosya);  NetRep;\n\n";
   "$FG,18$Tuşlar$FG$   Ctrl+Alt+T yeni pencere   Ctrl+Alt+X kapat   Ctrl+Alt+F tam pencere\n";
-  "         Alt+Tab sonraki pencere   Ctrl+Alt+C programı kes   PgUp/PgDn kaydır\n\n";
+  "         Alt+Tab sonraki pencere   Ctrl+Alt+C programı kes   Ctrl+Alt+K kısayollar\n\n";
   "Ayrıntı ve dersler: $FG,18$help$FG$ yaz ya da üstteki Yardım düğmesine tıkla.\n";
 }
 

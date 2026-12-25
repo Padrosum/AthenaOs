@@ -31,7 +31,9 @@ const MIN_H: usize = 6;
 const SETTINGS: &str = " Ayarlar ";
 const SETTINGS_AT: usize = NAME_AT - 10;
 const HELP: &str = " Yardım ";
-const HELP_AT: usize = SETTINGS_AT - 9;
+const HELP_AT: usize = KEYS_AT - 9;
+const KEYS: &str = " Kısayollar ";
+const KEYS_AT: usize = SETTINGS_AT - 13;
 const NAME: &str = " AthenaOs ";
 const NAME_AT: usize = COLS - NAME.len();
 /// Yeni pencereden sonra boş kalması gereken bellek.
@@ -503,6 +505,12 @@ pub fn settings() {
     }
 }
 
+fn shortcuts() {
+    if let Err(e) = document("/Doc/Kisayol.DD", None) {
+        notice(&e);
+    }
+}
+
 /// Editörün F5'i: `.DD` dosyası açıksa o belge penceresini yeniden yükleyip öne alır, değilse açar.
 pub fn document_reload(path: &str) -> Result<(), String> {
     let path = belge::full_path(path);
@@ -645,8 +653,9 @@ fn shortcut(ix: usize, key: u32, repeat: bool) -> bool {
             let w = top();
             set_full(w, !w.full);
         }
+        0x25 if ctrl && alt && !repeat => shortcuts(),
         0x0F if alt => {}
-        0x2E | 0x14 | 0x2D | 0x21 if ctrl && alt => {}
+        0x2E | 0x14 | 0x2D | 0x21 | 0x25 if ctrl && alt => {}
         0x2E if ctrl && !alt && top().can_select() && (shift || top().con.has_selection()) => {
             if !repeat
                 && let Some(part) = top().con.copy_selection()
@@ -684,7 +693,11 @@ fn mouse_buttons(px: usize, py: usize, b: u8) {
             settings();
             return;
         }
-        if bar && (HELP_AT..SETTINGS_AT - 1).contains(&x) {
+        if bar && (KEYS_AT..SETTINGS_AT - 1).contains(&x) {
+            shortcuts();
+            return;
+        }
+        if bar && (HELP_AT..KEYS_AT - 1).contains(&x) {
             if let Err(e) = document("/Doc/Baslangic.DD", None) {
                 notice(&e);
             }
@@ -844,11 +857,11 @@ fn status(now: u64) -> String {
     if now < *until {
         return format!(" {s}");
     }
+    let clock = con::clock();
     format!(
-        " {}  Bellek {}/{} MB  {}{}",
-        con::clock(),
+        " {}  {} MB  {}{}",
+        &clock[..clock.len() - 3], // saniyesiz
         heap::HEAP.used() >> 20,
-        heap::HEAP.total() >> 20,
         if kbd::LAYOUT_US.load(Relaxed) { "US" } else { "TR" },
         if ses::playing() { "  ♪" } else { "" },
     )
@@ -864,9 +877,13 @@ pub fn draw() {
     g.owner.fill(NO_LAYER);
     g.cells.fill(Cell { ch: glyph('░'), fg: TEXT, bg: GROUND });
     g.text(0, 0, &format!("{:<COLS$}", status(now)), BAR_TEXT, BAR);
-    g.text(HELP_AT, 0, HELP, BAR, BAR_TEXT);
-    g.text(SETTINGS_AT, 0, SETTINGS, BAR, BAR_TEXT);
-    g.text(NAME_AT, 0, NAME, BAR_TEXT, BAR);
+    let quiet = now >= NOTICE.get().1; // bildirim bütün çubuğu kullanır
+    if quiet {
+        g.text(HELP_AT, 0, HELP, BAR, BAR_TEXT);
+        g.text(KEYS_AT, 0, KEYS, BAR, BAR_TEXT);
+        g.text(SETTINGS_AT, 0, SETTINGS, BAR, BAR_TEXT);
+        g.text(NAME_AT, 0, NAME, BAR_TEXT, BAR);
+    }
     // En üstteki tam pencerenin altındakiler görünmez.
     let base = wins.iter().rposition(|w| w.full).unwrap_or(0);
     for (i, w) in wins.iter_mut().enumerate().skip(base) {

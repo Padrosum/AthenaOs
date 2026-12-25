@@ -1764,9 +1764,17 @@ def klasor(vm):
     time.sleep(0.6)
     tus(vm, "esc")
     ad("kökteki dosya açıldı", '"yeni=%d\\n", FileExists("/Home/Adam.HC");', "yeni=0\n", no=["Yeni dosya"])
-    adim(vm, "Yardım düğmesi", lambda: tikla(vm, 440, 3), "[Belge] açıldı: /Doc/Baslangic.DD")
+    adim(vm, "Yardım düğmesi", lambda: tikla(vm, 340, 3), "[Belge] açıldı: /Doc/Baslangic.DD")
     vm.shot("k2-belge")
     tus(vm, "esc")
+    adim(vm, "Kısayollar düğmesi", lambda: tikla(vm, 420, 3), "[Belge] açıldı: /Doc/Kisayol.DD")
+    vm.shot("k3-kisayol")
+    tus(vm, "tab", "tab", "tab", "tab", "ret")
+    vm.shot("k4-pvim")
+    tus(vm, "esc")
+    adim(vm, "Ctrl+Alt+K", lambda: tus(vm, "ctrl-alt-k"), "[Belge] açıldı: /Doc/Kisayol.DD")
+    tus(vm, "esc")
+    vm.shot("k5-cubuk")
 
 
 def ayarlar(r):

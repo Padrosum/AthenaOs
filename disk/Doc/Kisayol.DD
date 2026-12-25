@@ -1,0 +1,107 @@
+$TX+CX,"Kısayollar"$
+
+$LK,"[Her yerde]",A="FI:/Doc/Kisayol.DD,genel"$  $LK,"[Kabuk]",A="FI:/Doc/Kisayol.DD,kabuk"$  $LK,"[Editör]",A="FI:/Doc/Kisayol.DD,editor"$  $LK,"[pvim]",A="FI:/Doc/Kisayol.DD,pvim"$  $LK,"[Tarayıcı]",A="FI:/Doc/Kisayol.DD,web"$  $LK,"[Belgeler]",A="FI:/Doc/Kisayol.DD,belge"$  $LK,"[Ayarlar]",A="FI:/Doc/Kisayol.DD,ayar"$
+
+$FG,18$Her yerde$FG$ $AN,"genel"$
+
+    $FG,19$Ctrl+Alt+K$FG$              bu sayfayı aç
+    $FG,19$Alt+Tab$FG$                 sonraki pencereye geç
+    $FG,19$Ctrl+Alt+T$FG$              yeni uçbirim aç
+    $FG,19$Ctrl+Alt+X$FG$              öndeki pencereyi kapat
+    $FG,19$Ctrl+Alt+F$FG$              pencereyi tam ekran yap, geri al
+    $FG,19$Ctrl+Alt+C$FG$              takılan programı ve sesini kes
+
+
+$FG,18$Kabuk$FG$ $AN,"kabuk"$
+
+    $FG,19$Yukarı, Aşağı$FG$           eski komutlar
+    $FG,19$PgUp, PgDn$FG$              ekranı kaydır
+    $FG,19$Home, End$FG$               satırın başı, sonu
+    $FG,19$Esc$FG$                     yazdığın satırı sil
+    $FG,19$Ctrl+Shift+C$FG$            seçimi kopyala
+    $FG,19$Ctrl+V$FG$                  yapıştır
+    $FG,19$Fareyle sürükle$FG$         yazı seç
+    $FG,19$Orta düğme$FG$              yapıştır
+
+
+$FG,18$Editör (ed)$FG$ $AN,"editor"$
+
+    $FG,19$F5$FG$                      kaydet ve çalıştır
+    $FG,19$Ctrl+S$FG$                  kaydet
+    $FG,19$Esc$FG$                     kapat
+
+    $FG,19$Ctrl+Z$FG$                  geri al
+    $FG,19$Ctrl+Y$FG$                  yinele
+    $FG,19$Ctrl+C$FG$                  kopyala
+    $FG,19$Ctrl+X$FG$                  kes
+    $FG,19$Ctrl+V$FG$                  yapıştır
+    $FG,19$Ctrl+A$FG$                  tümünü seç
+    $FG,19$Shift+oklar$FG$             seç
+
+    $FG,19$Ctrl+F$FG$                  ara
+    $FG,19$F3$FG$                      sonrakini bul
+    $FG,19$Ctrl+G$FG$                  satıra git
+    $FG,19$Ctrl+Home, Ctrl+End$FG$     dosyanın başı, sonu
+
+
+$FG,18$pvim$FG$ $AN,"pvim"$
+
+    $FG,19$i$FG$                       yazmaya başla
+    $FG,19$Esc$FG$                     yazmayı bitir, komutlara dön
+    $FG,19$:w$FG$                      kaydet
+    $FG,19$:q$FG$                      çık
+    $FG,19$:wq$FG$                     kaydet ve çık
+    $FG,19$:q!$FG$                     kaydetmeden çık
+
+    $FG,19$h j k l$FG$                 sol, aşağı, yukarı, sağ
+    $FG,19$w, b$FG$                    sonraki, önceki sözcük
+    $FG,19$0, $$$FG$                    satırın başı, sonu
+    $FG,19$gg, G$FG$                   dosyanın başı, sonu
+
+    $FG,19$x$FG$                       harfi sil
+    $FG,19$dd$FG$                      satırı sil
+    $FG,19$yy$FG$                      satırı kopyala
+    $FG,19$p$FG$                       yapıştır
+    $FG,19$u, Ctrl+R$FG$               geri al, yinele
+    $FG,19$v, V$FG$                    harf harf, satır satır seç
+    $FG,19$/yazı, n$FG$                ara, sonrakini bul
+
+    $LK,"pvim tuşlarının tamamı",A="FI:/Doc/Pvim.DD"$
+
+
+$FG,18$Tarayıcı (web)$FG$ $AN,"web"$
+
+    $FG,19$Ctrl+L$FG$                  adres yaz ya da ara
+    $FG,19$Tab, Shift+Tab$FG$          sonraki, önceki bağlantı
+    $FG,19$Enter$FG$                   bağlantıyı aç
+    $FG,19$Backspace$FG$               geri
+    $FG,19$Alt+Sağ$FG$                 ileri
+    $FG,19$F5$FG$                      yeniden yükle
+    $FG,19$/$FG$                       sayfada ara
+    $FG,19$F3$FG$                      sonrakini bul
+    $FG,19$Ctrl+D$FG$                  yer imi ekle
+    $FG,19$Esc$FG$                     yüklemeyi durdur, sonra kapat
+
+
+$FG,18$Belgeler (bu pencere)$FG$ $AN,"belge"$
+
+    $FG,19$Yukarı, Aşağı$FG$           kaydır
+    $FG,19$PgUp, PgDn$FG$              sayfa sayfa kaydır
+    $FG,19$Home, End$FG$               belgenin başı, sonu
+    $FG,19$Tab, Shift+Tab$FG$          sonraki, önceki bağlantı
+    $FG,19$Enter$FG$                   bağlantıyı aç
+    $FG,19$Backspace$FG$               geri
+    $FG,19$/$FG$                       ara
+    $FG,19$F3$FG$                      sonrakini bul
+    $FG,19$Esc$FG$                     kapat
+
+
+$FG,18$Ayarlar$FG$ $AN,"ayar"$
+
+    $FG,19$Sol, Sağ$FG$                sekme değiştir
+    $FG,19$Yukarı, Aşağı$FG$           satır seç
+    $FG,19$Enter$FG$                   seçileni uygula
+    $FG,19$Esc$FG$                     kapat
+
+
+$LK,"Başlangıç",A="FI:/Doc/Baslangic.DD"$
