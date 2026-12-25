@@ -57,6 +57,11 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 - Gerçek diskler: AHCI, NVMe ve USB bellek yazıldı, QEMU'da sınandı.
 - **Bitti:** ISO USB bellekten en az iki farklı bilgisayarda açılıyor, yazılıyor ve kapanıyor.
 
+### 0.8 Ağ ve tarayıcı
+- Ağ kartları: virtio-net, e1000 ve e1000e (QEMU ve virt-manager). TCP/IP, DHCP, DNS, HTTP, HTTPS.
+- HolyP ile yazılmış tarayıcı: bağlantı, geri, form, arama. JavaScript yok.
+- **Bitti:** virt-manager'daki makinede Vikipedi'de bir sayfa açılıp bağlantısına tıklanabiliyor.
+
 ### 1.0
 Yukarıdakiler sınanmış, Türkçe kullanım kılavuzu ve HolyP başlangıç dersi sistemin içinde.
 
@@ -71,5 +76,5 @@ Yukarıdakiler sınanmış, Türkçe kullanım kılavuzu ve HolyP başlangıç d
 
 ## Kapsam dışı
 
-Ağ, çok kullanıcı, izinler, tarayıcı, BIOS açılışı, TempleOS programlarıyla tam uyum (özellikle
+Çok kullanıcı, izinler, BIOS açılışı, TempleOS programlarıyla tam uyum (özellikle
 satır içi assembly).

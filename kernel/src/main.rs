@@ -19,6 +19,7 @@ mod gorev;
 mod hda;
 mod heap;
 mod kbd;
+mod net;
 mod nvme;
 mod pci;
 mod pencere;
