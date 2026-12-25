@@ -518,6 +518,7 @@ pub fn document_reload(path: &str) -> Result<(), String> {
         let id = w.id;
         w.belge_req = Some((true, None));
         w.wake();
+        arch::serial(&format!("[Belge] öne alındı: {path}\n"));
         raise(id);
         return Ok(());
     }

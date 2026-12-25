@@ -182,7 +182,7 @@ host! {
         pencere::editor(&text(vm, a, 0)).map(|_| Nil).map_err(|e| Error::msg(format!("Ed: {e}")))
     };
     "DocOpen", 1, |vm: &mut Vm, a: &[Value]| {
-        pencere::document(&text(vm, a, 0), None)
+        pencere::document_reload(&text(vm, a, 0))
             .map(|_| Nil)
             .map_err(|e| Error::msg(format!("DocOpen: {e}")))
     };

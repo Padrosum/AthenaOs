@@ -374,6 +374,27 @@ fn test_search_marks_and_commands() {
 }
 
 #[test]
+fn test_clickable_notes() {
+    let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let script = ":bag Diğer.DD Öteki \"not\" 5$\n:bak\n";
+    let (got, r) = edit_file("/Home/N.DD", "Bak:\n", keys(&format!("${script}")));
+    assert_eq!(got, "Bak:$LK,\"Öteki \\\"not\\\" 5$$\",A=\"FI:Diğer.DD\"$\n");
+    assert_eq!(r.docs_opened, ["/Home/N.DD"]);
+    // Tek adımda geri alınır; belge olmayan dosya editörde açılan bağlantı olur.
+    let (got, _) = edit_file("/Home/N.DD", "", keys(":bag A.HC\n:bag B.DD\nu"));
+    assert_eq!(got, "$LK,\"A.HC\",A=\"FA:A.HC\"$\n");
+    // gf notun klasöründen açar, olmayan dosyayı oluşturur; imleçteki bağlantıyı seçer.
+    let two = "$LK,\"a\",A=\"FI:Bir.DD,x\"$ $LK,\"b\",A=\"FI:İki.DD\"$\n";
+    for (go, file) in [("gf", "/Home/Bir.DD"), ("$gf", "/Home/İki.DD")] {
+        init_env();
+        write_file("/Home/N.DD", two.as_bytes());
+        assert!(run_pvim("/Home/N.DD", keys(&format!("{go}iyeni\x1b:wq\n"))).res.is_ok());
+        assert_eq!(read_str(file).trim_end(), "yeni");
+        assert_eq!(read_str("/Home/N.DD"), two);
+    }
+}
+
+#[test]
 fn test_undo_redo_and_dot_repeat() {
     let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     // Bir INSERT oturumu = tek geri alma adımı; geri alınınca [+] kalkar

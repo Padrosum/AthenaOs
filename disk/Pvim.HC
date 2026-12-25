@@ -2744,6 +2744,112 @@ I64 PvSubCoz(U8 *cmd)
   return 1;
 }
 
+// ---- Tıklanabilir notlar (.DD sayfaları)
+
+I64 PvEkle(U8 *dst, I64 n, U8 *s)
+{
+  while (*s && n < 1000) dst[n++] = *s++;
+  return n;
+}
+
+I64 PvDdMi(U8 *s, I64 n)
+{
+  return n > 3 && s[n - 3] == '.' && (s[n - 2] | 32) == 'd' && (s[n - 1] | 32) == 'd';
+}
+
+// :bag hedef [görünen yazı]  imleçten sonra tıklanabilir bağlantı koyar
+U0 PvBagEkle(U8 *arg)
+{
+  U8 b[1024];
+  U8 hedef[256];
+  I64 h = 0, n = 0;
+  while (*arg && *arg != ' ' && *arg != 9) {
+    if (*arg == '"' || *arg == ',' || *arg == '\\' || *arg == 36) {
+      PvHata("Dosya adında tırnak, virgül, ters bölü ya da dolar olamaz");
+      return;
+    }
+    hedef[h++] = *arg++;
+  }
+  hedef[h] = 0;
+  if (!h) {
+    PvHata("Kullanım: :bag dosya.DD görünen yazı");
+    return;
+  }
+  U8 *yazi = PvBoslukAtla(arg);
+  if (!*yazi) yazi = hedef;
+  b[n++] = 36;
+  n = PvEkle(b, n, "LK,\"");
+  while (*yazi) {
+    if (*yazi == '"' || *yazi == '\\') b[n++] = '\\';
+    if (*yazi == 36) b[n++] = 36;
+    b[n++] = *yazi++;
+  }
+  // Belge olmayan dosya editörde açılır.
+  if (PvDdMi(hedef, h)) n = PvEkle(b, n, "\",A=\"FI:");
+  else n = PvEkle(b, n, "\",A=\"FA:");
+  n = PvEkle(b, n, hedef);
+  b[n++] = '"';
+  b[n++] = 36;
+  b[n] = 0;
+  I64 ben = PvGrupBasla;
+  if (pv_cb < pv_len[pv_csat]) pv_cb += PvUtfLen(pv_sat[pv_csat], pv_len[pv_csat], pv_cb);
+  PvEkleBayt(b, n);
+  PvGrupBitir(ben);
+  PvImlecDuzelt(0);
+  pv_kirli = 1;
+}
+
+// Kaydeder ve sayfayı tıklanabilir hâliyle açar
+U0 PvBak()
+{
+  if ((PvDegistiMi || pv_yeni) && !PvDosyaYaz("")) return;
+  DocOpen(pv_yol);
+}
+
+// gf: imleçteki, yoksa satırdaki ilk bağlantının dosyasını düzenlemeye açar
+U0 PvBagGit()
+{
+  U8 *s = pv_sat[pv_csat];
+  I64 n = pv_len[pv_csat], i = 0, bas = -1, son = 0;
+  while (i + 3 < n) {
+    if (s[i] == 36 && s[i + 1] == 'L' && s[i + 2] == 'K' && s[i + 3] == ',') {
+      I64 j = i + 4;
+      while (j + 5 < n) {
+        if (s[j] == 'A' && s[j + 1] == '=' && s[j + 2] == '"' && s[j + 3] == 'F' && s[j + 5] == ':') break;
+        j++;
+      }
+      if (j + 5 >= n) break;
+      j += 6;
+      I64 k = j;
+      while (k < n && s[k] != '"' && s[k] != ',') k++;
+      if (bas < 0 || (i <= pv_cb && k > j)) { bas = j; son = k; }
+      i = k;
+      while (i < n && s[i] != 36) i++;
+      if (pv_cb <= i) break;
+    }
+    i++;
+  }
+  if (bas < 0 || bas == son) {
+    PvHata("Bu satırda dosya bağlantısı yok");
+    return;
+  }
+  if (PvDegistiMi) {
+    PvHata("E37: Kaydedilmemiş değişiklik var (önce :w)");
+    return;
+  }
+  // Göreli hedef bu dosyanın klasöründen aranır.
+  U8 yol[1024];
+  I64 y = 0;
+  if (s[bas] != '/') {
+    I64 kes = 0;
+    for (i = 0; pv_yol[i]; i++) if (pv_yol[i] == '/') kes = i + 1;
+    for (i = 0; i < kes; i++) yol[y++] = pv_yol[i];
+  }
+  while (bas < son && y < 511) yol[y++] = s[bas++];
+  yol[y] = 0;
+  PvDosyaAc(yol);
+}
+
 U0 PvKomutCalistir()
 {
   // Baştaki ve sondaki boşlukları temizle
@@ -2838,6 +2944,14 @@ U0 PvKomutCalistir()
   }
   if (PvKomEs(s, "help") || PvKomEs(s, "h")) {
     DocOpen("/Doc/Pvim.DD");
+    return;
+  }
+  if (PvKomEs(s, "bag")) {
+    PvBagEkle(PvBoslukAtla(s + 3));
+    return;
+  }
+  if (PvKomEs(s, "bak")) {
+    PvBak;
     return;
   }
   if (PvKomEs(s, "r")) {
@@ -3209,8 +3323,10 @@ U0 PvBekleyenIsle(I64 tus)
       }
       PvHareketUygula(ts, PvIlkDolu(ts), 1, 0, 0);
     } else {
+      I64 git = kod == 'f' && !pv_op;
       PvDurumSifirla;
       PvKaySifirla;
+      if (git) PvBagGit;
     }
     return;
   }

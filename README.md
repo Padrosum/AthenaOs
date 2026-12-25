@@ -16,6 +16,7 @@
   hepsi parolayla şifrelenir.
 - **Pencereler:** aynı anda sekiz program; biri takılsa da ötekiler çalışır.
 - **İki editör:** F5 ile çalıştıran `ed` ve vim benzeri `pvim`.
+- **Bağlantılı notlar:** `pvim` ile yazdığın `.DD` sayfaları fareyle tıklanarak gezilir (`:bag`, `:bak`, `gf`).
 - **İnternet:** HTTPS ve HolyP ile yazılmış bir tarayıcı (JavaScript ve resim yok).
 - **Müzik ve oyun:** nota yazımıyla müzik, 640x480 çizim, örnek oyunlar.
 - **Türkçe:** Q klavye, kılavuz ve on HolyP dersi sistemin içinde.
@@ -114,4 +115,6 @@ ruby tools/kurulum_test.rb             # kurulum aracı; gerçek aygıta dokunma
 
 ## Lisans
 
-GPL-3.0-or-later (HolyP ile aynı). Yazı tipi TempleOS'un `FontStd.HC` dosyasındandır, kamu malıdır.
+GPL-3.0-or-later (HolyP ile aynı). Yazı tipi TempleOS'un `FontStd.HC` dosyasındandır, kamu malıdır. Dış
+kitaplıkların lisansları GPL-3.0 ile uyumludur. Tarayıcı görüntüsündeki yazı
+[Vikipedi](https://tr.wikipedia.org/wiki/TempleOS)'dendir (CC BY-SA 4.0).

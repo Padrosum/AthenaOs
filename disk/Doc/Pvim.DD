@@ -92,6 +92,14 @@ $FG,18$Arama ve Komutlar ($FG,19$:$FG$)$FG$
   :r ad              dosyanın içeriğini bu satırın altına ekle
   :help              bu yardım sayfasını aç
 
+$AN,"not"$$FG,18$Tıklanabilir notlar$FG$
+Adı $FG,19$.DD$FG$ ile biten dosya bir sayfadır: içine bağlantı koyabilir, fareyle tıklayıp öteki notlarına geçebilirsin.
+  :bag dosya yazı    imleçten sonra bağlantı ekle
+  :bak               kaydet ve sayfayı tıklanabilir hâliyle aç
+  gf                 bağlantının dosyasını düzenlemeye aç (yoksa oluştur)
+Örnek: $FG,19$pvim /Home/Notlar.DD$FG$ ile başla, $FG,19$:bag Fikirler.DD Fikirlerim$FG$ yaz, sonra $FG,19$:w$FG$ ve $FG,19$gf$FG$. Fikirler.DD açılır; onu da yazıp kaydet. $FG,19$:e /Home/Notlar.DD$FG$ ile dön, $FG,19$:bak$FG$ yaz ve bağlantıya tıkla. Sayfada geri dönmek için $FG,19$Backspace$FG$.
+Bağlantıdaki yer, notun bulunduğu klasörden aranır. $FG,19$.DD$FG$ olmayan dosyalar editörde açılır. Sayfada düz bir dolar işareti için iki tane yaz: $FG,19$$$$$$FG$
+
 Not: Arama ve $FG,19$:s$FG$ komutları düzenli ifade (regex) değil, düz metin kullanır.
 
 $FG,18$Fare, görünüm ve kurtarma$FG$

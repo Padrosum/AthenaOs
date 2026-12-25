@@ -52,6 +52,9 @@ $FG,18$pvim$FG$ $AN,"pvim"$
     $FG,19$:q$FG$                      çık
     $FG,19$:wq$FG$                     kaydet ve çık
     $FG,19$:q!$FG$                     kaydetmeden çık
+    $FG,19$:bak$FG$                    notu kaydet, tıklanabilir aç
+    $FG,19$:bag dosya yazı$FG$         nota bağlantı ekle
+    $FG,19$gf$FG$                      bağlantının dosyasını aç
 
     $FG,19$h j k l$FG$                 sol, aşağı, yukarı, sağ
     $FG,19$w, b$FG$                    sonraki, önceki sözcük
