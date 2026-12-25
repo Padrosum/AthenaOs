@@ -156,6 +156,7 @@ dependencies = [
  "holyp",
  "hstd",
  "metin",
+ "redsea",
  "renk",
  "uefi",
 ]

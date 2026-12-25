@@ -93,6 +93,9 @@ U0 Append(U8 *file, U8 *text)
 // Komut bitince açılır; adsız çağrı /Home/Adsiz.HC dosyasını açar.
 U0 Ed(U8 *file = "") { EdOpen(file); }
 
+// TempleOS diskindeki dosyaları kopyalar; diske yazmaz.
+U0 RedSea(U8 *dir = "/TempleOS") { "%d dosya %s klasörüne kopyalandı.\n", RsCopy(dir), dir; }
+
 U0 Hex(U8 *file)
 {
   I64 i, n = FileSize(file);
@@ -118,7 +121,7 @@ U0 Help()
   "$FG,5$Dosya$FG$    Ls(\"/Demo\");  Tree;  Find(\"*.HC\");  Type(d);  Hex(d);\n";
   "         Write(d,yazı);  Append(d,yazı);  Cp(d,d2);  Mv(d,d2);  Rm(d);\n";
   "         Ed(d);  tam ekran editör, F5 çalıştırır\n";
-  "$FG,5$Disk$FG$     DskInfo;  Sync;\n";
+  "$FG,5$Disk$FG$     DskInfo;  Sync;  RedSea;  TempleOS diskini okur\n";
   "$FG,5$Müzik$FG$    Play(\"4qCDEFGAB5C\");  Tempo(150);  PlayWait;  PlayStop;  Mute(1);\n";
   "$FG,5$Efekt$FG$    Beep;  Coin;  Jump;  Laser;  Boom;  Error;\n";
   "         Sweep(hz1,hz2,ms);  Snd(hz);\n";

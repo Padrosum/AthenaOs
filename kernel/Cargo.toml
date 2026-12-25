@@ -16,6 +16,7 @@ hstd = { path = "../crates/hstd" }
 holyp = { path = "../crates/holyp" }
 blok = { path = "../crates/blok" }
 fat = { path = "../crates/fat" }
+redsea = { path = "../crates/redsea" }
 renk = { path = "../crates/renk" }
 acpi-tablo = { path = "../crates/acpi" }
 metin = { path = "../crates/metin" }

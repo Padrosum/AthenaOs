@@ -708,6 +708,21 @@ def editor(vm):
         icerik(vm, part, "dolu.txt", "akaybolmasin")
 
 
+def redsea(r):
+    """Gerçek TempleOS diskini okur: TEMPLEOS_ISO=dosya GRUP=redsea. Depoda ISO yok."""
+    iso = os.environ.get("TEMPLEOS_ISO")
+    if not iso:
+        return r.say("atlandı: TEMPLEOS_ISO verilmedi")
+    once = ozet(iso)
+    with contextlib.closing(Vm("redsea", [f"{iso},readonly=on"])) as vm:
+        r.lines, r.fails = vm.lines, vm.fails
+        vm.case("dosyalar kopyalanıyor", "RedSea;", "652 dosya /TempleOS", t=30)
+        vm.case("sıkıştırılmış kaynak açılıyor", '"%d\\n", StrLen(FileRead("/TempleOS/Kernel/Compress.HC")) > 5000;', "1\n")
+        vm.case("bellek", "Mem;", "KB dolu")
+        r.fails = vm.fails
+    r.denetle("disk değişmedi", ozet(iso) == once, "imaj değişmiş")
+
+
 def acilis(vm):
     pass
 
@@ -729,7 +744,7 @@ def run(name, fn):
 
 
 # Her grup ayrı makinede ve aynı anda; "acilis" kopyaları açılışın kararlılığını yoklar.
-jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses), ("kalici", kalici), ("oyun", oyun), ("motor", motor), ("editor", editor)]
+jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses), ("kalici", kalici), ("oyun", oyun), ("motor", motor), ("editor", editor), ("redsea", redsea)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]

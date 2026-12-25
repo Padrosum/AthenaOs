@@ -91,6 +91,7 @@ tools/qemu_dene.py target/ekran-iso --iso dist/RustTemple.iso
 | `kernel/src/ed.rs` | Editörün tuşları ve çizimi |
 | `crates/blok/` | Blok aygıtı arayüzü, MBR ve GPT bölüm tabloları |
 | `crates/fat/` | FAT32, uzun adlar dahil |
+| `crates/redsea/` | TempleOS'un RedSea dosya sistemi ve `.Z` açma; çekirdek yalnız okur |
 | `kernel/src/{pci,virtio,disk}.rs` | PCI taraması, virtio-blk sürücüsü, `/Home`'u bağlayan kod |
 | `kernel/src/ses.rs` | Ses modülü: arka planda müzik ve efekt; ses kartı eklenecekse yeri burası |
 | `disk/` | RAM diske gömülen dosyalar; `Adam.HC` açılışta çalışır |
