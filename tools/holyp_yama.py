@@ -101,7 +101,7 @@ cut("repl", "                    let Some(src) =\n", "                    for it
     '''                    let Some(inc) = crate::include::resolve_include("", &path) else {
                         return Err(Error::at(span, format!("cannot #include \\"{path}\\"")));
                     };
-                    let inc = parse_source(&inc.src, &inc.key)?;
+                    let inc = crate::parse_source(&inc.src, &inc.key)?;
 ''')
 cut("repl", "pub fn run_repl(", "fn balanced(", "")
 sub("repl", "fn balanced(", "pub fn balanced(")

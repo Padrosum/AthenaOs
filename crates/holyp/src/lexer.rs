@@ -495,6 +495,10 @@ impl<'a> Lexer<'a> {
     }
 
     fn escape(&mut self, span: Span) -> Result<char> {
+        // Take a multi-byte character whole; half of one would split the source.
+        if self.peek().is_some_and(|c| !c.is_ascii()) {
+            return Ok(self.bump_char());
+        }
         match self.bump() {
             Some(b'n') => Ok('\n'),
             Some(b't') => Ok('\t'),
@@ -603,5 +607,11 @@ mod tests {
         let k = kinds("0xFF 'AB'");
         assert_eq!(k[0], TokenKind::Int(0xFF));
         assert_eq!(k[1], TokenKind::Char(0x4241));
+    }
+
+    #[test]
+    fn escape_before_multibyte_char() {
+        let k = kinds("\"a\\ş\\€b\"");
+        assert!(matches!(k[0], TokenKind::String(ref s) if s == "aş€b"));
     }
 }

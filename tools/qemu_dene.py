@@ -448,6 +448,16 @@ def oyun(vm):
         vm.denetle(f"kare hızı {fps:.1f}/sn", fps >= 55, f"{kare} kare {ms} ms")
         vm.denetle(f"bellek artışı {bellek} bayt", bellek < 200 * 1024, "sınır 200 KB")
         vm.denetle(f"yem yeniyor (puan {puan})", puan > 0, "puan 0")
+    # F5 ile defalarca çalıştırma: eski tanımlar birikmemeli.
+    vm.case("tekrar için hazırlık", 'YilanOto = 1; #include "Yilan.HC"', "YILAN kare=1 ")
+    vm.case("ölçüm başı", "I64 m0 = MemUsed;")
+    for i in range(4):
+        vm.case(f"yeniden include {i + 1}", '#include "Yilan.HC"', "YILAN kare=1 ", no=["error"])
+    vm.case("include birikmiyor", '"artan %d\\n", MemUsed - m0 < 200000;', "artan 1")
+    vm.case("artış", '"bayt %d\\n", MemUsed - m0;', "bayt ")
+    vm.case("sınıf sonraki satırda", "class Q1 { I64 a; };")
+    vm.case("sınıf kullanımı", 'Q1 q1; I64 Al(Q1 *q) { return q->a; } q1.a = 7; "a=%d\\n", Al(&q1);', "a=7")
+    vm.case("kaçışlı Türkçe harf", '"\\ş\\n";', "ş")
 
 
 def acilis(vm):

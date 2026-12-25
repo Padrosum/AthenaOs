@@ -4,6 +4,7 @@ use crate::compiler::Compiled;
 use crate::error::{Error, Result, Span};
 use crate::memory::{self, Heap, Loc, Ptr};
 use crate::value::{Function, NativeId, Op, SlotForm, SlotInfo, TypeTag, Value, cmp_ord};
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Write};
@@ -15,6 +16,9 @@ use std::time::Duration;
 /// Distinct for every program load in the process, so a slot cached by one
 /// load (or one VM) is never used by another.
 static NEXT_EPOCH: AtomicU64 = AtomicU64::new(1);
+/// Distinct for every VM instance in the process, so a cached string literal
+/// block from one VM is never reused by another sharing the same `Chunk`.
+static NEXT_VM_ID: AtomicU64 = AtomicU64::new(1);
 
 pub struct Vm {
     pub stack: Vec<Value>,
@@ -23,6 +27,7 @@ pub struct Vm {
     global_mem: Vec<u8>,
     global_slots: HashMap<String, SlotInfo>,
     slot_epoch: u64,
+    vm_id: u64,
     /// Memory of returned frames, reused by later calls.
     spare_mem: Vec<Vec<u8>>,
     heap: Heap,
@@ -181,6 +186,7 @@ impl Vm {
             global_mem: Vec::new(),
             global_slots: HashMap::new(),
             slot_epoch: 0,
+            vm_id: NEXT_VM_ID.fetch_add(1, Ordering::Relaxed),
             spare_mem: Vec::new(),
             heap: Heap::new(),
             next_frame: 1,
@@ -338,6 +344,7 @@ impl Vm {
         let global_mem = &mut self.global_mem;
         let heap = &mut self.heap;
         let epoch = self.slot_epoch;
+        let vm_id = self.vm_id;
         let chunk = &func.chunk;
         let mut ip = *frame_ip;
         // Bounded so the caller's loop keeps turning even in `while (1);`.
@@ -352,6 +359,19 @@ impl Vm {
                             Value::F64(n) => Value::F64(*n),
                             Value::U64(n) => Value::U64(*n),
                             Value::Bool(b) => Value::Bool(*b),
+                            Value::Str(_) => {
+                                let (id, block, generation) =
+                                    chunk.lit_cache.get(i as usize)?.get()?;
+                                if id != vm_id || !heap.is_live_gen(block, generation) {
+                                    return None;
+                                }
+                                Value::Ptr(Ptr {
+                                    loc: Loc::Heap { block, offset: 0 },
+                                    width: 1,
+                                    signed: false,
+                                    packed: false,
+                                })
+                            }
                             _ => return None,
                         };
                         stack.push(v);
@@ -567,14 +587,45 @@ impl Vm {
         self.stack.last().ok_or_else(|| self.err("stack underflow"))
     }
 
-    fn const_at(&self, i: u16) -> Result<Value> {
+    /// Load constant `i`, allocating and caching a NUL-terminated heap buffer
+    /// on first use (or after `Free`) when the constant is a string literal.
+    fn load_const(&mut self, i: u16) -> Result<Value> {
+        let idx = i as usize;
         let f = self.frames.last().unwrap();
-        f.func
+        let v = f
+            .func
             .chunk
             .constants
-            .get(i as usize)
-            .cloned()
-            .ok_or_else(|| self.err("bad constant index"))
+            .get(idx)
+            .ok_or_else(|| self.err("bad constant index"))?;
+        let Value::Str(s) = v else {
+            return Ok(v.clone());
+        };
+        if let Some((vm_id, block, generation)) =
+            f.func.chunk.lit_cache.get(idx).and_then(Cell::get)
+            && vm_id == self.vm_id
+            && self.heap.is_live_gen(block, generation)
+        {
+            return Ok(Value::Ptr(Ptr {
+                loc: Loc::Heap { block, offset: 0 },
+                width: 1,
+                signed: false,
+                packed: false,
+            }));
+        }
+        let s = Rc::clone(s);
+        let ptr = self.intern_str(&s);
+        if let Value::Ptr(Ptr {
+            loc: Loc::Heap { block, .. },
+            ..
+        }) = ptr
+        {
+            let generation = self.heap.gen_of(block);
+            if let Some(cell) = self.frames.last().unwrap().func.chunk.lit_cache.get(idx) {
+                cell.set(Some((self.vm_id, block, generation)));
+            }
+        }
+        Ok(ptr)
     }
 
     fn name_at(&self, i: u16) -> Result<Rc<str>> {
@@ -598,8 +649,7 @@ impl Vm {
         self.frames[frame_i].ip += 1;
         match op {
             Op::Const(i) => {
-                let v = self.const_at(i)?;
-                let v = self.intern_if_str(v)?;
+                let v = self.load_const(i)?;
                 self.push(v);
             }
             Op::Nil => self.push(Value::Nil),
@@ -1107,7 +1157,7 @@ impl Vm {
                 if variadic {
                     let extras = self.stack.split_off(args + argc.min(arity));
                     self.set_local(arity as u16, &Value::I64(extras.len() as i64))?;
-                    let argv = self.pack_argv(&extras)?;
+                    let argv = self.pack_frame_argv(&extras);
                     self.set_local(arity as u16 + 1, &argv)?;
                 }
                 self.stack.truncate(base);
@@ -1197,11 +1247,16 @@ impl Vm {
         }
     }
 
-    fn intern_if_str(&mut self, v: Value) -> Result<Value> {
-        match v {
-            Value::Str(s) => Ok(self.intern_str(&s)),
-            other => Ok(other),
-        }
+    pub fn heap_live_blocks(&self) -> usize {
+        self.heap.live_blocks()
+    }
+
+    pub fn heap_live_bytes(&self) -> usize {
+        self.heap.live_bytes()
+    }
+
+    pub fn heap_total_slots(&self) -> usize {
+        self.heap.total_slots()
     }
 
     pub fn intern_str(&mut self, s: &str) -> Value {
@@ -1902,15 +1957,23 @@ impl Vm {
             Value::Ptr(p) => *p,
             _ => return Err(self.err("MemCpy dst is not a pointer")),
         };
-        let s = match src {
-            Value::Ptr(p) => *p,
-            Value::Str(st) => match self.intern_str(st) {
-                Value::Ptr(p) => p,
-                _ => unreachable!(),
-            },
+        let bytes = match src {
+            Value::Ptr(p) => self.read_bytes(p.loc, p.loc, n)?,
+            Value::Str(st) => {
+                let raw = st.as_bytes();
+                if n > raw.len() + 1 {
+                    return Err(self.err("pointer load out of bounds"));
+                }
+                let mut buf = Vec::with_capacity(n);
+                let take = n.min(raw.len());
+                buf.extend_from_slice(&raw[..take]);
+                if n > raw.len() {
+                    buf.push(0);
+                }
+                buf
+            }
             _ => return Err(self.err("MemCpy src is not a pointer")),
         };
-        let bytes = self.read_bytes(s.loc, s.loc, n)?;
         self.write_bytes(d.loc, &bytes)?;
         Ok(dst.clone())
     }
@@ -1923,6 +1986,29 @@ impl Vm {
         let bytes = vec![val; n];
         self.write_bytes(d.loc, &bytes)?;
         Ok(dst.clone())
+    }
+
+    fn pack_frame_argv(&mut self, extras: &[Value]) -> Value {
+        let frame = self.frames.last_mut().unwrap();
+        let off = (frame.mem.len() + 7) & !7;
+        frame.mem.resize(off + extras.len() * 8, 0);
+        for (i, v) in extras.iter().enumerate() {
+            let bits = match v {
+                Value::Ptr(p) => p.pack(),
+                other => other.as_u64(),
+            };
+            let pos = off + i * 8;
+            frame.mem[pos..pos + 8].copy_from_slice(&bits.to_le_bytes());
+        }
+        Value::Ptr(Ptr {
+            loc: Loc::Frame {
+                frame_id: frame.frame_id,
+                offset: off as u32,
+            },
+            width: 8,
+            signed: true,
+            packed: false,
+        })
     }
 
     fn pack_argv(&mut self, extras: &[Value]) -> Result<Value> {

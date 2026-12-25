@@ -141,10 +141,10 @@ pub fn dispatch(vm: &mut Vm, id: NativeId, args: &[Value]) -> Result<Value> {
         }
         NativeId::StrCpy => {
             let dst = arg(args, 0)?.clone();
-            let src = vm.stringify(arg(args, 1)?);
-            let n = src.len() + 1;
-            let tmp = vm.intern_str(&src);
-            vm.memcpy(&dst, &tmp, n)
+            let mut bytes = vm.stringify(arg(args, 1)?).into_bytes();
+            bytes.push(0);
+            vm.copy_into(&dst, &bytes)?;
+            Ok(dst)
         }
         NativeId::Abs => {
             let v = arg(args, 0)?;

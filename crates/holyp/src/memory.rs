@@ -2,6 +2,12 @@
 use std::prelude::*;
 use crate::error::{Error, Result};
 use crate::value::Value;
+use std::collections::VecDeque;
+
+/// Keep recently freed block IDs out of immediate circulation so a stale
+/// pointer dereferenced shortly after `Free` still fails with use-after-free,
+/// while long alloc/free loops recycle IDs in constant memory.
+const FREE_QUARANTINE: usize = 64;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ptr {
@@ -127,16 +133,31 @@ pub fn bits_from_value(val: &Value, width: u8) -> Result<u64> {
 #[derive(Debug)]
 pub struct Heap {
     pub blocks: Vec<Option<Vec<u8>>>,
+    gens: Vec<u64>,
+    free_ids: VecDeque<u32>,
 }
 
 impl Heap {
     pub fn new() -> Self {
-        Self { blocks: Vec::new() }
+        Self {
+            blocks: Vec::new(),
+            gens: Vec::new(),
+            free_ids: VecDeque::new(),
+        }
     }
 
     pub fn alloc(&mut self, bytes: Vec<u8>) -> u32 {
+        if self.free_ids.len() >= FREE_QUARANTINE
+            && let Some(id) = self.free_ids.pop_front()
+        {
+            let idx = id as usize;
+            self.blocks[idx] = Some(bytes);
+            self.gens[idx] = self.gens[idx].wrapping_add(1);
+            return id;
+        }
         let id = self.blocks.len() as u32;
         self.blocks.push(Some(bytes));
+        self.gens.push(1);
         id
     }
 
@@ -145,9 +166,39 @@ impl Heap {
     }
 
     pub fn free(&mut self, id: u32) {
-        if let Some(slot) = self.blocks.get_mut(id as usize) {
-            *slot = None;
+        if let Some(slot) = self.blocks.get_mut(id as usize)
+            && slot.take().is_some()
+        {
+            self.free_ids.push_back(id);
         }
+    }
+
+    #[inline]
+    pub fn gen_of(&self, id: u32) -> u64 {
+        self.gens.get(id as usize).copied().unwrap_or(0)
+    }
+
+    #[inline]
+    pub fn is_live_gen(&self, id: u32, generation: u64) -> bool {
+        let idx = id as usize;
+        self.blocks.get(idx).is_some_and(Option::is_some)
+            && self.gens.get(idx).copied() == Some(generation)
+    }
+
+    pub fn live_blocks(&self) -> usize {
+        self.blocks.iter().filter(|b| b.is_some()).count()
+    }
+
+    pub fn live_bytes(&self) -> usize {
+        self.blocks
+            .iter()
+            .filter_map(|b| b.as_ref())
+            .map(Vec::len)
+            .sum()
+    }
+
+    pub fn total_slots(&self) -> usize {
+        self.blocks.len()
     }
 
     pub fn size(&self, id: u32) -> usize {
@@ -197,5 +248,28 @@ mod tests {
         let q = Ptr::unpack(p.pack());
         assert_eq!(p, q);
         assert_eq!(Ptr::unpack(0), Ptr::null());
+    }
+
+    #[test]
+    fn heap_recycles_after_quarantine_and_bumps_gen() {
+        let mut h = Heap::new();
+        let a = h.alloc(vec![1, 2, 3]);
+        let g = h.gen_of(a);
+        assert!(h.is_live_gen(a, g));
+        h.free(a);
+        h.free(a); // double free must be harmless
+        assert!(!h.is_live_gen(a, g));
+        assert!(h.get(a).is_err());
+
+        // Allocate and free enough blocks to flush the quarantine.
+        for _ in 0..(FREE_QUARANTINE * 2) {
+            let id = h.alloc(vec![0; 8]);
+            h.free(id);
+        }
+        assert_eq!(h.live_blocks(), 0);
+        assert_eq!(h.live_bytes(), 0);
+        assert!(h.total_slots() <= FREE_QUARANTINE + 2);
+        // Old generation must never validate a recycled slot.
+        assert!(!h.is_live_gen(a, g));
     }
 }

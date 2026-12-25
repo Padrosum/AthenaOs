@@ -29,6 +29,12 @@ impl Parser {
         }
     }
 
+    /// Class names known from earlier sources of the same session.
+    pub fn with_types(mut self, names: impl IntoIterator<Item = String>) -> Self {
+        self.types.extend(names);
+        self
+    }
+
     pub fn parse(mut self) -> Result<Program> {
         let mut items = Vec::new();
         while !self.is_eof() {

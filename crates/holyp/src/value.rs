@@ -113,6 +113,9 @@ pub struct Chunk {
     /// Global slot last resolved for the name in `constants[i]`, tagged with
     /// the load epoch it is valid for (see `Vm::global_slot`).
     pub slot_cache: Vec<Cell<Option<(u64, SlotInfo)>>>,
+    /// Heap block last allocated for a string literal in `constants[i]`,
+    /// tagged with `(vm_id, block, generation)` (see `Vm::load_const`).
+    pub lit_cache: Vec<Cell<Option<(u64, u32, u64)>>>,
 }
 
 impl Chunk {
@@ -122,6 +125,7 @@ impl Chunk {
             constants: Vec::new(),
             spans: Vec::new(),
             slot_cache: Vec::new(),
+            lit_cache: Vec::new(),
         }
     }
 
@@ -139,6 +143,7 @@ impl Chunk {
         let i = self.constants.len();
         self.constants.push(v);
         self.slot_cache.push(Cell::new(None));
+        self.lit_cache.push(Cell::new(None));
         i as u16
     }
 

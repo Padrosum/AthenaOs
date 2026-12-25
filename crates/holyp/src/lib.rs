@@ -39,6 +39,15 @@ use token::{Token, TokenKind};
 pub const EXIT_MSG: &str = "<exit>";
 
 pub fn parse_source(src: &str, file: &str) -> Result<ast::Program> {
+    parse_source_with(src, file, Vec::new())
+}
+
+/// `types`: oturumun önceki satırlarında tanımlanan sınıflar.
+pub(crate) fn parse_source_with(
+    src: &str,
+    file: &str,
+    types: Vec<String>,
+) -> Result<ast::Program> {
     let dir = file.rsplit_once('/').map_or("", |(d, _)| d);
     let mut tokens = tokenize(src, file, dir, &mut HashSet::new())?;
     let span = tokens
@@ -46,7 +55,10 @@ pub fn parse_source(src: &str, file: &str) -> Result<ast::Program> {
         .map(|t| t.span.clone())
         .unwrap_or_else(|| error::Span::new(file, 1, 1));
     tokens.push(Token::new(TokenKind::Eof, span));
-    Parser::new(tokens).parse().map_err(|e| with_source_of(e, src, file))
+    Parser::new(tokens)
+        .with_types(types)
+        .parse()
+        .map_err(|e| with_source_of(e, src, file))
 }
 
 /// Kaynak satırını yalnız hata bu dosyadaysa ekler; içe alınanlar diskten okunur.
