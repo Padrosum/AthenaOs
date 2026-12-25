@@ -1,0 +1,10 @@
+[package]
+name = "pvim-dene"
+description = "pvim HolyP editörü için konak testleri"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+holyp = { path = "../holyp" }
+hstd = { path = "../hstd" }

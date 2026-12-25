@@ -123,39 +123,37 @@ I64 Spawn(U8 *src = "", U8 *title = "") { return WinOpen(src, title); }
 // Kendi penceresinde açılır; adsız çağrı /Home/Adsiz.HC dosyasını açar.
 U0 Ed(U8 *file = "") { EdOpen(file); }
 
-// Web tarayıcısını kendi penceresinde açar; adres verilmezse başlangıç sayfası açılır.
-U0 Web(U8 *url = "")
+// Yazıyı HolyP kaynağında tırnak içine konacak hale getirir; Free ile geri verilir.
+U8 *SrcEsc(U8 *s)
 {
-  if (!url || !*url)
-  {
-    WinOpen("#include \"/Demo/Tarayici.HC\"\nWinClose;", "Tarayıcı");
-    return;
+  if (!s) s = "";
+  I64 i, k = 0;
+  U8 *y = MAlloc(StrLen(s) * 2 + 1);
+  for (i = 0; s[i]; i++) {
+    U8 c = s[i];
+    if (c == '"' || c == '\\') y[k++] = '\\';
+    else if (c == '$') y[k++] = '$';
+    y[k++] = c < 32 ? ' ' : c;
   }
-  I64 i, n = StrLen(url);
-  U8 *src = MAlloc(n * 2 + 112);
-  U8 *bas = "U8 *TrIlkUrl = \"";
-  U8 *son = "\";\n#include \"/Demo/Tarayici.HC\"\nWinClose;";
-  I64 p = StrLen(bas);
-  MemCpy(src, bas, p);
-  for (i = 0; i < n; i++) {
-    U8 c = url[i];
-    if (c >= 0x20 && c != 0x7F) {
-      if (c == '\\' || c == '"') {
-        src[p++] = '\\';
-        src[p++] = c;
-      } else if (c == '$') {
-        src[p++] = '$';
-        src[p++] = '$';
-      } else {
-        src[p++] = c;
-      }
-    }
-  }
-  I64 sl = StrLen(son);
-  MemCpy(src + p, son, sl + 1);
-  WinOpen(src, "Tarayıcı");
-  Free(src);
+  y[k] = 0;
+  return y;
 }
+
+// Kaynağı kendi penceresinde çalıştırır; %s yerine kaçışlı `arg` girer, program bitince kapanır.
+U0 _Ac(U8 *kalip, U8 *arg, U8 *ad)
+{
+  U8 *k = SrcEsc(arg);
+  U8 *src = StrPrint(kalip, k);
+  WinOpen(src, ad);
+  Free(src);
+  Free(k);
+}
+
+// İnternet tarayıcısı; adres verilmezse başlangıç sayfası açılır.
+U0 Web(U8 *url = "") { _Ac("U8 *TrIlkUrl = \"%s\";\n#include \"/Demo/Tarayici.HC\"\nWinClose;", url, "Tarayıcı"); }
+
+// vim benzeri editör.
+U0 Pvim(U8 *file = "") { _Ac("#include \"/Pvim.HC\"\nPvBaslat(\"%s\", 1);\nWinClose;", file, "pvim"); }
 
 // TempleOS diskindeki dosyaları kopyalar; diske yazmaz.
 U0 RedSea(U8 *dir = "/TempleOS") { "%d dosya %s klasörüne kopyalandı.\n", RsCopy(dir), dir; }

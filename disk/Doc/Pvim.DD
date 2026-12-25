@@ -1,0 +1,114 @@
+$TX+CX,"pvim - Vim benzeri editör"$
+
+$FG,19$pvim$FG$, AthenaOs için HolyP ile yazılmış vim benzeri metin editörüdür. Kabukta $FG,19$pvim dosya$FG$ ya da $FG,19$Pvim("dosya");$FG$ ile kendi penceresinde açılır; çıkınca pencere kendiliğinden kapanır. Göreli yollar bulunduğun klasörden ($FG,19$pwd$FG$) açılır. Dosya yoksa $FG,19$[Yeni]$FG$ olarak başlar ve ilk $FG,19$:w$FG$ ile oluşur.
+
+$HL,1$  Pvim("/Home/not.txt");$HL,0$
+
+$FG,18$Modlar$FG$
+Alt çubukta etkin mod, dosya adı, değiştiyse $FG,19$[+]$FG$, satır ve sütun görünür.
+  $FG,19$NORMAL$FG$        gezinme ve komutlar (başlangıç modu; blok imleç)
+  $FG,19$INSERT$FG$        yazma modu (ince dikey imleç; $FG,19$Esc$FG$ ile çıkılır)
+  $FG,19$REPLACE$FG$       üzerine yazma ($FG,19$R$FG$; $FG,19$Esc$FG$ ile çıkılır)
+  $FG,19$VISUAL$FG$        karakter seçimi ($FG,19$v$FG$) ve $FG,19$V-LINE$FG$ satır seçimi ($FG,19$V$FG$)
+  $FG,19$:$FG$             komut satırı
+  $FG,19$/$FG$, $FG,19$?$FG$          ileri ve geri düz metin arama
+
+$FG,18$NORMAL: Gezinme$FG$
+Hareketlerin ve komutların önüne sayı yazılabilir: $FG,19$5j$FG$, $FG,19$3dd$FG$, $FG,19$d2w$FG$, $FG,19$10G$FG$.
+  h j k l, oklar     sol, aşağı, yukarı, sağ
+  w b e              sonraki/önceki sözcük başı, sözcük sonu
+  W B E              boşlukla ayrılmış büyük sözcükler
+  0, Home            satır başı
+  ^                  ilk boşluk olmayan karakter
+  $, End             satır sonu
+  gg, G, {n}G        ilk satır, son satır, n. satır
+  Ctrl+D, Ctrl+U     yarım sayfa aşağı, yukarı
+  Ctrl+F, Ctrl+B     tam sayfa aşağı, yukarı (PgDn, PgUp)
+  H, M, L            ekranın üstü, ortası, altı
+  zz, zt, zb         imleç satırını ortala, üste al, alta al
+  {, }               önceki, sonraki boş satır (paragraf)
+  %                  eşleşen parantez (), [], {}
+  f{c}, F{c}         satırda ileri/geri {c} karakterine git
+  t{c}, T{c}         {c} karakterinin hemen öncesine/sonrasına git
+  ;, ,               son f/F/t/T hareketini aynı/ters yönde yinele
+  m{a-z}, '{a-z}     işaret koy, işaretli satıra git (`{a-z} tam yere)
+
+$FG,18$NORMAL: Düzenleme$FG$
+  i, a               imlecin önüne, ardına yaz (INSERT)
+  I, A               satırın ilk dolu yerine, sonuna yaz
+  o, O               alta, üste girintili yeni satır aç ve yaz
+  x, X               imleçteki, önceki karakteri sil
+  r{c}, R            tek karakteri değiştir, üzerine yazma moduna gir
+  s, S               karakteri/satırı silip INSERT moduna gir
+  C, D               satır sonuna dek değiştir, sil
+  J                  satırı alttakiyle birleştir
+  ~                  harf boyunu çevir (Türkçe ı/I ve i/İ uyumlu)
+  p, P               sonraya, önceye yapıştır
+  u, Ctrl+R          geri al, yinele (bir INSERT oturumu = tek adım)
+  .                  son değişikliği yinele
+
+$FG,18$İşleçler ve metin nesneleri$FG$
+İşleçler bir hareketle ya da metin nesnesiyle birleşir: $FG,19$d$FG$ sil, $FG,19$c$FG$ değiştir, $FG,19$y$FG$ kopyala, $FG,19$>$FG$ sağa girintile, $FG,19$<$FG$ sola çek.
+  dd cc yy >> <<     bütün satıra uygula (3dd üç satır siler)
+  iw, aw             sözcüğün içi, etrafı (boşlukla)
+  i", a", i', a'     tırnak içi, tırnaklarla birlikte
+  i(, a(, i{, a{     parantez/süslü parantez içi ve etrafı
+  i[, a[             köşeli parantez içi ve etrafı
+Örnek: $FG,19$ci"$FG$ tırnak içini silip yazmaya başlar; $FG,19$da($FG$ paranteziyle birlikte siler.
+
+$FG,18$VISUAL ($FG,19$v$FG$ / $FG,19$V$FG$)$FG$
+Tüm hareketler ve metin nesneleri seçimi genişletir. $FG,19$o$FG$ seçimin iki ucunu değiştirir.
+  d, x               seçimi sil
+  c                  seçimi değiştir (INSERT)
+  y                  seçimi kopyala
+  >, <               seçili satırları girintile, sola çek
+  J                  seçili satırları birleştir
+  ~, u, U            harf boyu çevir, küçük yap, büyük yap (Türkçe)
+
+$FG,18$INSERT$FG$
+  Backspace          önceki karakteri sil (satır başında üst satırla birleştirir)
+  Delete             imleçteki karakteri sil
+  Tab                sonraki sekme katına kadar boşluk (varsayılan 2, :set ts)
+  Enter              yeni satır aç, girintiyi koru
+  Ctrl+W             önceki sözcüğü sil
+  Oklar, Home, End   imleci taşı
+  Esc                NORMAL moduna dön
+
+$FG,18$Arama ve Komutlar ($FG,19$:$FG$)$FG$
+  /metin, ?metin     ileri, geri ara (düz metin)
+  n, N               sonraki, ters yönde eşleşme
+  *, #               imleçteki sözcüğü ileri, geri ara
+  :noh               arama vurgusunu kapat
+  :w, :w ad, :w!     kaydet, başka adla kaydet
+  :q, :q!            çık, değişiklikleri atarak çık
+  :wq, :x, ZZ, ZQ    kaydet ve çık (ZQ kaydetmeden çıkar)
+  :e ad, :e!         dosya aç, değişiklikleri atıp yeniden yükle
+  :{sayı}            o satıra git (ör. :42)
+  :s/a/b/[g]         bu satırda a yerine b koy (g: hepsi; düz metin, düzenli ifade yok)
+  :%s/a/b/g          tüm dosyada değiştir (düz metin)
+  :a,bs/a/b/g        a ile b satırları arasında değiştir (ör. :1,10s/eski/yeni/g)
+  :set nu, :set nonu satır numaralarını aç, kapat
+  :set ts=4          sekme genişliğini ayarla (varsayılan 2)
+  :r ad              dosyanın içeriğini bu satırın altına ekle
+  :help              bu yardım sayfasını aç
+
+Not: Arama ve $FG,19$:s$FG$ komutları düzenli ifade (regex) değil, düz metin kullanır.
+
+$FG,18$Fare, görünüm ve kurtarma$FG$
+Fareyle tıklayınca imleç oraya gider; basılı tutup sürükleyince VISUAL seçim başlar.
+Uzun satırlar yatay kayar. Sekmeler $FG,19$»$FG$, denetim baytları $FG,19$^A$FG$ gibi görünür. $FG,19$.HC$FG$ dosyaları temaya uygun renklendirilir. İkili (NUL içeren) dosyalar açılmaz.
+Değişiklik varsa metin ~20 saniyede bir $FG,19$/Home/.pvim-kurtarma$FG$ dosyasına yedeklenir; olağan kayıt veya çıkışta silinir. Pencere beklenmedik kapanırsa bir sonraki açılışta $FG,19$E$FG$ ile kurtarılır veya $FG,19$S$FG$ ile silinir.
+
+$FG,18$İlk kez vim kullananlar için kısa alıştırma$FG$
+1. Kabukta $FG,19$pvim /Home/deneme.txt$FG$ yazıp Enter'a bas.
+2. Yazmak için $FG,19$i$FG$ tuşuna bas (altta $FG,19$INSERT$FG$ yazar). Birkaç satır yaz:
+$HL,1$   Merhaba AthenaOs
+   Bu ilk deneme satırı
+   Üçüncü satır$HL,0$
+3. $FG,19$Esc$FG$ tuşuna bas: $FG,19$NORMAL$FG$ moduna döndün.
+4. $FG,19$h j k l$FG$ ya da oklarla dolaş, $FG,19$w$FG$ ile sözcük atla, $FG,19$gg$FG$ ile başa git.
+5. Bir satırı silmek için $FG,19$dd$FG$, geri almak için $FG,19$u$FG$, geri yapıştırmak için $FG,19$p$FG$ bas.
+6. Bir sözcüğü değiştirmek için başına gelip $FG,19$cw$FG$ yaz, yeni sözcüğü yaz ve $FG,19$Esc$FG$ bas.
+7. Kaydetmek ve çıkmak için $FG,19$:wq$FG$ yazıp Enter'a bas. Kaydetmeden çıkmak istersen $FG,19$:q!$FG$ yaz.
+
+$LK,"Editör",A="FI:/Doc/Editor.DD"$  $LK,"Kabuk ve dosyalar",A="FI:/Doc/Kabuk.DD"$  $LK,"Başlangıç",A="FI:/Doc/Baslangic.DD"$

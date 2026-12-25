@@ -32,7 +32,7 @@ fn baslangic_sayfasi_ve_web_komutu() {
     )
     .unwrap();
     assert_eq!(r2.env.win_opens.len(), 2);
-    assert_eq!(r2.env.win_opens[0].0, "#include \"/Demo/Tarayici.HC\"\nWinClose;");
+    assert_eq!(r2.env.win_opens[0].0, "U8 *TrIlkUrl = \"\";\n#include \"/Demo/Tarayici.HC\"\nWinClose;");
     // Üretilen kaynak güvenle derlenebilmeli ve tırnak dışarı taşmamalı.
     let src2 = &r2.env.win_opens[1].0;
     assert!(src2.contains(r#"a\"b\\c$$d"#), "kaçış bozuk: {src2}");

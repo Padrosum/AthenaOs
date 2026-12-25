@@ -795,6 +795,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "pvim-dene"
+version = "0.6.0"
+dependencies = [
+ "holyp",
+ "hstd",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
