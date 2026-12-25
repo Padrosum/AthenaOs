@@ -3,7 +3,7 @@
 
 Kullanım: tools/qemu_dene.py [ekran görüntüsü klasörü] [--iso dosya]
 """
-import concurrent.futures, json, os, pathlib, shutil, socket, subprocess, sys, struct, tempfile, time, array
+import concurrent.futures, contextlib, hashlib, json, os, pathlib, shutil, socket, subprocess, sys, struct, tempfile, time, array
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 args = sys.argv[1:]
@@ -32,11 +32,28 @@ for c, k in K.items():
 
 
 
-class Vm:
-    """Kendi QEMU'su olan bağımsız bir oturum."""
+class Rapor:
+    """Bir grubun sonuç satırları ve hata sayısı."""
 
     def __init__(self, name):
         self.name, self.fails, self.lines = name, 0, []
+
+    def say(self, s):
+        self.lines.append(f"  [{self.name}] {s}")
+
+    def denetle(self, name, ok, ayrinti=""):
+        self.fails += not ok
+        self.say(f"tamam  {name}" if ok else f"HATA   {name}: {ayrinti}")
+
+    def close(self):
+        pass
+
+
+class Vm(Rapor):
+    """Kendi QEMU'su olan bağımsız bir oturum."""
+
+    def __init__(self, name, diskler=()):
+        super().__init__(name)
         self.tmp = tmp = pathlib.Path(tempfile.mkdtemp(prefix=f"rt-{name}-"))
         shutil.copy(str(FW).replace("_CODE", "_VARS"), tmp / "vars.fd")
         if iso:
@@ -46,6 +63,8 @@ class Vm:
             (tmp / "esp/EFI/BOOT").mkdir(parents=True)
             shutil.copy(ROOT / "target/x86_64-unknown-uefi/release/rusttemple.efi", tmp / "esp/EFI/BOOT/BOOTX64.EFI")
             disk = ["-drive", f"if=virtio,format=raw,file=fat:rw:{tmp}/esp"]
+        for d in diskler:
+            disk += ["-drive", f"if=virtio,format=raw,file={d}"]
         self.log = tmp / "serial.log"
         # Disk virtio: OVMF, QEMU 11'in ATA/SATA diskinde çekirdeğe gelmeden takılabiliyor.
         self.q = subprocess.Popen(
@@ -72,9 +91,6 @@ class Vm:
             self.shot("acilis-hatasi")
             raise
         self.say(f"açılış {time.time() - t0:.1f} sn")
-
-    def say(self, s):
-        self.lines.append(f"  [{self.name}] {s}")
 
     def __call__(self, cmd, **a):
         self.f.write(json.dumps({"execute": cmd, "arguments": a}) + "\n")
@@ -160,6 +176,10 @@ class Vm:
         if self.q.poll() is None:
             self.q.kill()
         self.q.wait()
+        # Kapanan makineye yazılan son tuş tamponda kalabiliyor; hatası burada yutulur.
+        with contextlib.suppress(OSError):
+            self.f.close()
+        self.s.close()
         if self.log.exists():
             shutil.copy(self.log, shots / f"seri-{self.name}.log")
         shutil.rmtree(self.tmp)
@@ -232,6 +252,10 @@ def grafik(vm):
     vm.case("bellek geri dönüyor",
             "I64 m=MemUsed; for(k=0;k<20;k++) Free(MAlloc(1000000)); \"fark %d\\n\", MemUsed-m<4000000;", "fark 1")
     vm.shot("4-son")
+    kapat(vm)
+
+
+def kapat(vm):
     try:
         vm.type("ShutDown;\n")
     except (OSError, ValueError):
@@ -284,15 +308,130 @@ def ses(vm):
     vm.say(f"{'tamam ' if ok else 'HATA  '} hoparlör kaydı {got if not ok else ''}")
 
 
+def linux(*cmd, girdi=None):
+    """Linux tarafı araçları; uzun Türkçe adlar için mtools UTF-8 yerel ayar ister."""
+    return subprocess.run(cmd, input=girdi, capture_output=True, encoding="utf-8", errors="replace",
+                          env={**os.environ, "LC_ALL": "C.UTF-8"}, timeout=60)
+
+
+def yeni_disk(img, *mb):
+    r = linux(str(ROOT / "tools/disk.sh"), str(img), *mb)
+    assert r.returncode == 0, f"disk.sh: {r.stderr}"
+    return f"{img}@@1M"  # mtools: bölüm 1 MiB'ta başlar
+
+
+def ozet(path):
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def fsck(r, name, img):
+    # fsck.fat konum almaz; bölüm ayrı dosyaya kopyalanır.
+    bolum = img.with_suffix(".bolum")
+    linux("dd", f"if={img}", f"of={bolum}", "bs=1M", "skip=1", "conv=sparse")
+    c = linux("fsck.fat", "-n", str(bolum))
+    bolum.unlink()
+    r.denetle(name, c.returncode == 0, c.stdout + c.stderr)
+
+
+def icerik(r, part, yol, want):
+    c = linux("mcopy", "-i", part, f"::{yol}", "-")
+    r.denetle(f"Linux okuyor: {yol}", c.returncode == 0 and c.stdout == want,
+              f"beklenen {want!r}, gelen {c.stdout!r} {c.stderr.strip()}")
+
+
+@contextlib.contextmanager
+def makine(r, name, *diskler):
+    """Grubun içinde bir açılış; hatası gruba yazılır, sonraki senaryo yine çalışır."""
+    vm = Vm.__new__(Vm)
+    try:
+        vm.__init__(name, diskler)
+        yield vm
+    except Exception as e:
+        vm.fails += 1
+        vm.say(f"HATA   {type(e).__name__}: {e}")
+    finally:
+        vm.close()
+        r.fails += vm.fails
+        r.lines += vm.lines
+
+
+def kalici(r):
+    with tempfile.TemporaryDirectory(prefix="rt-disk-") as d:
+        d = pathlib.Path(d)
+
+        # 1) Yaz, kapat, Linux'tan denetle ve dosya ekle, yeniden aç.
+        img = d / "home.img"
+        part = yeni_disk(img)
+        once = ozet(img)
+        c = linux(str(ROOT / "tools/disk.sh"), str(img))
+        r.denetle("disk.sh var olan imaja dokunmuyor", c.returncode != 0 and ozet(img) == once, c.stdout)
+        fsck(r, "yeni imaj fsck", img)
+        tr = "İğde çiçeği ışık.txt"
+        yok = ["Yazılamadı", "Kopyalanamadı", "Silinemedi", "error"]
+        with makine(r, "kalici-yaz", img) as vm:
+            vm.case("Write ve Append", 'Write("/Home/a.txt","selam"); Append("/Home/a.txt"," dünya");', no=yok)
+            vm.case("MkDir", 'MkDir("/Home/Klasor");', "ans=0")
+            vm.case("klasöre yazma", 'Write("/Home/Klasor/ic.txt","iç dosya");', no=yok)
+            vm.case("Cp", 'Cp("/Home/a.txt","/Home/Klasor/kopya.txt");', no=yok)
+            vm.case("Rm", 'Write("/Home/sil.txt","x"); Rm("/Home/sil.txt");', no=yok)
+            vm.case("Türkçe ad", f'Write("/Home/{tr}","ağaç");', no=yok)
+            kapat(vm)
+        fsck(r, "kapanış sonrası fsck", img)
+        for yol, want in (("a.txt", "selam dünya"), ("Klasor/ic.txt", "iç dosya"),
+                          ("Klasor/kopya.txt", "selam dünya"), (tr, "ağaç")):
+            icerik(r, part, yol, want)
+        c = linux("mdir", "-i", part, "-b", "-/", "::")
+        r.denetle("silinen dosya diskte yok", c.returncode == 0 and "sil.txt" not in c.stdout, c.stdout + c.stderr)
+        c = linux("mcopy", "-i", part, "-", "::Linux güncesi.txt", girdi="Linux'tan selam: şöğüt")
+        r.denetle("Linux'tan dosya ekleme", c.returncode == 0, c.stderr)
+        with makine(r, "kalici-oku", img) as vm:
+            vm.case("Ls", 'Ls("/Home");', "Klasor", "a.txt", tr, no=["sil.txt"])
+            vm.case("a.txt duruyor", 'Type("/Home/a.txt");', "selam dünya\n")
+            vm.case("klasör duruyor", 'Type("/Home/Klasor/ic.txt");', "iç dosya\n")
+            vm.case("kopya duruyor", 'Type("/Home/Klasor/kopya.txt");', "selam dünya\n")
+            vm.case("Türkçe adlı duruyor", f'Type("/Home/{tr}");', "ağaç\n")
+            vm.case("silinen yok", 'Type("/Home/sil.txt");', "Dosya yok")
+            vm.case("Linux'un dosyası", 'Type("/Home/Linux güncesi.txt");', "Linux'tan selam: şöğüt\n")
+            kapat(vm)
+        fsck(r, "ikinci kapanış sonrası fsck", img)
+
+        # 2) Komut isteme döner dönmez makine öldürülür; dosya diskte olmalı.
+        img = d / "oldur.img"
+        part = yeni_disk(img)
+        with makine(r, "kalici-oldur", img) as vm:
+            vm.case("öldürmeden önce Write", 'Write("/Home/ani.txt","hemen");', no=["Yazılamadı", "error"])
+            vm.q.kill()
+            vm.q.wait()
+        icerik(r, part, "ani.txt", "hemen")
+
+        # 3) Etiketi başka olan FAT32 diske tek bayt yazılmamalı.
+        img = d / "baska.img"
+        part = yeni_disk(img, "64")
+        for cmd in (("mlabel", "-i", part, "::RUSTTEMPLE2"), ("mcopy", "-i", part, "-", "::benim.txt")):
+            c = linux(*cmd, girdi="dokunma")
+            assert c.returncode == 0, f"{cmd[0]}: {c.stderr}"
+        with open(img, "rb") as f:
+            f.seek((1 << 20) + 71)  # BPB'deki birim etiketi
+            assert f.read(11) == b"RUSTTEMPLE2", "etiket değişmedi"
+        once = ozet(img)
+        with makine(r, "kalici-baska", img) as vm:
+            vm.case("başka diskle Write", 'Write("/Home/n.txt","bir"); Type("/Home/n.txt");', "bir\n")
+            vm.case("başka diskin dosyası görünmüyor", 'Type("/Home/benim.txt");', "Dosya yok")
+            kapat(vm)
+        r.denetle("başka etiketli disk bayt bayt aynı", ozet(img) == once, "imaj değişmiş")
+
+
 def acilis(vm):
     pass
 
 
 def run(name, fn):
-    vm = None
+    # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
+    vm = Rapor(name) if fn is kalici else Vm.__new__(Vm)
     try:
-        vm = Vm.__new__(Vm)
-        vm.__init__(name)
+        if fn is not kalici:
+            vm.__init__(name)
         fn(vm)
     except Exception as e:
         vm.fails += 1
@@ -304,7 +443,7 @@ def run(name, fn):
 
 
 # Her grup ayrı makinede ve aynı anda; "acilis" kopyaları açılışın kararlılığını yoklar.
-jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses)]
+jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses), ("kalici", kalici)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
