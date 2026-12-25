@@ -121,6 +121,8 @@ extern "win64" fn kernel() -> ! {
     gfx::init(FB.get().unwrap());
     con::init();
     arch::init();
+    #[cfg(feature = "disk-dene")]
+    virtio::disk_dene();
     hstd::hal::set(&HAL);
     holyp::host::register(api::FNS);
     for (path, data) in DISK {
