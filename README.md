@@ -17,6 +17,46 @@ tools/virt-manager.sh  # virt-manager'a makine olarak ekler ve açar (kök yetki
 
 QEMU, OVMF (edk2), mtools, dosfstools ve xorriso gerekir.
 
+## USB belleğe kurulum
+
+`tools/kurulum.rb` (Ruby 3, gem gerektirmez) bir USB belleği herhangi bir UEFI PC'de AthenaOs açan,
+`/Home`'a yazılanları saklayan bir belleğe çevirir. `sudo` ile çalıştırmayın: yalnız aygıta yazarken
+kendisi ister.
+
+```bash
+ruby tools/kurulum.rb                       # adım adım: denetler, derler, belleği sorar, onay ister
+ruby tools/kurulum.rb kur --kuru            # hiçbir şeyi değiştirmeden yapılacakları yazar
+ruby tools/kurulum.rb liste                 # hangi disklere yazılabilir, hangilerine neden yazılmaz
+ruby tools/kurulum.rb kur --aygit /dev/sdb --veri kalici/home.img   # eski /Home dosyalarını da taşır
+```
+
+**Seçilen bellekteki her şey silinir**: bölümler ve bütün dosyalar. Yazmadan önce ne silineceği
+gösterilir ve aygıtın adını (ör. `sdb`) yazmanız istenir. Yalnız bütün, çıkarılabilir ya da USB, sistemin
+kullanmadığı, 2 TB'tan küçük diskler kabul edilir; bunu kapatan bir seçenek yoktur.
+
+Bellekte iki bölüm olur: `ATHENAOS` (FAT32, `/Home`; Windows ve Linux'ta da okunur) ve `ATHENA_EFI`
+(64 MB, sistem). Veri bölümü en çok 4 GB'tır, çünkü AthenaOs onu açılışta belleğe yükler; `--tumu` diskin
+kalanını kullanır. `/Home` içindekiler bilgisayarın belleğinin yarısını aşarsa bağlanmaz.
+
+Açmak için: bellek takılıyken bilgisayarı başlatın, önyükleme menüsünden (çoğunda F12, F11, F9, F8 ya da
+Esc) UEFI USB belleği seçin. Secure Boot kapalı olmalı. Bilgisayarın kendi disklerinden birinin etiketi de
+`ATHENAOS` ise `/Home` o olur.
+
+```bash
+ruby tools/kurulum.rb guncelle                     # yalnız sistemi yeniler, dosyalar kalır
+ruby tools/kurulum.rb yedekle /dev/sdb yedek/      # /Home dosyaları yedek/ klasörüne (boş olmalı)
+ruby tools/kurulum.rb geri-yukle /dev/sdb yedek/   # geri; aynı adlıların üstüne yazar
+ruby tools/kurulum.rb denetle /dev/sdb             # bölüm tablosu, fsck.fat -n, EFI özeti
+ruby tools/kurulum.rb dene /dev/sdb                # QEMU'da açar; belleğe hiçbir şey yazılmaz
+ruby tools/kurulum.rb imaj athena.img --boyut 1024 # belleksiz: aynı yerleşimle imaj (kök istemez)
+ruby tools/kurulum_test.rb                         # aracın sınamaları (gerçek aygıta dokunmaz)
+GRUP=kurulum tools/qemu_dene.py                    # imajı QEMU'da USB bellek olarak açar (önce cargo cekirdek)
+```
+
+Gerekenler: util-linux (Debian'da ayrıca `fdisk`), dosfstools, mtools; derlemek için rustup; `dene` için
+QEMU, OVMF ve `acl`. Eksik olanı araç paket adıyla söyler. `yedekle`, `geri-yukle`, `denetle` ve
+`guncelle` aygıt yerine imaj dosyası da alır.
+
 ## Kalıcı dosyalar
 
 virtio, SATA (AHCI), NVMe diskteki ya da USB bellekteki, etiketi tam olarak `ATHENAOS` olan ilk FAT32 birimi `/Home` olur. `/Home`'a
