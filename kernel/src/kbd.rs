@@ -1,7 +1,9 @@
-//! PS/2 klavye ve fare. Çözümleme kesmede yapılır, tuşlar halka tampona girer.
+//! PS/2 klavye ve fare. Çözümleme kesmede yapılır; tuşlar ve fare düğmeleri oluş sırasıyla tek
+//! halka tampona girer. Tamponu yalnız pencere yöneticisi okur ([`next`]) ve odaktaki pencereye
+//! dağıtır; programlar buraya doğrudan bakmaz.
 use crate::arch::{inb, outb};
 use core::sync::atomic::{
-    AtomicBool, AtomicI32, AtomicU8, AtomicU16, AtomicU32, AtomicUsize, Ordering::*,
+    AtomicBool, AtomicI32, AtomicU8, AtomicU64, AtomicUsize, Ordering::*,
 };
 
 pub const SHIFT: u32 = 1 << 24;
@@ -19,24 +21,16 @@ pub const PGUP: u32 = SPECIAL + 0x49;
 pub const PGDN: u32 = SPECIAL + 0x51;
 pub const DEL: u32 = SPECIAL + 0x53;
 
-const N: usize = 256;
-static BUF: [AtomicU32; N] = [const { AtomicU32::new(0) }; N];
+const N: usize = 512;
+/// Halkada bırakmalar ve fare için ayrılan yer; doluyken yeni basmalar atılır.
+const SPARE: usize = 128;
+static BUF: [AtomicU64; N] = [const { AtomicU64::new(0) }; N];
 static HEAD: AtomicUsize = AtomicUsize::new(0);
 static TAIL: AtomicUsize = AtomicUsize::new(0);
-/// KeyEvent kuyruğu: KeyGet'ten bağımsız basma/bırakma olayları (bit 8 = bırakma).
-const EV_N: usize = 512;
-const EV_UP: u16 = 1 << 8;
-static EV_BUF: [AtomicU16; EV_N] = [const { AtomicU16::new(0) }; EV_N];
-static EV_HEAD: AtomicUsize = AtomicUsize::new(0);
-static EV_TAIL: AtomicUsize = AtomicUsize::new(0);
-/// Olay kuyruğuna göre basılı görünen tuşlar (yalnız kesme günceller).
-static EV_DOWN: [AtomicBool; 256] = [const { AtomicBool::new(false) }; 256];
-static EV_DOWN_N: AtomicUsize = AtomicUsize::new(0);
 /// Basılı tuşlar; genişletilmiş kodlar +128.
 static DOWNS: [AtomicBool; 256] = [const { AtomicBool::new(false) }; 256];
 static EXT: AtomicBool = AtomicBool::new(false);
 static CAPS: AtomicBool = AtomicBool::new(false);
-static BREAK: AtomicBool = AtomicBool::new(false);
 pub static LAYOUT_US: AtomicBool = AtomicBool::new(false);
 
 pub static MOUSE_X: AtomicI32 = AtomicI32::new(320);
@@ -135,26 +129,48 @@ fn mouse_byte(b: u8) {
     move_mouse(dx, -dy, f as u8);
 }
 
-fn push_event(ix: usize, press: bool, was_down: bool) {
-    let h = EV_HEAD.load(Relaxed);
-    let free = EV_N.saturating_sub(h.wrapping_sub(EV_TAIL.load(Acquire)));
-    let down_n = EV_DOWN_N.load(Relaxed);
-    if press {
-        // Yineleme yeni basma üretmez; basılı her tuşun bırakılması için bir yuva ayrılır.
-        if was_down || EV_DOWN[ix].load(Relaxed) || free < down_n + 2 {
-            return;
-        }
-        EV_DOWN[ix].store(true, Relaxed);
-        EV_DOWN_N.store(down_n + 1, Relaxed);
-        EV_BUF[h % EV_N].store(ix as u16, Relaxed);
-        EV_HEAD.store(h.wrapping_add(1), Release);
-    } else if EV_DOWN[ix].swap(false, Relaxed) {
-        EV_DOWN_N.store(down_n.saturating_sub(1), Relaxed);
-        if free > 0 {
-            EV_BUF[h % EV_N].store(ix as u16 | EV_UP, Relaxed);
-            EV_HEAD.store(h.wrapping_add(1), Release);
-        }
+/// Halkadaki kayıt.
+pub enum Input {
+    /// `ix` tarama kodu (genişletilmişler +128); `key` çözülmüş tuş, yoksa 0. `repeat`: tuş zaten
+    /// basılıydı.
+    Key { ix: usize, press: bool, repeat: bool, key: u32 },
+    /// Düğmeler değişti; yer, değiştiği andaki yerdir.
+    Mouse { x: usize, y: usize, buttons: u8 },
+}
+
+const PRESS: u64 = 1 << 40;
+const REPEAT: u64 = 1 << 41;
+const MOUSE: u64 = 1 << 42;
+
+fn push(v: u64, spare: usize) {
+    let h = HEAD.load(Relaxed);
+    if h.wrapping_sub(TAIL.load(Acquire)) < N - spare {
+        BUF[h % N].store(v, Relaxed);
+        HEAD.store(h.wrapping_add(1), Release);
     }
+}
+
+pub fn next() -> Option<Input> {
+    let t = TAIL.load(Relaxed);
+    if t == HEAD.load(Acquire) {
+        return None;
+    }
+    let v = BUF[t % N].load(Relaxed);
+    TAIL.store(t.wrapping_add(1), Release);
+    Some(if v & MOUSE != 0 {
+        Input::Mouse {
+            x: (v >> 8 & 0xFFF) as usize,
+            y: (v >> 20 & 0xFFF) as usize,
+            buttons: v as u8,
+        }
+    } else {
+        Input::Key {
+            ix: (v >> 32 & 0xFF) as usize,
+            press: v & PRESS != 0,
+            repeat: v & REPEAT != 0,
+            key: v as u32,
+        }
+    })
 }
 
 fn key_byte(b: u8) {
@@ -182,32 +198,41 @@ pub fn usb_mouse(dx: i32, dy: i32, buttons: u8) {
 }
 
 fn move_mouse(dx: i32, dy: i32, buttons: u8) {
-    MOUSE_X.store((MOUSE_X.load(Relaxed) + dx).clamp(0, 639), Relaxed);
-    MOUSE_Y.store((MOUSE_Y.load(Relaxed) + dy).clamp(0, 479), Relaxed);
-    MOUSE_B.store(buttons & 7, Relaxed);
+    let x = (MOUSE_X.load(Relaxed) + dx).clamp(0, 639);
+    let y = (MOUSE_Y.load(Relaxed) + dy).clamp(0, 479);
+    MOUSE_X.store(x, Relaxed);
+    MOUSE_Y.store(y, Relaxed);
+    let buttons = buttons & 7;
+    if MOUSE_B.swap(buttons, Relaxed) != buttons {
+        push(MOUSE | (y as u64) << 20 | (x as u64) << 8 | buttons as u64, 0);
+    }
     MOUSE_SEEN.store(true, Relaxed);
 }
 
 fn key(ix: usize, press: bool) {
     let (sc, ext) = (ix as u8 & 0x7F, ix >= 128);
     let was_down = DOWNS[ix].swap(press, Relaxed);
-    if sc != 0 {
-        push_event(ix, press, was_down);
-    }
-    if !press {
+    if sc == 0 {
         return;
     }
+    let at = (ix as u64) << 32;
+    if press {
+        let repeat = if was_down { REPEAT } else { 0 };
+        push(at | PRESS | repeat | translate(sc, ext) as u64, SPARE);
+    } else {
+        push(at, 0);
+    }
+}
+
+/// Basılan tuşun karakteri ya da özel kodu, değiştirici bitleriyle; kendi başına tuş üretmiyorsa 0.
+fn translate(sc: u8, ext: bool) -> u32 {
     let on = |i: usize| DOWNS[i].load(Relaxed);
     let shift = on(0x2A) || on(0x36);
     let ctrl = on(0x1D) || on(0x1D + 128);
     let (alt, altgr) = (on(0x38), on(0x38 + 128));
     if sc == 0x3A {
         CAPS.fetch_xor(true, Relaxed);
-        return;
-    }
-    if ctrl && alt && sc == 0x2E {
-        BREAK.store(true, Relaxed);
-        return;
+        return 0;
     }
     let us = LAYOUT_US.load(Relaxed);
     let ch = if ext {
@@ -238,41 +263,13 @@ fn key(ix: usize, press: bool) {
     let mut k = match ch {
         Some(c) => c as u32,
         // Shift, Ctrl ve Alt tek başına tuş üretmez.
-        None if matches!(sc, 0x2A | 0x36 | 0x1D | 0x38 | 0x45 | 0x46) => return,
+        None if matches!(sc, 0x2A | 0x36 | 0x1D | 0x38 | 0x45 | 0x46) => return 0,
         None => SPECIAL + sc as u32,
     };
     k |= if shift { SHIFT } else { 0 } | if ctrl { CTRL } else { 0 } | if alt { ALT } else { 0 };
-    let h = HEAD.load(Relaxed);
-    if h.wrapping_sub(TAIL.load(Acquire)) < N {
-        BUF[h % N].store(k, Relaxed);
-        HEAD.store(h.wrapping_add(1), Release);
-    }
+    k
 }
 
-pub fn pop() -> Option<u32> {
-    let t = TAIL.load(Relaxed);
-    if t == HEAD.load(Acquire) {
-        return None;
-    }
-    let k = BUF[t % N].load(Relaxed);
-    TAIL.store(t.wrapping_add(1), Release);
-    Some(k)
-}
-pub fn pop_event() -> u16 {
-    let t = EV_TAIL.load(Relaxed);
-    if t == EV_HEAD.load(Acquire) {
-        return 0;
-    }
-    let ev = EV_BUF[t % EV_N].load(Relaxed);
-    EV_TAIL.store(t.wrapping_add(1), Release);
-    ev
-}
-pub fn is_down(sc: usize) -> bool {
-    DOWNS.get(sc).is_some_and(|d| d.load(Relaxed))
-}
-pub fn break_pending() -> bool {
-    BREAK.load(Relaxed)
-}
-pub fn take_break() -> bool {
-    BREAK.swap(false, Relaxed)
+pub fn is_down(ix: usize) -> bool {
+    DOWNS[ix].load(Relaxed)
 }

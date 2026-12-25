@@ -1,4 +1,4 @@
-//! 640x480, 16 renk. Metin katmanı ile çizim katmanı birleştirilip ekrana basılır.
+//! 640x480, 16 renk. Metin katmanı ile pencerelerin çizim katmanları birleştirilip ekrana basılır.
 use crate::global::Global;
 use crate::kbd;
 use alloc::vec;
@@ -43,13 +43,30 @@ pub struct Gfx {
     scale: usize,
     pub cells: Vec<Cell>,
     prev_cells: Vec<Option<Cell>>,
+    /// Hücrede çizimi görünen katmanın `present`e verilen dizideki sırası; `NO_LAYER` yalnız metin.
+    pub owner: Vec<u8>,
     text_fb: Vec<u8>,
-    /// Programların çizdiği katman; metnin üstünde durur.
-    pub dc: Vec<u8>,
     shown: Vec<u8>,
     line: Vec<u32>,
     /// İmleç hücresi.
     pub cursor: Option<(usize, usize)>,
+}
+
+pub const NO_LAYER: u8 = 0xFF;
+
+/// Bir pencerenin çizim katmanı. Pencere ne boyda olursa olsun 640x480'dir; pencere bunun sol
+/// üstünden sığan kadarını gösterir. Editör pencerelerinde boştur.
+pub struct Layer {
+    pub px: Vec<u8>,
+    /// Son silmeden beri çizildi mi? Çizilmediyse birleştirirken atlanır.
+    pub used: bool,
+}
+
+/// Birleştirilecek katman ve sol üstünün ekrandaki hücresi.
+pub struct Placed<'a> {
+    pub px: &'a [u8],
+    pub col: usize,
+    pub row: usize,
 }
 
 static GFX: Global<Option<Gfx>> = Global::new(None);
@@ -69,7 +86,7 @@ pub fn init(fb: Fb) {
         cells: vec![Cell { ch: b' ', fg: 1, bg: 15 }; COLS * ROWS],
         prev_cells: vec![None; COLS * ROWS],
         text_fb: vec![0; W * H],
-        dc: vec![TRANSPARENT; W * H],
+        owner: vec![NO_LAYER; COLS * ROWS],
         shown: vec![TRANSPARENT; W * H],
         line: vec![0; W * scale],
         cursor: None,
@@ -105,10 +122,31 @@ impl Gfx {
             self.cells[row * COLS + col + i] = Cell { ch: glyph(c), fg, bg };
         }
     }
+}
+
+impl Layer {
+    /// Bellek yetmiyorsa `None`.
+    pub fn new() -> Option<Self> {
+        let mut px = Vec::new();
+        px.try_reserve_exact(W * H).ok()?;
+        px.resize(W * H, TRANSPARENT);
+        Some(Self { px, used: false })
+    }
+
+    pub const fn empty() -> Self {
+        Self { px: Vec::new(), used: false }
+    }
+
+    pub fn clear(&mut self) {
+        if core::mem::take(&mut self.used) {
+            self.px.fill(TRANSPARENT);
+        }
+    }
 
     pub fn plot(&mut self, x: i64, y: i64, c: u8) {
         if (0..W as i64).contains(&x) && (0..H as i64).contains(&y) {
-            self.dc[y as usize * W + x as usize] = c;
+            self.used = true;
+            self.px[y as usize * W + x as usize] = c;
         }
     }
 
@@ -116,8 +154,9 @@ impl Gfx {
         let cl = |v: i64, m: usize| v.clamp(0, m as i64) as usize;
         let (x0, x1) = (cl(x, W), cl(x.saturating_add(w), W));
         if x0 < x1 {
+            self.used = true;
             for r in cl(y, H)..cl(y.saturating_add(h), H) {
-                self.dc[r * W + x0..r * W + x1].fill(c);
+                self.px[r * W + x0..r * W + x1].fill(c);
             }
         }
     }
@@ -193,6 +232,7 @@ impl Gfx {
             return;
         }
         let flip_x = flags & 1 != 0;
+        self.used = true;
         let flip_y = flags & 2 != 0;
         let ox0 = (x0 - x) as usize;
         let dx0 = x0 as usize;
@@ -201,7 +241,7 @@ impl Gfx {
             let oy = (dy - y) as usize;
             let sy = if flip_y { h - 1 - oy } else { oy };
             let src = &pixels[sy * w..(sy + 1) * w];
-            let dst = &mut self.dc[dy as usize * W + dx0..][..count];
+            let dst = &mut self.px[dy as usize * W + dx0..][..count];
             if flip_x {
                 for (i, out) in dst.iter_mut().enumerate() {
                     let c = src[w - 1 - (ox0 + i)];
@@ -225,10 +265,11 @@ impl Gfx {
             return;
         }
         let (x, y) = (x as usize, y as usize);
-        let target = self.dc[y * W + x];
+        let target = self.px[y * W + x];
         if target == c {
             return;
         }
+        self.used = true;
         let fill_span = |dc: &mut [u8], sx: usize, sy: usize| -> (usize, usize) {
             let row = sy * W;
             let mut lx = sx;
@@ -243,7 +284,7 @@ impl Gfx {
             (lx, rx)
         };
         // Her şerit yığına girmeden boyandığı için en çok ~W*H/4 şerit birikebilir.
-        let (lx, rx) = fill_span(&mut self.dc, x, y);
+        let (lx, rx) = fill_span(&mut self.px, x, y);
         let mut stack = Vec::with_capacity(256);
         stack.push((y as u16, lx as u16, rx as u16));
         while let Some((sy, lx, rx)) = stack.pop() {
@@ -252,8 +293,8 @@ impl Gfx {
                 let row = ny * W;
                 let mut px = lx;
                 while px <= rx {
-                    if self.dc[row + px] == target {
-                        let (nlx, nrx) = fill_span(&mut self.dc, px, ny);
+                    if self.px[row + px] == target {
+                        let (nlx, nrx) = fill_span(&mut self.px, px, ny);
                         stack.push((ny as u16, nlx as u16, nrx as u16));
                         px = nrx + 1;
                     } else {
@@ -276,7 +317,7 @@ impl Gfx {
             return;
         }
         if dx <= -(W as i64) || dx >= W as i64 || dy <= -(H as i64) || dy >= H as i64 {
-            self.dc.fill(TRANSPARENT);
+            self.clear();
             return;
         }
         let shift_row = |dc: &mut [u8], src_y: usize, dst_y: usize| {
@@ -294,31 +335,33 @@ impl Gfx {
         if dy >= 0 {
             let uy = dy as usize;
             for dst_y in (uy..H).rev() {
-                shift_row(&mut self.dc, dst_y - uy, dst_y);
+                shift_row(&mut self.px, dst_y - uy, dst_y);
             }
-            self.dc[..uy * W].fill(TRANSPARENT);
+            self.px[..uy * W].fill(TRANSPARENT);
         } else {
             let uy = (-dy) as usize;
             for dst_y in 0..H - uy {
-                shift_row(&mut self.dc, dst_y + uy, dst_y);
+                shift_row(&mut self.px, dst_y + uy, dst_y);
             }
-            self.dc[(H - uy) * W..].fill(TRANSPARENT);
+            self.px[(H - uy) * W..].fill(TRANSPARENT);
         }
     }
 
     /// Çizim katmanındaki piksel rengini döndürür; saydam veya ekran dışıysa -1.
     pub fn peek(&self, x: i64, y: i64) -> i64 {
         if (0..W as i64).contains(&x) && (0..H as i64).contains(&y) {
-            let c = self.dc[y as usize * W + x as usize];
+            let c = self.px[y as usize * W + x as usize];
             if c < 16 {
                 return c as i64;
             }
         }
         -1
     }
+}
 
+impl Gfx {
     /// Katmanları birleştirir, yalnız değişen hücre ve pikselleri ekrana yazar.
-    pub fn present(&mut self, blink: bool) {
+    pub fn present(&mut self, blink: bool, layers: &[Placed]) {
         for cy in 0..ROWS {
             let base = cy * COLS;
             for cx in 0..COLS {
@@ -352,37 +395,51 @@ impl Gfx {
         let max_x = W.min(self.fb.w / s);
         let mut row = [0u8; W];
 
+        // Hücre satırındaki şeritler: (ilk hücre, son hücre + 1, katman).
+        let mut spans: Vec<(usize, usize, Option<&Placed>)> = Vec::with_capacity(COLS);
+
         for y in 0..H.min(self.fb.h) {
+            if y % 8 == 0 {
+                spans.clear();
+                let line = &self.owner[y / 8 * COLS..][..COLS];
+                let mut c = 0;
+                for run in line.chunk_by(|a, b| a == b) {
+                    spans.push((c, c + run.len(), layers.get(run[0] as usize)));
+                    c += run.len();
+                }
+            }
             let row_off = y * W;
-            let dc_row = &self.dc[row_off..row_off + W];
             let txt_row = &self.text_fb[row_off..row_off + W];
             let old = &mut self.shown[row_off..row_off + W];
             let on_mouse = mouse.is_some_and(|(_, my)| y >= my && y < my + ARROW.len());
-            let mut dirty = on_mouse;
-            for c in 0..W / 8 {
-                let off = c * 8;
-                let d = u64::from_ne_bytes(dc_row[off..off + 8].try_into().unwrap());
-                let merged = if d == ALL_TR {
-                    u64::from_ne_bytes(txt_row[off..off + 8].try_into().unwrap())
-                } else {
-                    let inv = !d;
-                    if inv.wrapping_sub(ONES) & !inv & HIGHS == 0 {
-                        d
-                    } else {
-                        let mut b = [0u8; 8];
-                        for k in 0..8 {
-                            let p = dc_row[off + k];
-                            b[k] = if p != TRANSPARENT { p } else { txt_row[off + k] };
-                        }
-                        u64::from_ne_bytes(b)
+            let mut diff = 0;
+            for &(from, to, layer) in &spans {
+                let txt = txt_row[from * 8..to * 8].as_chunks::<8>().0;
+                let out = row[from * 8..to * 8].as_chunks_mut::<8>().0;
+                let was = old[from * 8..to * 8].as_chunks::<8>().0;
+                let Some(l) = layer else {
+                    for ((out, t), o) in out.iter_mut().zip(txt).zip(was) {
+                        *out = *t;
+                        diff |= u64::from_ne_bytes(*t) ^ u64::from_ne_bytes(*o);
                     }
+                    continue;
                 };
-                row[off..off + 8].copy_from_slice(&merged.to_ne_bytes());
-                let o = u64::from_ne_bytes(old[off..off + 8].try_into().unwrap());
-                if merged != o {
-                    dirty = true;
+                let at = (y - l.row * 8) * W + (from - l.col) * 8;
+                let px = l.px[at..at + (to - from) * 8].as_chunks::<8>().0;
+                for (((out, d), t), o) in out.iter_mut().zip(px).zip(txt).zip(was) {
+                    let v = u64::from_ne_bytes(*d);
+                    let inv = !v;
+                    *out = if v == ALL_TR {
+                        *t
+                    } else if inv.wrapping_sub(ONES) & !inv & HIGHS == 0 {
+                        *d
+                    } else {
+                        core::array::from_fn(|k| if d[k] != TRANSPARENT { d[k] } else { t[k] })
+                    };
+                    diff |= u64::from_ne_bytes(*out) ^ u64::from_ne_bytes(*o);
                 }
             }
+            let dirty = on_mouse || diff != 0;
             if !dirty {
                 continue;
             }
