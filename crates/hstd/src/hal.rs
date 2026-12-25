@@ -30,6 +30,12 @@ impl Mem {
         self.leaves(n, self.total / if n <= self.total / 64 { 16 } else { 8 })
     }
 
+    /// Toplamı `n` olan, en büyüğü onun dörtte birini geçmeyen parçalar.
+    pub fn fits_parts(&self, n: usize) -> bool {
+        let keep = self.total / 8;
+        self.fits(n) || self.fits(n / 4) && n.saturating_add(keep) <= self.free
+    }
+
     /// Dosyalar payın hiçbir yerine inmez: disk dolunca `Del`e yer kalsın.
     pub fn fits_file(&self, n: usize) -> bool {
         self.leaves(n, self.total / 8)

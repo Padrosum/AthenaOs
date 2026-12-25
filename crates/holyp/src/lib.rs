@@ -56,8 +56,8 @@ pub(crate) fn parse_source_with(
         .map(|t| t.span.clone())
         .unwrap_or_else(|| error::Span::new(file, 1, 1));
     tokens.push(Token::new(TokenKind::Eof, span));
-    // Ağaç, bayt kodu ve REPL'in sakladığı kopya.
-    memory::room(tokens.len() * 1024)?;
+    // Ağaç, bayt kodu ve REPL'in kopyası sözcük başına ölçülen en çok 1 KB tutuyor.
+    memory::room_parts(tokens.len() * 1024)?;
     derinlik::check(&tokens).map_err(|e| with_source_of(e, src, file))?;
     Parser::new(tokens)
         .with_types(types)

@@ -108,6 +108,14 @@ pub fn room(n: usize) -> Result<()> {
     Err(Error::msg(NO_MEM))
 }
 
+/// Tek blok değil, toplamı `n` eden parçalar için.
+pub fn room_parts(n: usize) -> Result<()> {
+    if (std::hal::get().mem)().fits_parts(n) {
+        return Ok(());
+    }
+    Err(Error::msg(NO_MEM))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ptr {""")
 sub("memory", "    free_ids: VecDeque<u32>,\n}", "    free_ids: VecDeque<u32>,\n"
@@ -320,6 +328,13 @@ sub("compiler", "                ty = Ty::Array(Box::new(elem), Some(n));\n     
 """)
 sub("compiler", "                let n = match len {\n                    Expr::Int(n, _) => *n,\n",
     "                let (n, at) = match len {\n                    Expr::Int(n, at) => (*n, at),\n")
+sub("repl", "    capture: bool,\n}", "    capture: bool,\n    /// Son derlemenin tuttuğu bellek; saklanan tanımlar her satırda yeniden derlenir.\n    cost: usize,\n}")
+sub("repl", "            capture: false,\n", "            capture: false,\n            cost: 0,\n")
+sub("repl", "            capture: true,\n", "            capture: true,\n            cost: 0,\n")
+sub("repl", "        let program = parse_repl(src, &self.sticky)?;\n",
+    "        crate::memory::room_parts(self.cost * 2)?;\n        let before = (std::hal::get().mem)().free;\n"
+    "        let program = parse_repl(src, &self.sticky)?;\n")
+sub("repl", "        self.vm.reload_compiled(", "        self.cost = before.saturating_sub((std::hal::get().mem)().free);\n        self.vm.reload_compiled(")
 sub("repl", "self.vm.reload_compiled(&compiled, true);", "self.vm.reload_compiled(&compiled, true)?;")
 sub("repl", "self.vm.write_str(&compiled.exe_stdout);", "self.vm.write_str(&compiled.exe_stdout)?;")
 

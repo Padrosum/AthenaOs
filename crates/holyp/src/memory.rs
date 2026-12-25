@@ -20,6 +20,14 @@ pub fn room(n: usize) -> Result<()> {
     Err(Error::msg(NO_MEM))
 }
 
+/// Tek blok değil, toplamı `n` eden parçalar için.
+pub fn room_parts(n: usize) -> Result<()> {
+    if (std::hal::get().mem)().fits_parts(n) {
+        return Ok(());
+    }
+    Err(Error::msg(NO_MEM))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ptr {
     pub loc: Loc,

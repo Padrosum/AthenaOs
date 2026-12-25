@@ -11,6 +11,8 @@ pub struct ReplSession {
     sticky: Vec<Item>,
     vm: Vm,
     capture: bool,
+    /// Son derlemenin tuttuğu bellek; saklanan tanımlar her satırda yeniden derlenir.
+    cost: usize,
 }
 
 pub struct EvalOut {
@@ -27,6 +29,7 @@ impl ReplSession {
             sticky: Vec::new(),
             vm,
             capture: false,
+            cost: 0,
         }
     }
 
@@ -38,6 +41,7 @@ impl ReplSession {
             sticky: Vec::new(),
             vm,
             capture: true,
+            cost: 0,
         }
     }
 
@@ -53,6 +57,8 @@ impl ReplSession {
                 ans: String::new(),
             });
         }
+        crate::memory::room_parts(self.cost * 2)?;
+        let before = (std::hal::get().mem)().free;
         let program = parse_repl(src, &self.sticky)?;
         let mut to_run = Vec::new();
         let mut new_sticky = Vec::new();
@@ -104,6 +110,7 @@ impl ReplSession {
         let mut items = sticky.clone();
         items.extend(to_run);
         let compiled = compile_program(&Program { items }).map_err(|e| e.with_source(src))?;
+        self.cost = before.saturating_sub((std::hal::get().mem)().free);
         self.vm.reload_compiled(&compiled, true)?;
         self.vm.captured.clear();
         if !compiled.exe_stdout.is_empty() {
