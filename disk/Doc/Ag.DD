@@ -1,0 +1,68 @@
+$TX+CX,"Ağ"$
+
+Kart varsa ağ açılıştan sonra arkada kendiliğinden kurulur (DHCP). Tanınan kartlar: virtio-net, e1000, e1000e. Kart yoksa buradaki işlevler hata vermez, durumu söyler.
+
+$FG,5$Bakmak ve indirmek$FG$
+$FG,4$NetRep$FG$ kartı, adresi ve DNS sunucusunu yazar.
+$HL,1$  NetRep;$HL,0$
+$FG,4$Wget(adres, dosya)$FG$ indirir. $FG,4$Ctrl+Alt+C$FG$ keser.
+$HL,1$  Wget("https://example.com/", "/Home/ornek.html");$HL,0$
+
+$FG,5$Hazır mı?$FG$
+$FG,4$NetUp$FG$: adres alındıysa 1. $FG,4$NetInfo$FG$: NetRep'in yazdığı metni döndürür.
+$HL,1$  if (NetUp)
+    "Ağ hazır\n";
+  else
+    "Ağ yok\n";
+  "%s", NetInfo;$HL,0$
+
+$FG,5$Program içinden istek$FG$
+$FG,4$HttpOpen(adres, gövde, tür)$FG$ isteği başlatır, hemen döner ve bir numara verir. Gövde boşsa GET, doluysa POST olur. Tür boşsa form sayılır. En çok 8 istek açık olabilir; yer yoksa -1 döner.
+$FG,4$HttpState(no)$FG$: 0 sürüyor, 1 bitti, -1 olmadı. Beklerken kendi işini yapabilirsin; öteki pencereler de durmaz.
+$HL,1$  U0 Getir(U8 *adres)
+  {
+    I64 h = HttpOpen(adres, "", "");
+    if (h < 0) {
+      "Boş yer yok\n";
+      return;
+    }
+    while (!HttpState(h))
+      Sleep(20);
+    if (HttpState(h) < 0)
+      "Olmadı: %s\n", HttpErr(h);
+    else
+      "%d, %d bayt\n%s\n", HttpStatus(h), HttpLen(h), HttpBody(h);
+    HttpClose(h);
+  }
+  Getir("http://example.com/");$HL,0$
+
+  HttpGot(no)       şimdiye dek gelen bayt
+  HttpStatus(no)    200, 404...; başlık gelmediyse 0
+  HttpUrl(no)       yönlendirmelerden sonraki adres
+  HttpHead(no, ad)  yanıt başlığı, yoksa ""
+  HttpBody(no)      gövde; metinse UTF-8'e çevrilmiş
+  HttpLen(no)       gövdenin boyu
+  HttpErr(no)       olmadıysa nedeni
+  HttpClose(no)     keser ve yerini boşaltır
+
+HttpBody her çağrıda yeni bir kopya verir; büyükse işin bitince $FG,4$Free$FG$ ile geri ver. Pencere kapanınca açtığı istekler de kapanır. Hatayla biten ya da kesilen programınkiler de öyle.
+
+$FG,5$Adresler$FG$
+$FG,4$UrlJoin(sayfa, bağlantı)$FG$: sayfadaki bağlantının tam adresi. http ya da https değilse "" döner.
+$FG,4$UrlEnc(yazı)$FG$: form ve arama için kodlar.
+$HL,1$  "%s\n", UrlJoin("http://a.com/b/c.html", "../d.html");
+  "%s\n", UrlEnc("şeker & un");$HL,0$
+
+$FG,5$Form göndermek$FG$
+$HL,1$  U8 *form = StrPrint("ad=%s", UrlEnc("Ayşe Nur"));
+  I64 f = HttpOpen("http://example.com/", form, "");
+  "%d\n", f > 0;
+  HttpClose(f);$HL,0$
+
+$FG,5$Güvenli bağlantı$FG$
+https'te sunucunun sertifikası hep denetlenir: imzalayan kurum, ad, tarih. Uymuyorsa bağlantı kurulmaz; bunu atlatan bir ayar yoktur. Tarih hatası alırsan bilgisayarın saatine bak: $BT,"Date;",LM="Date;"$
+
+$FG,5$Sınırlar$FG$
+Yanıt en çok 16 MB olabilir. Sunucu 30 saniye susarsa istek bırakılır. Çerez yoktur. Türkçe harfli alan adı, IPv6 ve vekil sunucu desteklenmez.
+
+$LK,"Başlangıç",A="FI:/Doc/Baslangic.DD"$

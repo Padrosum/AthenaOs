@@ -2,6 +2,7 @@
 """Çekirdeği QEMU'da açar, klavyeden yazar, seri çıktıyı ve ekranı denetler.
 
 Kullanım: tools/qemu_dene.py [ekran görüntüsü klasörü] [--iso dosya]
+QEMU_EK: her makineye eklenecek seçenekler, ör. "-netdev user,id=a -device e1000e,netdev=a".
 """
 import concurrent.futures, contextlib, gzip, hashlib, json, os, pathlib, re, shutil, socket, ssl, subprocess, sys, struct, tempfile, threading, time, array
 
@@ -71,7 +72,7 @@ class Vm(Rapor):
             ["qemu-system-x86_64", "-M", "q35,pcspk-audiodev=ses", "-audiodev", f"wav,id=ses,path={tmp}/ses.wav", "-nodefaults", "-vga", "std", "-m", "512M", *KVM, "-display", "none", "-net", "none",
              "-drive", f"if=pflash,format=raw,readonly=on,file={FW}",
              "-drive", f"if=pflash,format=raw,file={tmp}/vars.fd", *disk,
-             "-serial", f"file:{self.log}", *ek, "-qmp", f"unix:{tmp}/qmp,server=on,wait=off"])
+             "-serial", f"file:{self.log}", *ek, *os.environ.get("QEMU_EK", "").split(), "-qmp", f"unix:{tmp}/qmp,server=on,wait=off"])
         for _ in range(100):
             try:
                 self.s = socket.socket(socket.AF_UNIX)
@@ -1604,6 +1605,10 @@ def ag_yok(r):
         vm.case("kartsız NetRep", "NetRep;", "Ağ kartı yok")
         vm.case("kartsız Wget", 'Wget("http://10.0.2.2/", "/Home/a");', "İndirilemedi: Ağ kartı yok")
         vm.case("kartsız NetUp", '"<%d>\\n", NetUp;', "<0>")
+    ek = ("-cpu", "host,rdrand=off,rdseed=off" if KVM else "qemu64", "-nic", "user,model=virtio-net-pci")
+    with makine(r, "ag-rastgelesiz", ek=ek) as vm:
+        vm.case("üreteçsiz NetRep", "Sleep(1500); NetRep;", "Adres   10.0.2.15", "HTTPS   kapalı", t=15)
+        vm.case("üreteçsiz https", 'Wget("https://10.0.2.2:1/", "/Home/a");', "İndirilemedi: HTTPS kapalı: işlemcide", t=15)
 
 
 def ag_kart(r, d, net):

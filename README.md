@@ -106,12 +106,42 @@ PlayWait; PlayStop; Mute(1);
 
 `0`-`9` oktav, `w h q e s` süre, `.` noktalı, `t` üçleme, `#` diyez, `b` bemol, `R` es, `(` bağ.
 
+## Ağ
+
+virtio-net, e1000 ve e1000e kartları tanınır; bunlar QEMU'nun ve virt-manager'ın kartlarıdır.
+`tools/calistir.sh` kartı kendi takar (`AG_KARTI=e1000e` başkasını, `AG_KARTI=yok` hiçbirini);
+virt-manager'ın öntanımlı ağı da yeter. Adres DHCP ile arkada alınır, açılış beklemez.
+
+```c
+NetRep;                                            // kart, adres, DNS
+Wget("https://example.com/", "/Home/ornek.html");  // Ctrl+Alt+C keser
+```
+
+Programlar `HttpOpen` ile istek açar, hiçbir işlev beklemez. İşlevlerin tamamı sistemin içindeki
+`Doc/Ag.DD` sayfasındadır.
+
+- Her isteğin kendi görevi vardır. Bir dilimi 1 ms'dir ama ortasında durulamayan bir şifreleme işlemi
+  onu uzatabilir: QEMU'da en uzun dilim 2-4 ms, el sıkışırken öteki pencerenin en uzun durağı 1-3 ms
+  ölçüldü (ana makine yüklüyken bir kez 14,6 ms). `NetRep` açılıştan beri en uzun dilimi yazar.
+- QEMU kullanıcı ağında 5 MB dosya 21-32 MB/sn ile iner. Boştayken tur başına maliyet yaklaşık 0,1 µs'dir.
+- HTTPS: TLS 1.2 ve 1.3. Sertifika zinciri (Mozilla kökleri), sunucu adı ve tarih hep denetlenir,
+  atlatılamaz.
+
+| Dış crate | İş | Lisans |
+|---|---|---|
+| `smoltcp` 0.14.0 | Ethernet, ARP, IPv4, DHCP, DNS, TCP | 0BSD |
+| `rustls` 0.23.49, `rustls-webpki` | TLS ve sertifika denetimi | Apache-2.0/ISC/MIT, ISC |
+| `rustls-rustcrypto` 0.1.0-pre.0 ve RustCrypto, dalek | Şifreler, saf Rust | Apache-2.0/MIT, BSD-3-Clause |
+| `webpki-roots` 1.0.12 | Mozilla kök sertifikaları | CDLA-Permissive-2.0 |
+| `miniz_oxide` 0.9.1 | gzip açma | MIT/Zlib/Apache-2.0 |
+
 ## Sınama
 
 ```bash
 cargo test                                          # RAM disk + holyp uyumluluk paketi
 tools/qemu_dene.py                                  # açar, klavyeden yazar, çıktıyı denetler
 GRUP=ses,komutlar tools/qemu_dene.py               # yalnız bu gruplar
+GRUP=ag tools/qemu_dene.py                         # ağ; internet varsa example.com ve tr.wikipedia.org
 tools/qemu_dene.py target/ekran-iso --iso dist/RustTemple.iso
 ```
 
@@ -132,6 +162,12 @@ tools/qemu_dene.py target/ekran-iso --iso dist/RustTemple.iso
 | `kernel/src/{pci,virtio,ahci,nvme,disk}.rs` | PCI taraması, disk sürücüleri, `/Home`'u bağlayan kod |
 | `kernel/src/xhci.rs`, `kernel/src/usb/`, `crates/hid/` | USB: xHCI denetleyicisi, hub, klavye, fare |
 | `kernel/src/usbdisk.rs`, `crates/usbbellek/` | USB bellek (Bulk-Only, SCSI) |
+| `kernel/src/net/{virtio,e1000}.rs` | Ağ kartı sürücüleri |
+| `kernel/src/net/yigin.rs` | smoltcp'nin karta ve zamanlayıcıya bağlanması, DHCP, DNS, TCP |
+| `kernel/src/net/istemci.rs` | HTTP istekleri: görevler, yönlendirme, sınırlar |
+| `kernel/src/net/rastgele.rs` | Şifreleme için rastgele sayılar |
+| `crates/http/` | Adres, HTTP/1.1, gzip, harf kodlaması; donanımsız sınanır |
+| `crates/tls/` | rustls istemcisi; sertifika reddi burada özel bir kökle sınanır |
 | `kernel/src/ses.rs` | Ses modülü: arka planda müzik ve efekt; ses kartı eklenecekse yeri burası |
 | `disk/` | RAM diske gömülen dosyalar; `Adam.HC` açılışta çalışır |
 
@@ -147,6 +183,14 @@ Yeni holyp sürümü: `tools/holyp_yama.py ~/Projects/holyp`.
 - Klavye ve fare PS/2 ya da USB'dir (xHCI, hub arkası dahil). USB yalnız QEMU'da denendi; yalnız EHCI/OHCI/UHCI
   denetleyicisi olan eski bilgisayarlarda USB klavye çalışmaz.
 - Ses PC hoparlörüdür: aynı anda tek nota çıkar, çoğu yeni bilgisayarda hiç yoktur.
+- HTTPS'e para ya da parola emanet etme. rustls 2020'de bağımsız denetimden geçti, RustCrypto'nun yalnız
+  bir bölümü geçti; ikisini bağlayan `rustls-rustcrypto` ise ön sürümdür ve denetlenmedi. Bu çekirdekteki
+  bağlantı kodu ve rastgele sayı üreteci de denetlenmedi.
+- Sertifika iptali (CRL, OCSP) sorulmaz. Kök listesi derleme anındakidir, yenilemek için `webpki-roots`
+  yükseltilir.
+- Sertifika tarihi bilgisayarın saatine göre denetlenir ve saat UTC sayılır; yerel saatli makinede saat
+  farkı kadar kayar. İşlemcide RDRAND yoksa HTTPS açılmaz.
+- Ağ kartları yalnız QEMU'da denendi. IPv6, HTTP/2, çerez, vekil sunucu ve Türkçe harfli alan adı yoktur.
 - Tek işlemci çekirdeği; görevler iş birliklidir, büyük bir dosya derlenirken ötekiler bekler. HolyP bayt koduyla çalışır, JIT yoktur; satır içi assembly yoktur.
 - Bellek koruması yoktur (TempleOS gibi), ama HolyP işaretçileri VM içinde denetlenir.
 - QEMU 11 + OVMF, ATA/SATA diskte çekirdeğe gelmeden takılabiliyor; betikler bu yüzden virtio kullanır.
