@@ -89,6 +89,14 @@ host! {
         0 => Ok(Nil),
         n => Err(Error::msg(alloc::format!("{n} dosya diske yazılamadı"))),
     };
+    // Adam.HC'deki `Ed` bunu çağırır; editör komut bitince açılır.
+    "EdOpen", 1, |vm: &mut Vm, a: &[Value]| {
+        crate::ed::request(match &a[0] {
+            Value::Str(_) | Value::Ptr(_) => vm.stringify(&a[0]),
+            _ => alloc::string::String::new(),
+        });
+        Ok(Nil)
+    };
     "Reboot", 0, |_, _| -> R { disk::before_off()?; crate::reset(false) };
     "ShutDown", 0, |_, _| -> R { disk::before_off()?; crate::reset(true) };
 }

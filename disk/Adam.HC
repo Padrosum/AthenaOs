@@ -90,6 +90,9 @@ U0 Append(U8 *file, U8 *text)
     Write(file, text);
 }
 
+// Komut bitince açılır; adsız çağrı /Home/Adsiz.HC dosyasını açar.
+U0 Ed(U8 *file = "") { EdOpen(file); }
+
 U0 Hex(U8 *file)
 {
   I64 i, n = FileSize(file);
@@ -114,6 +117,7 @@ U0 Help()
   "$FG,5$Sistem$FG$   Ver;  Date;  Uptime;  Mem;  KbdUS(1);  Reboot;  ShutDown;\n";
   "$FG,5$Dosya$FG$    Ls(\"/Demo\");  Tree;  Find(\"*.HC\");  Type(d);  Hex(d);\n";
   "         Write(d,yazı);  Append(d,yazı);  Cp(d,d2);  Mv(d,d2);  Rm(d);\n";
+  "         Ed(d);  tam ekran editör, F5 çalıştırır\n";
   "$FG,5$Disk$FG$     DskInfo;  Sync;\n";
   "$FG,5$Müzik$FG$    Play(\"4qCDEFGAB5C\");  Tempo(150);  PlayWait;  PlayStop;  Mute(1);\n";
   "$FG,5$Efekt$FG$    Beep;  Coin;  Jump;  Laser;  Boom;  Error;\n";

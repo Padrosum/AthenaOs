@@ -20,6 +20,7 @@ mod virtio;
 
 use alloc::string::String;
 use core::arch::asm;
+use core::sync::atomic::Ordering::Relaxed;
 use hstd::hal::Hal;
 use uefi::boot::{self, AllocateType, MemoryType};
 use uefi::prelude::*;
@@ -142,7 +143,15 @@ fn shell() -> ! {
     let mut s = holyp::ReplSession::new_stdout();
     run(&mut s, "#include \"/Adam.HC\"", false);
     let mut buf = String::new();
+    let mut clip = None;
     loop {
+        while let Some(path) = ed::take_request() {
+            if let Err(e) = ed::run(&path, &mut clip) {
+                con::set_fg(4);
+                con::print_raw(&alloc::format!("Ed: {e}\n"));
+                con::reset_color();
+            }
+        }
         con::print(if buf.is_empty() { "$FG,4$/>$FG$ " } else { "$FG,4$..$FG$ " });
         let Some(line) = con::read_line(true) else {
             buf.clear();
@@ -162,9 +171,22 @@ fn shell() -> ! {
 
 fn run(s: &mut holyp::ReplSession, src: &str, show: bool) {
     let t0 = arch::tsc();
-    let r = s.eval(src);
+    let r = eval(s, src);
     let us = arch::tsc_us(arch::tsc() - t0);
-    // Program ne bıraktıysa toparla: ton, renk, elle yenileme, bekleyen kesme.
+    match r {
+        Ok(ans) if show && !ans.is_empty() && ans != "NULL" => {
+            con::print(&alloc::format!("$FG,2${}.{:06}s ans=", us / 1_000_000, us % 1_000_000));
+            con::print_raw(&ans);
+            con::print("$FG$\n");
+        }
+        Ok(_) => {}
+        Err(e) => print_error(&e),
+    }
+}
+
+/// Çalıştırır ve programın bıraktığını toparlar: ton, renk, elle yenileme, bekleyen kesme.
+fn eval(s: &mut holyp::ReplSession, src: &str) -> holyp::Result<String> {
+    let r = s.eval(src);
     ses::tone(0);
     con::reset_color();
     con::auto_draw();
@@ -172,22 +194,40 @@ fn run(s: &mut holyp::ReplSession, src: &str, show: bool) {
     con::fresh_line();
     hstd::kalici::sync(false);
     match r {
-        Ok(o) if show && !o.ans.is_empty() && o.ans != "NULL" => {
-            con::print(&alloc::format!("$FG,2${}.{:06}s ans=", us / 1_000_000, us % 1_000_000));
-            con::print_raw(&o.ans);
-            con::print("$FG$\n");
-        }
-        Ok(_) => {}
-        Err(e) if e.message == holyp::EXIT_MSG => {}
-        Err(e) => {
+        Ok(o) => Ok(o.ans),
+        Err(e) if e.message == holyp::EXIT_MSG => Ok(String::new()),
+        Err(mut e) => {
             if e.message.starts_with("interrupted") {
                 ses::stop();
             }
-            con::set_fg(4);
-            con::print_raw(&alloc::format!("{e}\n"));
-            con::reset_color();
+            // Oturum, dosyadaki hataya komut satırının metnini ekler; doğrusu diskten okunur.
+            if e.span.as_ref().is_some_and(|s| !s.file.starts_with('<')) {
+                e.source_line = None;
+            }
+            Err(e)
         }
     }
+}
+
+fn print_error(e: &holyp::Error) {
+    con::set_fg(4);
+    con::print_raw(&alloc::format!("{e}\n"));
+    con::reset_color();
+}
+
+/// Editörün F5'i: dosya, kabuk komutları yüklü yeni bir oturumda çalışır. Kabuğun tanımlarını
+/// ne görür ne bozar; oturum sonunda atıldığından ikinci çalıştırma da temiz başlar.
+pub fn run_file(path: &str) -> holyp::Result<()> {
+    let mut s = holyp::ReplSession::new_stdout();
+    con::MUTED.store(true, Relaxed);
+    let adam = eval(&mut s, "#include \"/Adam.HC\";");
+    con::MUTED.store(false, Relaxed);
+    let path = path.replace('\\', "\\\\").replace('"', "\\\"").replace('$', "$$");
+    let r = adam.and_then(|_| eval(&mut s, &alloc::format!("#include \"{path}\";")));
+    if let Err(e) = &r {
+        print_error(e);
+    }
+    r.map(|_| ())
 }
 
 pub fn reset(off: bool) -> ! {

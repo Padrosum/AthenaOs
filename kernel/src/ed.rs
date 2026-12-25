@@ -1,1 +1,500 @@
-//! Tam ekran metin editörü.
+//! Metin editörü. `Ed` verilen hücre dikdörtgenine çizer, tuşları tek tek alır ve genel durum
+//! tutmaz; `run` onu tam ekran açar. HolyC'deki `Ed` yalnız istek bırakır, kabuk komut bitince
+//! açar: böylece F5 ile çalışan program kabuğun yarım kalmış komutunun içine girmez.
+use crate::gfx::{self, COLS, Cell, ROWS, glyph};
+use crate::global::Global;
+use crate::{arch, con, heap, kbd, ses};
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+use hstd::{fs, kalici};
+use metin::{Buf, Move, Part, Pos};
+use renk::Kind;
+
+const F3: u32 = kbd::SPECIAL + 0x3D;
+const F5: u32 = kbd::SPECIAL + 0x3F;
+/// Dosyadaki sekme karakterinin genişliği.
+const TAB: usize = 8;
+const KEYS: &str =
+    "F5 Çalıştır  ^S Kaydet  ^F Ara  F3 Sonraki  ^G Satır  ^Z/^Y Geri/İleri  Esc Çık";
+
+static REQUEST: Global<Option<String>> = Global::new(None);
+
+pub fn request(path: String) {
+    *REQUEST.get() = Some(path);
+}
+pub fn take_request() -> Option<String> {
+    REQUEST.get().take()
+}
+
+/// Hücre cinsinden pencere alanı.
+#[derive(Clone, Copy)]
+pub struct Rect {
+    pub x: usize,
+    pub y: usize,
+    pub w: usize,
+    pub h: usize,
+}
+
+#[derive(PartialEq)]
+pub enum Act {
+    None,
+    Run,
+    Exit,
+}
+
+/// Alt satırda sorulan şey; yazılan yanıt `Ed::input`'tadır.
+#[derive(Clone, Copy, PartialEq)]
+enum Ask {
+    None,
+    Find,
+    Line,
+    Quit,
+}
+
+pub struct Ed {
+    path: String,
+    buf: Buf,
+    /// Görünen ilk satır, ilk sütun ve görünen satır sayısı.
+    top: usize,
+    left: usize,
+    rows: usize,
+    /// `states[i]`: i. satırın başındaki renklendirme durumu. Değişen satırdan sonrası atılır.
+    states: Vec<renk::State>,
+    kinds: Vec<Kind>,
+    msg: String,
+    bad: bool,
+    ask: Ask,
+    input: String,
+    needle: Vec<char>,
+}
+
+/// Rengin parlaklığı, 0-255.
+fn light(c: u8) -> i32 {
+    let on = |bit: u8| (c >> bit & 1) as i32 * 170 + (c >> 3 & 1) as i32 * 85;
+    (on(2) * 3 + on(1) * 6 + on(0)) / 10
+}
+
+/// Zemine göre koyu ya da parlak eş; zeminden seçilmeyen renk yerine temanın yazı rengi.
+fn paint(k: Kind, (fg, bg): (u8, u8)) -> u8 {
+    let c = match k {
+        Kind::Plain => return fg,
+        Kind::Keyword => 4,
+        Kind::Type => 5,
+        Kind::Number => 6,
+        Kind::Text => 2,
+        Kind::Comment => 8,
+        Kind::Directive => 3,
+    };
+    let c = match (light(bg) < 128, c) {
+        (true, 8) => 7,
+        (true, c) => c | 8,
+        (false, c) => c,
+    };
+    if (light(c) - light(bg)).abs() < 60 { fg } else { c }
+}
+
+fn width(c: char, x: usize) -> usize {
+    if c == '\t' { TAB - x % TAB } else { 1 }
+}
+/// Karakter sırasından ekran sütunu.
+fn x_of(text: &[char], col: usize) -> usize {
+    text[..col].iter().fold(0, |x, c| x + width(*c, x))
+}
+fn col_of(text: &[char], want: usize) -> usize {
+    let mut x = 0;
+    let past = |c: &char| {
+        x += width(*c, x);
+        x > want
+    };
+    text.iter().position(past).unwrap_or(text.len())
+}
+
+/// `s`yi yazar, satırın kalanını boşlukla doldurur.
+fn bar(row: &mut [Cell], s: &str, fg: u8, bg: u8) {
+    let mut cs = s.chars();
+    for c in row {
+        *c = Cell { ch: glyph(cs.next().unwrap_or(' ')), fg, bg };
+    }
+}
+
+impl Ed {
+    /// Dosyayı açar; yoksa boş başlar ve ilk kayıtta oluşur.
+    pub fn open(path: &str) -> Result<Self, String> {
+        let path = match path {
+            "" => "/Home/Adsiz.HC".into(),
+            p if p.starts_with('/') || p.starts_with("::") => fs::canonical(p),
+            p => fs::canonical(&format!("/Home/{p}")),
+        };
+        if fs::is_dir(&path) {
+            return Err(format!("Bu bir klasör: {path}"));
+        }
+        let (dir, name) = path.rsplit_once('/').unwrap_or_default();
+        let fresh = !fs::is_file(&path);
+        let data = if !fresh {
+            // Karakterler ve satırlar bellekte dosyadakinden çok yer tutar.
+            let size = fs::file_size(&path).unwrap_or(0) as usize;
+            if size.saturating_mul(128) > free() {
+                return Err(format!("Dosya editör için çok büyük: {path}"));
+            }
+            fs::read(&path).map_err(|e| format!("{path}: {e}"))?
+        } else if !fs::is_dir(dir) {
+            return Err(format!("Klasör yok: {dir}"));
+        } else if kalici::mounted() && path.starts_with("/Home/") && !fat::valid_name(name) {
+            return Err(format!("Diske bu adla kaydedilemez: {name}"));
+        } else {
+            Vec::new()
+        };
+        let Some(buf) = Buf::new(&data) else {
+            return Err(format!("Metin dosyası değil (ikili ya da UTF-8 dışı): {path}"));
+        };
+        let mut e = Self {
+            path,
+            buf,
+            top: 0,
+            left: 0,
+            rows: 1,
+            states: Vec::new(),
+            kinds: Vec::new(),
+            msg: String::new(),
+            bad: false,
+            ask: Ask::None,
+            input: String::new(),
+            needle: Vec::new(),
+        };
+        if fresh {
+            e.say("Yeni dosya");
+        }
+        Ok(e)
+    }
+
+    /// Alt satırda ileti; sonraki tuşta kaybolur. Sınama için seri hatta da yazılır.
+    fn say(&mut self, s: &str) {
+        arch::serial(&format!("[Ed] {s}\n"));
+        (self.msg, self.bad) = (s.into(), false);
+    }
+    fn warn(&mut self, s: &str) {
+        self.say(s);
+        self.bad = true;
+    }
+
+    /// Diske inmeyen kayıt başarısız sayılır, metin değişmiş kalır.
+    fn save(&mut self) -> bool {
+        if let Err(e) = fs::write(&self.path, self.buf.text().into_bytes()) {
+            self.warn(&format!("Kaydedilemedi: {e}"));
+            return false;
+        }
+        if kalici::sync(false) > 0 {
+            self.warn("Diske yazılamadı! Metin yalnız bellekte duruyor.");
+            return false;
+        }
+        self.buf.mark_saved();
+        self.say(&format!("Kaydedildi: {} satır", self.buf.lines().len()));
+        true
+    }
+
+    /// Kaydeder ve kendi oturumunda çalıştırır; hata bu dosyadaysa imleç oraya gider.
+    pub fn run(&mut self) {
+        if !self.save() {
+            return;
+        }
+        con::fresh_line();
+        con::print_raw(&format!("── {} ──\n", self.path));
+        let r = crate::run_file(&self.path);
+        con::fresh_line();
+        con::print("$FG,5$[Editöre dönmek için bir tuşa bas]$FG$");
+        // Programın okumadığı tuşlar beklemeyi atlatmasın.
+        while kbd::pop().is_some() {}
+        con::wait_key();
+        kbd::take_break();
+        con::print_raw("\n");
+        match r {
+            Ok(()) => self.say("Program bitti"),
+            Err(e) => match &e.span {
+                Some(s) if s.file == fs::canonical(&self.path) => {
+                    self.buf.place_byte(s.line as usize, s.col as usize);
+                    let p = self.buf.cur();
+                    self.warn(&format!("{}:{} {}", p.line + 1, p.col + 1, e.message));
+                }
+                Some(s) if !s.file.starts_with('<') => {
+                    self.warn(&format!("{}:{} {}", s.file, s.line, e.message));
+                }
+                _ => self.warn(&e.message),
+            },
+        }
+        if take_request().is_some() {
+            self.warn("Programdaki Ed() yok sayıldı: editör zaten açık");
+        }
+    }
+
+    fn find(&mut self) {
+        match self.buf.find(&self.needle) {
+            Some(false) => {}
+            Some(true) => self.say("Dosyanın başından sürdü"),
+            None => self.warn("Bulunamadı"),
+        }
+    }
+
+    /// `clip` pano; pencereler paylaşabilsin diye dışarıdadır.
+    pub fn key(&mut self, k: u32, clip: &mut Option<Part>) -> Act {
+        (self.msg, self.bad) = (String::new(), false);
+        if self.ask != Ask::None {
+            return self.answer(k);
+        }
+        let (shift, ctrl) = (k & kbd::SHIFT != 0, k & kbd::CTRL != 0);
+        let code = k & 0x1F_FFFF;
+        let page = self.rows.saturating_sub(1).max(1);
+        let mut go = |m| self.buf.go(m, shift);
+        match code {
+            kbd::UP => go(Move::Up(1)),
+            kbd::DOWN => go(Move::Down(1)),
+            kbd::LEFT => go(Move::Left),
+            kbd::RIGHT => go(Move::Right),
+            kbd::PGUP => go(Move::Up(page)),
+            kbd::PGDN => go(Move::Down(page)),
+            kbd::HOME => go(if ctrl { Move::Start } else { Move::Home }),
+            kbd::END => go(if ctrl { Move::Finish } else { Move::End }),
+            kbd::DEL => self.buf.delete(),
+            F3 => self.find(),
+            F5 => return Act::Run,
+            0x08 => self.buf.backspace(),
+            0x09 => [' '; 2].into_iter().for_each(|c| self.buf.type_char(c)),
+            0x0A => self.buf.enter(),
+            0x1B if self.buf.modified() => self.ask = Ask::Quit,
+            0x1B => return Act::Exit,
+            _ if code >= kbd::SPECIAL || k & kbd::ALT != 0 => {}
+            _ if ctrl => self.command(code as u8 | 0x20, clip),
+            _ => {
+                if let Some(c) = char::from_u32(code).filter(|c| *c >= ' ') {
+                    self.buf.type_char(c);
+                }
+            }
+        }
+        Act::None
+    }
+
+    fn command(&mut self, c: u8, clip: &mut Option<Part>) {
+        match c {
+            b's' => {
+                self.save();
+            }
+            b'a' => self.buf.select_all(),
+            b'c' | b'x' => {
+                if let Some((a, b)) = self.buf.selection() {
+                    let lines = &self.buf.lines()[a.line..=b.line];
+                    if metin::weight(lines).saturating_mul(8) > free() {
+                        self.warn("Bellek yetmiyor");
+                        return;
+                    }
+                    *clip = self.buf.copy();
+                    if c == b'x' {
+                        self.buf.delete_selection();
+                    }
+                }
+            }
+            b'v' => match clip {
+                Some(p) if metin::weight(p).saturating_mul(8) > free() => {
+                    self.warn("Bellek yetmiyor");
+                }
+                Some(p) => self.buf.insert(p.clone()),
+                None => {}
+            },
+            b'z' if !self.buf.undo() => self.say("Geri alınacak bir şey yok"),
+            b'y' if !self.buf.redo() => self.say("Yinelenecek bir şey yok"),
+            b'f' => (self.ask, self.input) = (Ask::Find, String::new()),
+            b'g' => (self.ask, self.input) = (Ask::Line, String::new()),
+            _ => {}
+        }
+    }
+
+    fn answer(&mut self, k: u32) -> Act {
+        let code = k & 0x1F_FFFF;
+        let ch = char::from_u32(code).filter(|c| {
+            *c >= ' ' && code < kbd::SPECIAL && k & (kbd::CTRL | kbd::ALT) == 0
+        });
+        if code == 0x1B {
+            self.ask = Ask::None;
+            return Act::None;
+        }
+        if self.ask == Ask::Quit {
+            match ch {
+                Some('k' | 'K') => {
+                    self.ask = Ask::None;
+                    if self.save() {
+                        return Act::Exit;
+                    }
+                }
+                Some('a' | 'A') => return Act::Exit,
+                Some('v' | 'V') => self.ask = Ask::None,
+                _ => {}
+            }
+            return Act::None;
+        }
+        match code {
+            0x08 => {
+                self.input.pop();
+            }
+            0x0A => {
+                let ask = core::mem::replace(&mut self.ask, Ask::None);
+                let input = core::mem::take(&mut self.input);
+                if ask == Ask::Line {
+                    match input.trim().parse::<usize>() {
+                        Ok(n) => self.buf.place_byte(n, 1),
+                        Err(_) => self.warn("Satır numarası bekleniyordu"),
+                    }
+                    return Act::None;
+                }
+                if !input.is_empty() {
+                    self.needle = input.chars().collect();
+                }
+                self.find();
+            }
+            _ => self.input.extend(ch),
+        }
+        Act::None
+    }
+
+    /// Sol düğme basılıyken çağrılır; `x`, `y` ekran hücresi, `first` yeni basıldı demek.
+    /// Üst ve alt kenarda sürüklemek metni kaydırır.
+    pub fn mouse(&mut self, x: usize, y: usize, first: bool, r: Rect) {
+        let inside = (r.y + 1..=r.y + self.rows).contains(&y);
+        if self.ask != Ask::None || first && !inside {
+            return;
+        }
+        let line = (self.top + y.saturating_sub(r.y)).saturating_sub(1);
+        let line = line.min(self.buf.lines().len() - 1);
+        let col = col_of(&self.buf.lines()[line].text, self.left + x.saturating_sub(r.x));
+        self.buf.place(Pos { line, col }, !first);
+    }
+
+    /// Üstte bilgi, altta ileti satırı, arada metin. Yanıp sönecek imlecin hücresini döndürür.
+    pub fn draw(&mut self, cells: &mut [Cell], r: Rect, theme: (u8, u8)) -> (usize, usize) {
+        let (fg, bg) = theme;
+        let (lines, cur) = (self.buf.lines().len(), self.buf.cur());
+        self.rows = r.h.saturating_sub(2).max(1);
+        self.top = self.top.clamp((cur.line + 1).saturating_sub(self.rows), cur.line);
+        let cx = x_of(&self.buf.lines()[cur.line].text, cur.col);
+        if cx < self.left {
+            // Sığıyorsa satır başı da görünsün.
+            self.left = if cx < r.w { 0 } else { cx - 8 };
+        } else if cx >= self.left + r.w {
+            self.left = cx + 8 - r.w.min(8 + cx);
+        }
+        let changed = self.buf.take_changed();
+        self.states.truncate(changed.saturating_add(1));
+        if self.states.is_empty() {
+            self.states.push(renk::State::default());
+        }
+        for i in self.states.len() - 1..(self.top).min(lines) {
+            let mut st = self.states[i];
+            renk::line(&mut st, &self.buf.lines()[i].text, &mut self.kinds);
+            self.states.push(st);
+        }
+
+        let row = |y: usize| (r.y + y) * COLS + r.x..(r.y + y) * COLS + r.x + r.w;
+        let mark = if self.buf.modified() { '*' } else { ' ' };
+        bar(&mut cells[row(0)], &format!(" {mark} {}", self.path), bg, fg);
+        let at = format!(" {}:{} / {lines} satır ", cur.line + 1, cur.col + 1);
+        let from = r.w.saturating_sub(at.chars().count());
+        bar(&mut cells[row(0)][from..], &at, bg, fg);
+
+        let sel = self.buf.selection();
+        let inside = |p: Pos| sel.is_some_and(|(a, b)| a <= p && p < b);
+        for y in 0..self.rows {
+            let out = &mut cells[row(y + 1)];
+            out.fill(Cell { ch: b' ', fg, bg });
+            let line = self.top + y;
+            let Some(l) = self.buf.lines().get(line) else { continue };
+            let mut st = self.states[line];
+            renk::line(&mut st, &l.text, &mut self.kinds);
+            if self.states.len() == line + 1 {
+                self.states.push(st);
+            }
+            let mut x = 0;
+            // Seçilen satır sonu bir hücre olarak görünür.
+            for (col, c) in l.text.iter().chain([&' ']).enumerate() {
+                let w = width(*c, x);
+                let ink = paint(self.kinds.get(col).copied().unwrap_or(Kind::Plain), theme);
+                let ch = if *c == '\t' { b' ' } else { glyph(*c) };
+                let cell = match inside(Pos { line, col }) {
+                    true => Cell { ch, fg: bg, bg: fg },
+                    false => Cell { ch, fg: ink, bg },
+                };
+                for x in (x..x + w).filter(|x| (self.left..self.left + r.w).contains(x)) {
+                    out[x - self.left] = cell;
+                }
+                x += w;
+                if x >= self.left + r.w {
+                    break;
+                }
+            }
+        }
+
+        let last: String = self.needle.iter().collect();
+        let foot = match self.ask {
+            Ask::Find if last.is_empty() => format!(" Ara: {}", self.input),
+            Ask::Find => format!(" Ara [{last}]: {}", self.input),
+            Ask::Line => format!(" Satır: {}", self.input),
+            Ask::Quit => " Değişiklikler kaydedilmedi.  K Kaydet  A At ve çık  V Vazgeç".into(),
+            Ask::None if self.msg.is_empty() => format!(" {KEYS}"),
+            Ask::None => format!(" {}", self.msg),
+        };
+        let (f, b) = if self.bad { (15, 4) } else { (bg, fg) };
+        bar(&mut cells[row(r.h - 1)], &foot, f, b);
+        if self.ask == Ask::None {
+            (r.x + cx - self.left, r.y + 1 + cur.line - self.top)
+        } else {
+            (r.x + foot.chars().count().min(r.w - 1), r.y + r.h - 1)
+        }
+    }
+}
+
+fn free() -> usize {
+    heap::HEAP.total() - heap::HEAP.used()
+}
+
+/// Editörü tam ekran açar; çıkınca döner.
+pub fn run(path: &str, clip: &mut Option<Part>) -> Result<(), String> {
+    const FULL: Rect = Rect { x: 0, y: 0, w: COLS, h: ROWS };
+    let mut ed = Ed::open(path)?;
+    gfx::get().dc.fill(gfx::TRANSPARENT);
+    let (mut dirty, mut held) = (true, false);
+    let (mut shown, mut blink, mut dragged) = (0, arch::ticks(), 0);
+    loop {
+        let now = arch::ticks();
+        kalici::tick(now);
+        if kbd::take_break() {
+            ses::stop();
+        }
+        while let Some(k) = kbd::pop() {
+            (dirty, blink) = (true, now);
+            match ed.key(k, clip) {
+                Act::None => {}
+                Act::Exit => return Ok(()),
+                Act::Run => {
+                    ed.run();
+                    gfx::get().dc.fill(gfx::TRANSPARENT);
+                }
+            }
+        }
+        use core::sync::atomic::Ordering::Relaxed;
+        let down = kbd::MOUSE_B.load(Relaxed) & 1 != 0;
+        if down && (!held || now - dragged >= 40) {
+            let cell = |v: i32| v.max(0) as usize / 8;
+            let (x, y) = (kbd::MOUSE_X.load(Relaxed), kbd::MOUSE_Y.load(Relaxed));
+            ed.mouse(cell(x), cell(y), !held, FULL);
+            (dirty, blink, dragged) = (true, now, now);
+        }
+        held = down;
+        if now - shown >= 16 {
+            let g = gfx::get();
+            if core::mem::take(&mut dirty) {
+                g.cursor = Some(ed.draw(&mut g.cells, FULL, con::theme()));
+            }
+            // Tuştan hemen sonra imleç görünür.
+            g.present(now.saturating_sub(blink) / 400 % 2 == 0);
+            shown = now;
+        }
+        arch::idle();
+    }
+}
