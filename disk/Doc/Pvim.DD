@@ -20,7 +20,7 @@ Hareketlerin ve komutların önüne sayı yazılabilir: $FG,19$5j$FG$, $FG,19$3d
   W B E              boşlukla ayrılmış büyük sözcükler
   0, Home            satır başı
   ^                  ilk boşluk olmayan karakter
-  $, End             satır sonu
+  $$, End            satır sonu
   gg, G, {n}G        ilk satır, son satır, n. satır
   Ctrl+D, Ctrl+U     yarım sayfa aşağı, yukarı
   Ctrl+F, Ctrl+B     tam sayfa aşağı, yukarı (PgDn, PgUp)
@@ -102,9 +102,9 @@ Değişiklik varsa metin ~20 saniyede bir $FG,19$/Home/.pvim-kurtarma$FG$ dosyas
 $FG,18$İlk kez vim kullananlar için kısa alıştırma$FG$
 1. Kabukta $FG,19$pvim /Home/deneme.txt$FG$ yazıp Enter'a bas.
 2. Yazmak için $FG,19$i$FG$ tuşuna bas (altta $FG,19$INSERT$FG$ yazar). Birkaç satır yaz:
-$HL,1$   Merhaba AthenaOs
+   Merhaba AthenaOs
    Bu ilk deneme satırı
-   Üçüncü satır$HL,0$
+   Üçüncü satır
 3. $FG,19$Esc$FG$ tuşuna bas: $FG,19$NORMAL$FG$ moduna döndün.
 4. $FG,19$h j k l$FG$ ya da oklarla dolaş, $FG,19$w$FG$ ile sözcük atla, $FG,19$gg$FG$ ile başa git.
 5. Bir satırı silmek için $FG,19$dd$FG$, geri almak için $FG,19$u$FG$, geri yapıştırmak için $FG,19$p$FG$ bas.

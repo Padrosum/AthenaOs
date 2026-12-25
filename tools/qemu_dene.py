@@ -1888,7 +1888,7 @@ def dd_tara(r, kok):
     # Çekirdeğin ve Adam.HC'nin her işlevi kılavuzda geçmeli.
     adlar = re.findall(r'^    "(\w+)", \d', (ROOT / "kernel/src/api.rs").read_text(), re.M)
     for f in ("Adam.HC", "Lib/Ses.HC"):
-        adlar += re.findall(r"^U0 (\w+)\(", (kok / f).read_text(), re.M)
+        adlar += re.findall(r"^U0 ([A-Za-z]\w*)\(", (kok / f).read_text(), re.M)
     hepsi = "".join(sayfalar.values())
     eksik = [a for a in adlar if not re.search(rf"\b{a}\b", hepsi)]
     r.denetle(f"{len(adlar)} işlevin hepsi kılavuzda", not eksik, eksik)
