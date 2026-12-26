@@ -11,6 +11,8 @@ const BLOCK: usize = 4_000;
 const STMT: usize = 3_000;
 const OP: usize = 1_600;
 const LIMIT: usize = 800_000;
+/// Derleyiciden sonra yürütmeye kalan yığın.
+const KALAN: usize = 200_000;
 
 /// Açık bir parantezin içi.
 #[derive(Default)]
@@ -33,6 +35,8 @@ impl Level {
 }
 
 pub fn check(tokens: &[Token]) -> Result<()> {
+    // Arkheos betiğinin içinden derlenirken yığının bir bölümü doludur.
+    let limit = LIMIT.min((std::hal::get().yigin)().saturating_sub(KALAN));
     let mut open: Vec<(Level, usize)> = Vec::new();
     let mut l = Level::default();
     for (i, t) in tokens.iter().enumerate() {
@@ -62,7 +66,7 @@ pub fn check(tokens: &[Token]) -> Result<()> {
             k if k.is_type_kw() => {}
             _ => l.ops += OP,
         }
-        if l.peak() > LIMIT {
+        if l.peak() > limit {
             return Err(too_deep(t.span.clone()));
         }
     }
@@ -72,7 +76,7 @@ pub fn check(tokens: &[Token]) -> Result<()> {
         l = up;
     }
     match tokens.last() {
-        Some(t) if l.peak() > LIMIT => Err(too_deep(t.span.clone())),
+        Some(t) if l.peak() > limit => Err(too_deep(t.span.clone())),
         _ => Ok(()),
     }
 }

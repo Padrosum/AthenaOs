@@ -96,6 +96,10 @@ fn paint(k: Kind, (fg, bg): (u8, u8)) -> u8 {
     if (light(c) - light(bg)).abs() < 60 { fg } else { c }
 }
 
+fn boya(betik: bool, st: &mut renk::State, text: &[char], out: &mut Vec<Kind>) {
+    if betik { renk::betik(text, &arkheos::ANAHTAR, out) } else { renk::line(st, text, out) }
+}
+
 fn width(c: char, x: usize) -> usize {
     if c == '\t' { TAB - x % TAB } else { 1 }
 }
@@ -384,6 +388,7 @@ impl Ed {
         } else if cx >= self.left + r.w {
             self.left = cx + 8 - r.w.min(8 + cx);
         }
+        let betik = crate::arkheos::betik_mi(&self.path);
         let changed = self.buf.take_changed();
         self.states.truncate(changed.saturating_add(1));
         if self.states.is_empty() {
@@ -391,7 +396,7 @@ impl Ed {
         }
         for i in self.states.len() - 1..(self.top).min(lines) {
             let mut st = self.states[i];
-            renk::line(&mut st, &self.buf.lines()[i].text, &mut self.kinds);
+            boya(betik, &mut st, &self.buf.lines()[i].text, &mut self.kinds);
             self.states.push(st);
         }
 
@@ -410,7 +415,7 @@ impl Ed {
             let line = self.top + y;
             let Some(l) = self.buf.lines().get(line) else { continue };
             let mut st = self.states[line];
-            renk::line(&mut st, &l.text, &mut self.kinds);
+            boya(betik, &mut st, &l.text, &mut self.kinds);
             if self.states.len() == line + 1 {
                 self.states.push(st);
             }

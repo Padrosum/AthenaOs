@@ -192,6 +192,7 @@ Programlar `HttpOpen` ile istek açar, hiçbir işlev beklemez. İşlevlerin tam
 | `kernel/` | Açılış, kesmeler, klavye/fare, ekran, kabuk, HolyP'ye açılan işlevler (`api.rs`) |
 | `crates/holyp/` | HolyP'nin çekirdek kopyası; farklar `DEGISIKLIKLER.md` içinde |
 | `crates/hstd/` | holyp'nin gördüğü `std`: RAM disk, konsol, saat |
+| `crates/arkheos/` | Arkheos betik dili; çekirdek tarafı `kernel/src/arkheos.rs`, anlatımı `ARKHEOS.md` |
 | `kernel/src/ayar.rs` | Kalıcı ayarlar |
 | `kernel/src/ekran.rs` | Açılışta ekran ve kip seçimi (UEFI GOP) |
 | `crates/ayirici/` | Bellek ayırıcısı: eş bloklar, küçük nesne sayfaları |

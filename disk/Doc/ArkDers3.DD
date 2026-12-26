@@ -1,0 +1,39 @@
+$TX+CX,"Arkheos 3: Tekrar ve listeler"$
+
+$FG,19$her$FG$ bir listenin ya da aralığın öğelerini sırayla dolaşır. $FG,19$1..5$FG$ birden beşe kadar demektir, beş de içindedir:
+$HL,1$  her i içinde 1..5
+    yaz i, i * i
+  son$HL,0$
+Liste köşeli ayraçla yazılır. Sıra 0'dan başlar, -1 son öğedir:
+$HL,1$  renkler = ["mavi", "al", "yeşil"]
+  renkler.ekle "mor"
+  yaz renkler[0], renkler[-1], renkler.boy
+  her r içinde renkler.sırala
+    yaz r
+  son$HL,0$
+İki değişken verirsen ilki sıra numarasıdır. $FG,19$iken$FG$ koşul doğru kaldıkça sürer. $FG,19$dur$FG$ döngüden çıkar, $FG,19$geç$FG$ sonraki tura atlar:
+$HL,1$  n = 1
+  iken doğru
+    n *= 2
+    eğer n > 100
+      dur
+    son
+  son
+  yaz n$HL,0$
+Sonsuza giden bir betiği $FG,19$Ctrl+Alt+C$FG$ keser.
+
+Hazır işler: $FG,19$topla$FG$ $FG,19$ortalama$FG$ $FG,19$en_büyük$FG$ $FG,19$en_küçük$FG$ $FG,19$ters$FG$ $FG,19$benzersiz$FG$ $FG,19$ilk(3)$FG$ $FG,19$içerir(x)$FG$.
+
+$BT,"Çalıştır",LM="Arkheos(\"/Demo/Arkheos/Ders3.motorice\");"$  $LK,"Kodu aç",A="FA:/Demo/Arkheos/Ders3.motorice"$
+
+$FG,18$Alıştırma$FG$
+1. 1'den 100'e kadar sayıların toplamını yaz.
+2. Bir listedeki en uzun sözcüğü bul.
+$TR,"Bir çözüm"$
+$ID,2$
+$HL,1$yaz (1..100).topla
+sözler = ["at", "kelebek", "kedi"]
+yaz (sözler.sırala yap |s| s.boy son).son$HL,0$
+$ID,-2$
+
+$LK,"Sonraki ders",A="FI:/Doc/ArkDers4.DD"$  $LK,"Ders listesi",A="FI:/Doc/Arkheos.DD"$

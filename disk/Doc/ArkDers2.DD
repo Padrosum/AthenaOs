@@ -1,0 +1,37 @@
+$TX+CX,"Arkheos 2: Karar verme"$
+
+$FG,19$eğer$FG$ koşul doğruysa içindekileri çalıştırır. Blok $FG,19$son$FG$ ile biter:
+$HL,1$  sıcaklık = 31
+  eğer sıcaklık > 30
+    yaz "Çok sıcak"
+  yoksa eğer sıcaklık > 15
+    yaz "Güzel hava"
+  yoksa
+    yaz "Üstüne bir şey al"
+  son$HL,0$
+Karşılaştırmalar: $FG,19$==$FG$ eşit, $FG,19$!=$FG$ farklı, $FG,19$<$FG$ $FG,19$>$FG$ $FG,19$<=$FG$ $FG,19$>=$FG$. Tek $FG,19$=$FG$ değer koyar, eşitlik sormaz. Koşullar $FG,19$ve$FG$, $FG,19$veya$FG$, $FG,19$değil$FG$ ile birleşir:
+$HL,1$  yaş = 14
+  eğer yaş >= 13 ve yaş < 20
+    yaz "Ergen"
+  son$HL,0$
+$FG,19$sor$FG$ kullanıcıdan bir satır okur. Gelen her zaman yazıdır; $FG,19$sayıya$FG$ onu sayıya çevirir, çevrilemezse $FG,19$boş$FG$ verir. $FG,19$veya$FG$ boşsa yerine geçecek değeri söyler:
+$HL,1$  kaç = sor("Kaç yaşındasın? ").sayıya veya 0
+  yaz "Seneye", kaç + 1$HL,0$
+Yalnız $FG,19$yanlış$FG$ ve $FG,19$boş$FG$ yanlış sayılır. 0 ve "" doğrudur.
+
+$BT,"Çalıştır",LM="Arkheos(\"/Demo/Arkheos/Ders2.motorice\");"$  $LK,"Kodu aç",A="FA:/Demo/Arkheos/Ders2.motorice"$
+
+$FG,18$Alıştırma$FG$
+1. Bir sayı sor, çift mi tek mi yaz. (İpucu: $FG,19$%$FG$)
+2. Parola sor; doğruysa "Hoş geldin" yaz.
+$TR,"Bir çözüm"$
+$ID,2$
+$HL,1$n = sor("Sayı: ").sayıya veya 0
+eğer n % 2 == 0
+  yaz "Çift"
+yoksa
+  yaz "Tek"
+son$HL,0$
+$ID,-2$
+
+$LK,"Sonraki ders",A="FI:/Doc/ArkDers3.DD"$  $LK,"Ders listesi",A="FI:/Doc/Arkheos.DD"$

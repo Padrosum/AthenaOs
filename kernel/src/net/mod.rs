@@ -2,7 +2,7 @@
 mod e1000;
 pub mod istemci;
 pub mod mt7921;
-mod rastgele;
+pub mod rastgele;
 mod rtl8168;
 mod virtio;
 pub mod wifi;

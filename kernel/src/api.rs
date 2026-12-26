@@ -136,6 +136,8 @@ host! {
     "Playing", 0, |_, _| Ok(Bool(ses::playing()));
     "Tempo", 1, |_, a| { ses::tempo(int(a, 0)); Ok(Nil) };
     "Mute", 1, |_, a| { ses::mute(int(a, 0) != 0); Ok(Nil) };
+    // Arkheos betiği ve değerleri; boş yazı Arkheos kabuğunu açar.
+    "Arkheos", 1, |vm: &mut Vm, a: &[Value]| crate::arkheos::komut(&text(vm, a, 0)).map(|_| Nil);
     // Sistem
     "Date", 0, |_, _| { con::print_raw(&con::clock()); con::print_raw("\n"); Ok(Nil) };
     "History", 0, |_, _| { con::print_history(); Ok(Nil) };

@@ -1,0 +1,29 @@
+$TX+CX,"Arkheos 6: Kabuk komutları"$
+
+$FG,19$$$$FG$ ile başlayan satır AthenaOs kabuğunda çalışır. Kabukta ne yazabiliyorsan buraya da yazarsın:
+$HL,1$  $$ ls /Demo
+  $$ Date$HL,0$
+$FG,19$$$(...)$FG$ komutun yazdığını ekrana değil değişkene verir:
+$HL,1$  liste = $$(ls /Demo)
+  yaz "Demo'da #{liste.satırlar.boy} girdi var."$HL,0$
+Değişkeni $FG,19$#{...}$FG$ ile koy. Kısa komutlarda boşluklu ad da bölünmez. HolyP satırında yazı değerleri tırnak içine konur:
+$HL,1$  yol = "/Home/iki kelime.txt"
+  kaydet "merhaba", yol
+  $$ cat #{yol}
+  $$ Cp("#{yol}", "/Home/kopya.txt");
+  sil yol
+  sil "/Home/kopya.txt"$HL,0$
+$FG,19$$$ rm$FG$ gibi komutlar dosya yoksa yalnız uyarı yazar, betik sürer. İşin olmazsa olmazsa $FG,19$sil$FG$, $FG,19$kopyala$FG$ gibi Arkheos işlevlerini kullan: onlar başarısız olunca betik durur.
+
+$BT,"Çalıştır",LM="Arkheos(\"/Demo/Arkheos/Ders6.motorice\");"$  $LK,"Kodu aç",A="FA:/Demo/Arkheos/Ders6.motorice"$
+
+$FG,18$Alıştırma$FG$
+1. $FG,19$$$(pwd)$FG$ ile bulunduğun klasörü yaz.
+2. Bir müzik çaldıran betik yaz. (İpucu: $FG,19$$$ Play("4qCDEFG");$FG$)
+$TR,"Bir çözüm"$
+$ID,2$
+$HL,1$yaz "Buradayım:", $$(pwd)
+$$ Play("4qCDEFG");$HL,0$
+$ID,-2$
+
+$LK,"Sonraki ders",A="FI:/Doc/ArkDers7.DD"$  $LK,"Ders listesi",A="FI:/Doc/Arkheos.DD"$

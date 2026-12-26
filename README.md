@@ -106,6 +106,22 @@ yanına al: Windows sonraki açılışta onu sorabilir.
 **Wi-Fi:** `ayarlar` yazıp Wi-Fi sekmesinden ağını seç. Bağlandığın ağ hatırlanır. Şimdilik yalnız MediaTek
 MT7921 kartı desteklenir; kartın firmware'ini kurulum aracı Linux'undan belleğe kopyalar.
 
+## Arkheos: küçük araçlar
+
+Arkheos, AthenaOs'un Türkçe betik dilidir; Bash gibi dosya, metin ve internet işleri için kullanılır:
+
+```ruby
+# Buyukler.motorice
+her d içinde dosyalar("/Home/*.txt")
+  eğer d.boy > 1000
+    yaz "#{d.ad}: #{d.boy} bayt"
+  son
+son
+```
+
+`arkheos Buyukler` ile çalışır, `arkheos` tek başına kabuğunu açar. Sekiz derslik öğretici sistemin içinde:
+`help` > Arkheos. Tasarımı: [docs/ARKHEOS.md](docs/ARKHEOS.md).
+
 ## Paketler
 
 [HolyPKG](https://github.com/Padrosum/HolyPKG), AthenaOs'un paket deposudur. İnternete bağlıyken kabukta:

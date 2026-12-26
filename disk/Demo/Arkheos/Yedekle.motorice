@@ -1,0 +1,12 @@
+# /Home'daki .txt dosyalarını bir klasöre kopyalar.
+#   arkheos Yedekle [klasör]
+hedef = argümanlar[0] veya "/Home/Yedek"
+klasör_aç hedef
+
+kaç = 0
+her d içinde dosyalar("/Home/*.txt")
+  kopyala d.yol, "#{hedef}/#{d.ad}"
+  yaz "#{d.ad} (#{d.boy} bayt)"
+  kaç += 1
+son
+yaz "#{kaç} dosya #{hedef} klasörüne kopyalandı."

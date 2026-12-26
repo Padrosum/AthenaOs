@@ -1,0 +1,10 @@
+[package]
+name = "arkheos"
+description = "Arkheos: Türkçe betik dili"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+libm = "0.2"
+metin = { path = "../metin" }

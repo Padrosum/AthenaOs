@@ -81,13 +81,14 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 ### Düzenleme turu
 - Yanlış yazılan komutta doğrusu, eksik parametrede işlevin kullanımı gösterilir (`Kullanım: GrPlot(x, y, renk)`).
 
+### Arkheos
+- Bash gibi küçük araçlar için, yazımı Ruby'ye benzeyen Türkçe betik dili (`.motorice`). HolyP'nin yerini almaz.
+- Yazıldı: dil, `arkheos` kabuğu, `$` komutları, F5, sekiz ders, HolyPKG desteği; QEMU'da sınandı. Ayrıntı ve
+  aşamalar `docs/ARKHEOS.md`.
+- **Bitti:** Hiç betik yazmamış biri dersleri bitirince kendi aracını yazabiliyor.
+
 ### 1.0
 Yukarıdakiler sınanmış, Türkçe kullanım kılavuzu ve HolyP başlangıç dersi sistemin içinde.
-
-## İleride
-
-- **Arkheos:** Bash gibi küçük araçlar için, yazımı Ruby'ye benzeyen Türkçe betik dili (`.motorice`).
-  HolyP'nin yanında çalışır, onun yerini almaz. Taslağı `docs/ARKHEOS.md`; kodu 1.0'dan sonra.
 
 ## Karar bekleyenler
 

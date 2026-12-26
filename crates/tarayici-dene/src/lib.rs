@@ -411,6 +411,7 @@ static TEST_HAL: Hal = Hal {
     interrupted: || with_env(|e| e.interrupted),
     mem: || Mem { free: 1 << 30, largest: 1 << 30, total: 1 << 30 },
     cwd: String::new,
+    yigin: || usize::MAX,
 };
 
 fn int_arg(a: &[Value], i: usize) -> i64 {

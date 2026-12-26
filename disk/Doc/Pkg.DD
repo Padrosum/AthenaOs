@@ -1,6 +1,6 @@
 $TX+CX,"Paketler (HolyPKG)"$
 
-HolyPKG, HolyP ile yazılmış programları internetten kurar. İnternet gerekir: $LK,"Ağ ve internet",A="FI:/Doc/Ag.DD"$
+HolyPKG, HolyP ve Arkheos ile yazılmış programları internetten kurar. İnternet gerekir: $LK,"Ağ ve internet",A="FI:/Doc/Ag.DD"$
 
   pkg ara            bütün paketleri listeler
   pkg ara oyun       adında ya da açıklamasında arar

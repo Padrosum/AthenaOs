@@ -1,0 +1,10 @@
+# Ders 1: yazdırma ve değişkenler
+ad = "Deniz"
+yıl = 2026
+yaz "Merhaba #{ad}!"
+yaz "On yıl sonra #{yıl + 10} olacak."
+
+elma = 3
+elma += 2
+yaz "Elma:", elma
+yaz "Bölme:", 7 / 2, 7 // 2, 7 % 2

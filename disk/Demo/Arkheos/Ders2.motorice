@@ -1,0 +1,10 @@
+# Ders 2: karar verme
+not = sor("Notun kaç? ").sayıya veya 0
+
+eğer not >= 85
+  yaz "Pekiyi"
+yoksa eğer not >= 50
+  yaz "Geçtin"
+yoksa
+  yaz "Biraz daha çalış"
+son

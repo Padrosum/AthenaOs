@@ -1,0 +1,41 @@
+$TX+CX,"Arkheos 8: Kendi aracın: Görev"$
+
+Öğrendiklerinle gerçek bir araç yapalım: yapılacaklar listesi. İşler /Home/Gorev.txt dosyasında durur, her satır bir iştir.
+
+Önce dosya varsa oku, yoksa boş listeyle başla:
+$HL,1$  dosya = "/Home/GorevDene.txt"
+  işler = []
+  eğer var_mı(dosya)
+    işler = oku(dosya).satırlar
+  son
+  yaz işler.boy, "iş var"$HL,0$
+İlk sözcük komuttur. $FG,19$argümanlar[1..-1]$FG$ ikinciden sona kadar olan sözcüklerdir; $FG,19$birleştir$FG$ onları cümle yapar:
+$HL,1$  işler = ["süt al"]
+  sözler = ["ekle", "çiçekleri", "sula"]
+  eğer sözler[0] == "ekle"
+    işler.ekle sözler[1..-1].birleştir(" ")
+  son
+  yaz işler$HL,0$
+Sonunda listeyi kaydet ve numaralayarak yaz. Aracın tamamı /Demo/Arkheos/Gorev.motorice dosyasında. Kabukta dene:
+  arkheos /Demo/Arkheos/Gorev ekle süt al
+  arkheos /Demo/Arkheos/Gorev bitti 1
+
+Kendi kopyanı yapmak için: $FG,19$Cp("/Demo/Arkheos/Gorev.motorice", "/Home/Gorev.motorice");$FG$
+
+$BT,"Çalıştır",LM="Arkheos(\"/Demo/Arkheos/Gorev.motorice\");"$  $LK,"Kodu aç",A="FA:/Demo/Arkheos/Gorev.motorice"$
+
+$FG,18$Alıştırma$FG$
+1. $FG,19$temizle$FG$ komutu ekle: bütün işleri silsin.
+2. Her işin başına eklendiği tarihi koy. (İpucu: $FG,19$tarih$FG$)
+$TR,"Bir çözüm"$
+$ID,2$
+$HL,1$işler = ["süt al"]
+komut = "temizle"
+eğer komut == "temizle"
+  işler = []
+son
+işler.ekle "#{tarih} çay al"
+yaz işler$HL,0$
+$ID,-2$
+
+$LK,"Ders listesi",A="FI:/Doc/Arkheos.DD"$

@@ -1,0 +1,38 @@
+$TX+CX,"Arkheos 5: Metin ve borular"$
+
+Boru $FG,19$|$FG$ soldaki sonucu sağdaki işleve verir. İşler okunduğu sırada yapılır:
+$HL,1$  liste = "elma,armut,elma,muz"
+  liste | böl(",") | benzersiz | sırala | birleştir(" ") | yaz$HL,0$
+$FG,19$x | f(y)$FG$, $FG,19$x.f(y)$FG$ ve $FG,19$f(x, y)$FG$ aynı şeydir. Uzun boruyu satırlara bölebilirsin:
+$HL,1$  oku("/Demo/Fib.HC")
+    | satırlar
+    | içeren("//")
+    | birleştir("\n")
+    | yaz$HL,0$
+$FG,19$yap |x| ... son$FG$ her öğe için çalışacak bir bloktur. $FG,19$seç$FG$ koşula uyanları alır, $FG,19$dönüştür$FG$ her birini değiştirir:
+$HL,1$  sayılar = 1..10
+  çift = sayılar.seç yap |x| x % 2 == 0 son
+  yaz çift
+  yaz çift.dönüştür yap |x| x * 10 son$HL,0$
+Sözlük adlarla değerleri eşler:
+$HL,1$  yaş = {"Ali": 12, "Ayşe": 14}
+  yaş["Can"] = 9
+  her ad, y içinde yaş
+    yaz "#{ad.doldur(6)} #{y}"
+  son$HL,0$
+Metin işleri: $FG,19$büyük$FG$ $FG,19$küçük$FG$ $FG,19$kırp$FG$ $FG,19$böl$FG$ $FG,19$değiştir(eski, yeni)$FG$ $FG,19$başlar$FG$ $FG,19$biter$FG$ $FG,19$içerir$FG$.
+
+$BT,"Çalıştır",LM="Arkheos(\"/Demo/Arkheos/Ders5.motorice\");"$  $LK,"Kodu aç",A="FA:/Demo/Arkheos/Ders5.motorice"$
+
+$FG,18$Alıştırma$FG$
+1. Bir cümledeki sözcük sayısını yaz.
+2. Bir cümlenin her sözcüğünü büyük harfle başlat.
+$TR,"Bir çözüm"$
+$ID,2$
+$HL,1$c = "bugün hava güzel"
+yaz c.böl.boy
+b = c.böl.dönüştür yap |s| s[0].büyük + s[1..-1] son
+yaz b.birleştir(" ")$HL,0$
+$ID,-2$
+
+$LK,"Sonraki ders",A="FI:/Doc/ArkDers6.DD"$  $LK,"Ders listesi",A="FI:/Doc/Arkheos.DD"$

@@ -239,6 +239,7 @@ U0 HelpText()
   "  cat dosya    içeriğini göster   rm dosya  sil\n";
   "  ed dosya     editör             pvim dosya  vim benzeri editör\n";
   "  web adres    internet tarayıcısı      pkg    paket kur, güncelle, sil\n";
+  "  arkheos [betik]  Türkçe betik dili      Ad.motorice   betiği çalıştır\n";
   "  help  ayarlar  wifi  clear  exit  shutdown\n\n";
   "$FG,18$HolyP$FG$  yazdığın öteki her satır derlenip çalışır\n";
   "  \"Merhaba %%d\\n\", 6*7;       #include \"Yilan.HC\"\n\n";

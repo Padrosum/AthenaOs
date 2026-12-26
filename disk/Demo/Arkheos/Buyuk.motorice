@@ -1,0 +1,10 @@
+# En çok yer tutan dosyalar.
+#   arkheos Buyuk [klasör] [kaç]
+klasör = argümanlar[0] veya "/"
+kaç = (argümanlar[1] veya "10").sayıya veya 10
+
+hepsi = tüm_dosyalar(klasör) | sırala yap |d| d.boy son | ters
+her d içinde hepsi.ilk(kaç)
+  yaz "#{d.boy.doldur(9)}  #{d.yol}"
+son
+yaz "#{hepsi.boy} dosya, toplam #{(hepsi.dönüştür yap |d| d.boy son).topla} bayt"

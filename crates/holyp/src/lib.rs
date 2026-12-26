@@ -27,7 +27,7 @@ use std::prelude::*;
 use std::rc::Rc;
 
 pub use compiler::Compiled;
-pub use error::{Error, Result};
+pub use error::{Error, Result, Span};
 pub use repl::{ReplSession, balanced};
 pub use value::{Function, Value};
 pub use vm::Vm;

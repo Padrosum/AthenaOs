@@ -53,7 +53,14 @@ Bool PkAdMi(U8 *s)
   return i > 0 && i <= 24;
 }
 
-// Dosya adı: klasörsüz, .HC .DD ya da .TXT. Klasör dışına yazılmasını önler.
+// Arkheos betiği mi?
+Bool PkBetikMi(U8 *s)
+{
+  I64 n = StrLen(s);
+  return n > 9 && !StrCmp(s + (n - 9), ".motorice");
+}
+
+// Dosya adı: klasörsüz, .HC .motorice .DD ya da .TXT. Klasör dışına yazılmasını önler.
 Bool PkDosyaMi(U8 *s)
 {
   I64 i, n = StrLen(s);
@@ -63,7 +70,7 @@ Bool PkDosyaMi(U8 *s)
           || s[i] == '-' || s[i] == '_' || s[i] == '.')) return FALSE;
   U8 *u = s + (n - 3);
   if (!StrCmp(u, ".HC") || !StrCmp(u, ".DD")) return TRUE;
-  return n > 4 && !StrCmp(s + (n - 4), ".TXT");
+  return n > 4 && !StrCmp(s + (n - 4), ".TXT") || PkBetikMi(s);
 }
 
 U8 *PkIndir(U8 *yol, I64 encok)
@@ -408,7 +415,8 @@ U0 PkAc(U8 *ad)
     "Paketin açılacak dosyası yok: %s\n", ad;
     return;
   }
-  WinOpen(StrPrint("#include \"%s\"", PkYol(ad, ana)), ad);
+  if (PkBetikMi(ana)) WinOpen(StrPrint("Arkheos(\"%s\");", PkYol(ad, ana)), ad);
+  else WinOpen(StrPrint("#include \"%s\"", PkYol(ad, ana)), ad);
 }
 
 U0 Pkg(U8 *komut = "")

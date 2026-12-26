@@ -65,10 +65,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "arkheos"
+version = "0.6.0"
+dependencies = [
+ "libm",
+ "metin",
+]
+
+[[package]]
 name = "athenaos"
 version = "0.6.0"
 dependencies = [
  "acpi-tablo",
+ "arkheos",
  "ayirici",
  "blok",
  "doldoc",

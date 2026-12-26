@@ -1,0 +1,12 @@
+# Ders 6: kabuk komutları
+$ mkdir /Home/Kutu
+"selam" | kaydet("/Home/Kutu/a.txt")
+
+$ ls /Home/Kutu
+içerik = $(cat /Home/Kutu/a.txt)
+yaz "İçinde #{içerik.boy} harf var: #{içerik}"
+
+yol = "/Home/Kutu/a.txt"
+$ rm #{yol}
+$ RmDir("/Home/Kutu");
+yaz "Bitti"

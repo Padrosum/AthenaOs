@@ -1,0 +1,132 @@
+$TX+CX,"Arkheos"$
+
+Arkheos, AthenaOs'un Türkçe betik dilidir. Dosyaları toplu taşımak, metin ayıklamak, sayfa indirmek gibi küçük araçlar için yazılır. Oyun ve çizim için HolyP kullanılır. Adı Yunanca arkhe sözcüğünden gelir: ilk, temel.
+
+$FG,18$Dersler$FG$
+  $LK,"1. Yazdırma ve değişkenler",A="FI:/Doc/ArkDers1.DD"$
+  $LK,"2. Karar verme",A="FI:/Doc/ArkDers2.DD"$
+  $LK,"3. Tekrar ve listeler",A="FI:/Doc/ArkDers3.DD"$
+  $LK,"4. Dosyalar",A="FI:/Doc/ArkDers4.DD"$
+  $LK,"5. Metin ve borular",A="FI:/Doc/ArkDers5.DD"$
+  $LK,"6. Kabuk komutları",A="FI:/Doc/ArkDers6.DD"$
+  $LK,"7. İşlevler, argümanlar ve hatalar",A="FI:/Doc/ArkDers7.DD"$
+  $LK,"8. Kendi aracın: Görev",A="FI:/Doc/ArkDers8.DD"$
+
+$FG,18$Çalıştırmak$FG$
+  arkheos                    Arkheos kabuğu; satırlar tek tek denenir
+  arkheos Yedekle Klasor     Yedekle.motorice dosyasını çalıştırır
+  Yedekle.motorice Klasor    aynısı
+  ed Yedekle.motorice        editör; F5 çalıştırır
+Boşluklu değeri tırnağa al: arkheos Yedekle "iki kelime". HolyP'den $FG,19$Arkheos(komut)$FG$ ile çağrılır. $FG,19$Ctrl+Alt+C$FG$ keser.
+
+Hazır araçlar: $LK,"Yedekle",A="FA:/Demo/Arkheos/Yedekle.motorice"$  $LK,"En büyük dosyalar",A="FA:/Demo/Arkheos/Buyuk.motorice"$  $LK,"Görev",A="FA:/Demo/Arkheos/Gorev.motorice"$
+
+$FG,18$Bir bakışta$FG$
+$HL,1$  sınır = 1000
+  her d içinde dosyalar("/Demo/*.HC")
+    eğer d.boy > sınır ve değil d.ad.başlar("Y")
+      yaz "#{d.ad}: #{d.boy} bayt"
+    son
+  son$HL,0$
+  eğer .. yoksa eğer .. yoksa .. son     karar
+  her x içinde liste .. son              liste, sözlük ya da 1..10
+  iken koşul .. son                      koşul sürdükçe
+  dur  geç                               döngüden çık, sonraki tura geç
+  işlev ad(x, y = 1) .. son              döndür ile ya da son satırla değer verir
+  dene .. kurtar h .. son                hata olunca
+  yap |x| .. son                         seç, dönüştür, sırala gibi işlevlere blok
+  a | f(b)                               f(a, b) ile aynı
+  $$ ls /Home     $$(ls /Home)             kabuk komutu, çıktısı
+  kullan "Ortak"                         başka betiğin işlevleri
+
+$FG,18$Değerler$FG$
+Sayı, metin, liste $FG,19$[1, 2]$FG$, sözlük $FG,19${ad: "Ali"}$FG$, aralık $FG,19$1..5$FG$, $FG,19$doğru$FG$, $FG,19$yanlış$FG$, $FG,19$boş$FG$. "Çift tırnak" içinde $FG,19$#{x}$FG$ ve $FG,19$\n$FG$ çalışır, 'tek tırnak' içinde çalışmaz. Liste başka değişkene konunca kopyası olur; birini değiştirmek ötekini etkilemez.
+
+$FG,18$Yazma ve sorma$FG$
+  yaz x, y, ...                   yazar, satır sonu koyar
+  yaz_bitişik x, y, ...           yazar, aynı satırda kalır
+  sor(soru)                       bir satır okur
+
+$FG,18$Sayı ve değer$FG$
+  tür(x)                          değerin türü
+  metin.sayıya                    sayıya çevirir, olmazsa boş
+  x.yazıya                        metne çevirir
+  x.tam_sayı_mı                   tam sayı mı
+  x.boş_mu                        boş, "" ya da öğesiz mi
+  sayı.yuvarla(basamak)           basamak yazılmazsa tam sayıya
+  sayı.mutlak                     eksi işaretini atar
+  sayı.karekök                    karekökü
+  rastgele(1, 6)                  iki sayı arasında, uçlar içinde
+  sayı.kere yap |i| ... son       bloğu o kadar çalıştırır
+
+$FG,18$Metin$FG$
+  x.boy                           harf ya da öğe sayısı
+  metin.büyük                     büyük harf (i -> İ)
+  metin.küçük                     küçük harf (I -> ı)
+  metin.kırp                      baştaki, sondaki boşlukları atar
+  metin.böl(ayraç)                listeye böler; ayraçsız boşluktan
+  metin.satırlar                  satırların listesi
+  metin.harfler                   harflerin listesi
+  x.içerir(y)                     metinde, listede, sözlükte var mı
+  metin.başlar(y)                 öyle mi başlıyor
+  metin.biter(y)                  öyle mi bitiyor
+  metin.değiştir(eski, yeni)      hepsini değiştirir
+  x.doldur(genişlik)              boşlukla o genişliğe tamamlar
+  x.sırası(y)                     kaçıncı sırada, yoksa boş
+
+$FG,18$Liste ve sözlük$FG$
+  liste.ekle(x)                   sona ekler
+  liste.çıkar(sıra)               çıkarır ve verir; sözlükte anahtarla
+  liste.say                       öğe sayısı
+  liste.ilk(kaç)                  ilk öğe ya da ilk kaç öğe
+  liste.son(kaç)                  son öğe ya da son kaç öğe
+  liste.sırala                    küçükten büyüğe; blokla ölçüte göre
+  liste.ters                      tersten
+  liste.benzersiz                 yinelenenleri atar
+  liste.topla                     sayıların toplamı
+  liste.ortalama                  sayıların ortalaması
+  liste.en_büyük                  en büyüğü
+  liste.en_küçük                  en küçüğü
+  liste.birleştir(ayraç)          tek metin yapar
+  liste.içeren(metin)             metin geçen satırlar
+  liste.içermeyen(metin)          metin geçmeyen satırlar
+  liste.seç yap |x| ... son       blok doğru diyenler
+  liste.dönüştür yap |x| ... son  bloğun verdikleri
+  liste.bul yap |x| ... son       blok doğru diyen ilk öğe
+  sözlük.anahtarlar               sözlüğün adları
+  sözlük.değerler                 sözlüğün değerleri
+
+$FG,18$Dosya$FG$
+  oku(yol)                        dosyanın metni
+  kaydet(veri, yol)               üstüne yazar
+  sonuna_ekle(veri, yol)          sona ekler, yoksa açar
+  dosyalar(yol)                   klasör ya da *.txt kalıbı
+  tüm_dosyalar(yol)               alt klasörlerle
+  klasörler(yol)                  içindeki klasörler
+  var_mı(yol)                     dosya ya da klasör var mı
+  klasör_mü(yol)                  klasör mü
+  kopyala(yol, yeni_yol)          dosyayı kopyalar
+  taşı(yol, yeni_yol)             taşır ya da adını değiştirir
+  sil(yol)                        dosyayı ya da boş klasörü siler
+  klasör_aç(yol)                  üst klasörlerle birlikte açar
+  neredeyim                       bulunulan klasör
+  klasöre_gir(yol)                betik bitince eski yere dönülür
+  yol.dosya_adı                   yolun son bölümü
+  yol.uzantı                      noktadan sonrası
+  yol.klasörü                     dosyanın klasörü
+  yol.tam_yol                     kökten başlayan yol
+
+$FG,18$Zaman ve sistem$FG$
+  tarih                           26.12.2026 gibi
+  saat                            18:46 gibi
+  şimdi                           yıl ay gün saat dakika saniye sözlüğü
+  bekle(saniye)                   0.5 de olur
+  indir(adres)                    sayfayı metin olarak verir
+  çık(kod)                        betiği bitirir
+  hata(ileti)                     betiği hatayla durdurur
+  işlevler                        bu listeyi kabukta yazar
+
+$FG,18$Sınırlar$FG$
+Sınıf, çizim ve ses yoktur. $FG,19$kaydet$FG$ ve $FG,19$oku$FG$ yalnız UTF-8 metin içindir. Betik dosyalarını okuyabilir, silebilir ve internete bağlanabilir; başkasından gelen betiği çalıştırmadan önce oku.
+
+$LK,"Kabuk ve dosyalar",A="FI:/Doc/Kabuk.DD"$  $LK,"Başlangıç",A="FI:/Doc/Baslangic.DD"$

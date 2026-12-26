@@ -86,6 +86,61 @@ pub fn line(state: &mut State, text: &[char], out: &mut Vec<Kind>) {
     }
 }
 
+/// Arkheos betiğinin satırı; satırlar arasında durum taşınmaz. `anahtar`: dilin sözcükleri.
+pub fn betik(text: &[char], anahtar: &[&str], out: &mut Vec<Kind>) {
+    out.clear();
+    out.resize(text.len(), Kind::Plain);
+    let at = |i: usize| text.get(i).copied().unwrap_or('\0');
+    let mut i = 0;
+    let mut bas = true;
+    while i < text.len() {
+        let (start, c) = (i, text[i]);
+        let kind = match c {
+            ' ' | '\t' | '\r' | '\n' => {
+                i += 1;
+                continue;
+            }
+            '#' => {
+                i = text.len();
+                Kind::Comment
+            }
+            '$' if bas => {
+                i = text.len();
+                Kind::Directive
+            }
+            '"' | '\'' => {
+                i += 1;
+                while i < text.len() && text[i] != c {
+                    i += if text[i] == '\\' && c == '"' { 2 } else { 1 };
+                }
+                i = (i + 1).min(text.len());
+                Kind::Text
+            }
+            c if c.is_ascii_digit() => {
+                // `1..5`: noktadan sonra rakam yoksa sayı bitmiştir.
+                while at(i).is_ascii_digit() || at(i) == '_' || at(i) == '.' && at(i + 1).is_ascii_digit() {
+                    i += 1;
+                }
+                Kind::Number
+            }
+            c if is_word(c) => {
+                while is_word(at(i)) {
+                    i += 1;
+                }
+                let nokta = start > 0 && text[start - 1] == '.' && (start < 2 || text[start - 2] != '.');
+                let ad = &text[start..i];
+                if !nokta && anahtar.iter().any(|k| k.chars().eq(ad.iter().copied())) { Kind::Keyword } else { Kind::Plain }
+            }
+            _ => {
+                i += 1;
+                Kind::Plain
+            }
+        };
+        out[start..i].fill(kind);
+        bas = false;
+    }
+}
+
 /// Lexer yalnız ASCII ad kabul eder; Türkçe harfli sözcük hatalıdır, ama
 /// içinden anahtar sözcük boyanmasın diye bütün sayılır.
 fn is_word(c: char) -> bool {
@@ -265,5 +320,29 @@ mod tests {
         assert_eq!(run(&mut s, "\" #"), "s.d");
         assert_eq!(run(&mut s, "define"), "dddddd");
         assert!(s == State::default());
+    }
+
+    #[test]
+    fn arkheos_betigi() {
+        let tur = |s: &str| {
+            let (t, mut o) = (s.chars().collect::<Vec<_>>(), Vec::new());
+            betik(&t, &["eğer", "son", "her"], &mut o);
+            o.iter()
+                .map(|k| match k {
+                    Kind::Plain => '.',
+                    Kind::Keyword => 'k',
+                    Kind::Number => 'n',
+                    Kind::Text => 't',
+                    Kind::Comment => 'c',
+                    Kind::Directive => 'd',
+                    Kind::Type => '?',
+                })
+                .collect::<alloc::string::String>()
+        };
+        assert_eq!(tur("eğer x.son > 1..25 # not"), "kkkk.........n..nn.ccccc");
+        assert_eq!(tur("yaz \"a \\\"son #{x}\" son"), "....tttttttttttttt.kkk");
+        assert_eq!(tur("  $ ls \"a"), "..ddddddd");
+        assert_eq!(tur("\"açık \\"), "ttttttt");
+        assert_eq!(tur(""), "");
     }
 }

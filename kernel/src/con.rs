@@ -19,6 +19,8 @@ const LONG: usize = 4096;
 const PASTE_CAP: usize = 65_536;
 
 pub struct Con {
+    /// Doluysa yazılanlar ekrana değil buraya gider (Arkheos'un `$(komut)`u).
+    pub yakala: Option<String>,
     /// Hiç boş kalmaz; imleç hep içinde bir yerdedir.
     lines: VecDeque<Vec<Cell>>,
     cells: usize,
@@ -94,6 +96,7 @@ fn con() -> &'static mut Con {
 impl Con {
     pub fn new(theme: (u8, u8)) -> Self {
         Self {
+            yakala: None,
             lines: VecDeque::from([Vec::new()]),
             cells: 0,
             dropped: 0,
@@ -347,8 +350,16 @@ pub fn print_history() {
 
 /// Olduğu gibi yazar.
 pub fn print_raw(s: &str) {
-    arch::serial(s);
     let c = con();
+    if let Some(y) = &mut c.yakala {
+        // Bellek yetmezse kalanı atılır.
+        let n = y.len() + s.len();
+        if n <= y.capacity() || crate::heap::HEAP.mem().fits(2 * n) {
+            y.push_str(s);
+        }
+        return;
+    }
+    arch::serial(s);
     c.scroll = 0;
     s.chars().for_each(|ch| c.put(ch));
 }
@@ -387,7 +398,8 @@ pub fn print(s: &str) {
 }
 
 pub fn fresh_line() {
-    if con().col != 0 {
+    let c = con();
+    if c.yakala.as_ref().map_or(c.col != 0, |y| !y.is_empty() && !y.ends_with('\n')) {
         print_raw("\n");
     }
 }

@@ -53,6 +53,8 @@ class Rapor:
 class Vm(Rapor):
     """Kendi QEMU'su olan bağımsız bir oturum."""
 
+    istem = "/> "  # komut bitince beklenen istem
+
     def __init__(self, name, diskler=(), ek=(), kart=("-vga", "std"), bellek="512M", bekle="/> ", esp=True):
         super().__init__(name)
         self.tmp = tmp = pathlib.Path(tempfile.mkdtemp(prefix=f"rt-{name}-"))
@@ -137,7 +139,7 @@ class Vm(Rapor):
         start = len(self.out())
         try:
             act()
-            for w in (*want, "/> "):
+            for w in (*want, self.istem):
                 self.wait(w, start + skip, t)
             for w in no:
                 assert w not in self.out()[start + skip:], f"olmamalıydı: {w!r}\n{self.out()[start:]}"
@@ -2169,7 +2171,8 @@ def dd_tara(r, kok):
                     if blok is None:
                         hata.append(f"{no}: açılmamış HL")
                     else:
-                        kodlar.append((f"{p.name}:{hl}", blok))
+                        ad = f"{p.name}:{hl}"
+                        kodlar.append((ad + ".motorice" if p.name.startswith("Ark") else ad, blok))
                     blok = None
                 elif kod.startswith("ID,"):
                     girinti += int(kod[3:])
@@ -2229,20 +2232,25 @@ def ders(r):
 def ders_parca(r, d, kodlar, oyun_da):
     img = d / f"{r.name}.img"
     part = yeni_disk(img, "64")
-    for i, (_, kaynak) in kodlar:
-        (d / f"s{i}.HC").write_text(f'{kaynak}\n"SON-{i}\\n";\n')
-    c = linux("mcopy", "-i", part, *[str(d / f"s{i}.HC") for i, _ in kodlar], "::")
+    dosyalar = []
+    for i, (ad, kaynak) in kodlar:
+        ark = ad.endswith(".motorice")
+        dosyalar.append(d / f"s{i}{'.motorice' if ark else '.HC'}")
+        dosyalar[-1].write_text(f'{kaynak}\nyaz "SON-{i}"\n' if ark else f'{kaynak}\n"SON-{i}\\n";\n')
+    c = linux("mcopy", "-i", part, *map(str, dosyalar), "::")
     assert c.returncode == 0, c.stderr
     with makine(r, f"{r.name}-calistir", img) as vm:
         for i, (ad, _) in kodlar:
             start = len(vm.out())
-            vm.type(f'#include "/Home/s{i}.HC"\n')
+            ark = ad.endswith(".motorice")
+            vm.type(f"arkheos /Home/s{i}\n" if ark else f'#include "/Home/s{i}.HC"\n')
+            hatalar = ("error: ", "Hata: ", "Kabuk: ")
             # Tuş bekleyen programlar sırayla boşluk, Enter ve Esc ile bitirilir.
             tuslar, bitti = ["spc", "ret", "esc"], time.time() + 30
             son, sonraki = f"SON-{i}\n", time.time() + 0.8
             cekildi = False
             while son not in vm.out()[start:] and time.time() < bitti:
-                if "error: " in vm.out()[start:]:
+                if any(h in vm.out()[start:] for h in hatalar):
                     break
                 if time.time() > sonraki:
                     if ad.endswith(".HC") and not cekildi:
@@ -2252,7 +2260,7 @@ def ders_parca(r, d, kodlar, oyun_da):
                     tuslar.append(tuslar.pop(0))
                     sonraki = time.time() + 0.4
                 time.sleep(0.03)
-            ok = son in vm.out()[start:] and "error: " not in vm.out()[start:]
+            ok = son in vm.out()[start:] and not any(h in vm.out()[start:] for h in hatalar)
             ok &= DERS_CIKTI.get(ad, "") in vm.out()[start:]
             vm.denetle(ad, ok, vm.out()[start:])
             if not ok:
@@ -2758,6 +2766,140 @@ def ag_yok(r):
         vm.case("üreteçsiz https", 'Wget("https://10.0.2.2:1/", "/Home/a");', "İndirilemedi: HTTPS kapalı: işlemcide", t=15)
 
 
+# Deneme betikleri: ad -> kaynak. QEMU'ya diskle verilir.
+ARK = {
+    "derin": 'işlev f(n)\n  f(n + 1) + 1\nson\ndene\n  f(1)\nkurtar h\n  yaz "yakalandı", h\nson\nf(1)\n',
+    "bloklu": 'işlev f(n)\n  [n].dönüştür yap |x|\n    eğer doğru\n      f(x + 1)\n    son\n  son\nson\nf(1)\n',
+    "derinkabuk": 'işlev f(n)\n  eğer n == 0\n    $ ls /Demo/Ders\n    döndür $(Date)\n  son\n  f(n - 1)\nson\ndene\n  her i içinde 1..12\n    f(i * 20)\n    yaz "derinlik", i * 20\n  son\nkurtar h\n  yaz "sınır:", h\nson\nyaz "sağ"\n',
+    "sonsuz": "iken doğru\nson\n",
+    "doldur": 's = "0123456789"\niken doğru\n  s += s\nson\n',
+    "hatali": 'x = 5\nyaz x\nyaz zürafa + 1\n',
+    "arg": 'yaz argümanlar.boy, argümanlar\nçık 3\n',
+    "zincir": '$ arkheos /Home/arg a\nyaz "gelmemeli"\n',
+    "klasor": 'klasöre_gir "/Demo"\nyaz neredeyim()\n$ cd /Doc\nyaz $(pwd)\n',
+    "kacis": 'ad = "x\\"); \\"KÖTÜ\\n\\"; (\\""\n$ "%s\\n", "#{ad}";\nyaz "[" + $(cat /Home/yok.txt) + "]"\ndene\n  $ Print(#{ad});\nkurtar h\n  yaz h\nson\n',
+    "iki kelime": 'yaz "boşluklu ad", argümanlar\n',
+    "kitap": 'işlev kare(x)\n  x * x\nson\n',
+    "kullanan": 'kullan "kitap"\nyaz kare(9)\n',
+    "dosyalar": 'klasör_aç "/Home/a/b"\nkaydet "ığüşöç", "/Home/a/b/x.txt"\nkopyala "/Home/a/b/x.txt", "/Home/a/y.txt"\ntaşı "/Home/a/y.txt", "/Home/a/z.txt"\nyaz tüm_dosyalar("/Home/a").dönüştür yap |d| d.yol son\nyaz oku("/Home/a/z.txt")\nsil "/Home/a/b"\n',
+    "indiren": 'yaz indir(argümanlar[0]).boy\n',
+}
+
+
+ARK_AG = ("-netdev", "user,id=ag", "-device", "virtio-net-pci,netdev=ag,romfile=")
+
+
+@contextlib.contextmanager
+def ark_diski():
+    """Deneme betikleri yüklü disk ve küçük bir HTTP sunucusu."""
+    class Isle(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            v = "Merhaba ığ".encode() if self.path == "/var" else b"yok"
+            self.send_response(200 if self.path == "/var" else 404)
+            self.send_header("Content-Length", str(len(v)))
+            self.end_headers()
+            self.wfile.write(v)
+
+        def log_message(self, *_):
+            pass
+    sn = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Isle)
+    threading.Thread(target=sn.serve_forever, daemon=True).start()
+    with tempfile.TemporaryDirectory(prefix="rt-ark-") as d:
+        d = pathlib.Path(d)
+        img = d / "ark.img"
+        part = yeni_disk(img, "64")
+        for ad, metin in ARK.items():
+            (d / f"{ad}.motorice").write_text(metin)
+        (d / "not1.txt").write_text("bir\n")
+        c = linux("mcopy", "-i", part, *map(str, sorted(d.glob("*.motorice"))), str(d / "not1.txt"), "::")
+        assert c.returncode == 0, c.stderr
+        yield img, sn.server_port
+    sn.shutdown()
+
+
+def arkheos(r):
+    """Arkheos: kabuk, betikler ve `$` komutları."""
+    with ark_diski() as (img, _):
+        with makine(r, "arkheos", img) as vm:
+            # Kabuk (REPL)
+            adim(vm, "kabuk açılır", lambda: vm.type("arkheos\n"), "ark> ")
+            for ad, satir, *bek in (
+                ("hesap", "6 * 7", "42\n"), ("değişken", "x = 5", "ark> "), ("kalıcı", "yaz x + 1", "6\n"),
+                ("devam satırı", "her i içinde 1..2", "... "), ("gövde", "yaz i * 100", "... "), ("son", "son", "100\n200\n"),
+                ("hata sürdürür", "yaz zürafa", "Hata: "), ("hatadan sonra", "yaz x", "5\n"), ("Türkçe", '"ısı".büyük', "ISI"),
+                ("kabuk komutu", "$ pwd", "/"), ("öneri", "eger x", "eğer")):
+                adim(vm, f"kabuk: {ad}", lambda: vm.type(satir + "\n"), *bek)
+            adim(vm, "kabuk: sonsuz döngü kesilir", lambda: (vm.type("iken doğru\nson\n"), time.sleep(0.5), tus(vm, "ctrl-alt-c")), "ark> ")
+            adim(vm, "kabuk: kesmeden sonra", lambda: vm.type("yaz 40 + 2\n"), "42\n")
+            vm.shot("ark-kabuk")
+            vm.case("kabuktan çıkış", "çık", no=["Hata"])
+            vm.case("HolyP yerinde", "2+3", "ans=5")
+            # Betikler
+            vm.istem = "/Home> "
+            vm.case("sınama klasörü", "cd /Home")
+            vm.case("argümanlar", 'arkheos arg bir "iki üç"', "2 [\"bir\", \"iki üç\"]", no=["Hata"])
+            vm.case("adıyla çalışır", "arg.motorice x", '1 ["x"]')
+            vm.case("boşluklu ad", 'arkheos "iki kelime" y', 'boşluklu ad ["y"]')
+            vm.case("olmayan betik", "arkheos yokbu", "Hata: ", "yokbu")
+            vm.case("hata satırı", "arkheos hatali", "5\n", "zürafa", "satır 3")
+            vm.shot("ark-hata")
+            vm.case("HolyP'den çağrı", 'Arkheos("arg z");', '1 ["z"]')
+            vm.case("çıkış kodu zinciri", "arkheos zincir", "3 koduyla bitti", no=["gelmemeli"])
+            for i, bek in ((3, "4. muz\n3 2 1 Ateş!"), (5, "09:20 hata: ağ yok\nbir        3\n"), (6, "5 harf var: selam\nBitti"), (7, "5'in karesi 25")):
+                vm.case(f"ders {i} çıktısı", f"arkheos /Demo/Arkheos/Ders{i}", bek, no=["Hata"])
+            vm.case("kullan", "arkheos kullanan", "81\n")
+            vm.case("klasör", "arkheos klasor", "/Demo\n", "/Doc\n")
+            vm.case("klasör geri döner", "pwd", "/Home\n", no=["/Doc"])
+            vm.case("dosyalar", "arkheos dosyalar", "/Home/a/b/x.txt", "/Home/a/z.txt", "ığüşöç", "Klasör boş değil")
+            vm.case("değer kod olmaz", "arkheos kacis", 'x"); "KÖTÜ\n"; ("', "tırnak içine konur")
+            kapat(vm)
+
+
+def arkheos2(r):
+    """Arkheos sınırları, örnek araçlar, internet ve editör."""
+    with ark_diski() as (img, port):
+        with makine(r, "arkheos2", img, ek=ARK_AG) as vm:
+            vm.istem = "/Home> "
+            vm.case("sınama klasörü", "cd /Home")
+            # Sınırlar: hiçbiri çekirdeği durdurmamalı
+            vm.case("sonsuz özyineleme", "arkheos derin", "yakalandı", "Hata: ", t=30)
+            vm.case("bloklu özyineleme", "arkheos bloklu", "Hata: ", t=30)
+            vm.case("derinde kabuk komutu", "arkheos derinkabuk", "derinlik 20\n", "sağ\n", t=60)
+            vm.case("bellek", "arkheos doldur", "Hata: ", "ellek", t=30)
+            vm.check("Ctrl+Alt+C", lambda: (vm.type("arkheos sonsuz\n"), time.sleep(0.7), tus(vm, "ctrl-alt-c")), no=["PANIC"])
+            vm.case("sonrasında kabuk", "6*7", "ans=42")
+            # Örnek araçlar
+            vm.case("Yedekle", "arkheos /Demo/Arkheos/Yedekle", "not1.txt (4 bayt)", "1 dosya /Home/Yedek")
+            vm.case("yedek", "cat /Home/Yedek/not1.txt", "bir\n")
+            vm.case("Buyuk", "arkheos /Demo/Arkheos/Buyuk /Doc 3", "dosya, toplam", t=20, no=["Hata"])
+            g = "arkheos /Demo/Arkheos/Gorev"
+            vm.case("Gorev boş", g, "Yapılacak iş yok")
+            vm.case("Gorev ekle", g + " ekle süt al", "1. süt al")
+            vm.case("Gorev ekle 2", g + " ekle çiçek sula", "2. çiçek sula")
+            vm.case("Gorev bitti", g + " bitti 1", "Bitti: süt al", "1. çiçek sula")
+            vm.case("Gorev hatası", g + " bitti 9", "Bu numarada iş yok")
+            # İnternet
+            vm.case("ağ", "I64 i; for (i = 0; i < 800 && !NetUp; i++) Sleep(10); \"NetUp %d\\n\", NetUp;", "NetUp 1", t=12)
+            vm.case("indir", f"arkheos indiren http://10.0.2.2:{port}/var", "10\n", t=15, no=["Hata"])
+            vm.case("indir 404", f"arkheos indiren http://10.0.2.2:{port}/yok", "Sunucu 404", t=15)
+            # Editör: renk, F5, hata yeri
+            vm.type('Ed("/Demo/Arkheos/Gorev.motorice");\n')
+            time.sleep(0.6)
+            vm.shot("ark-editor")
+            tus(vm, "esc")
+            time.sleep(0.3)
+            vm.type('Ed("/Home/hatali.motorice");\n')
+            time.sleep(0.4)
+            adim(vm, "F5", lambda: tus(vm, "f5"), "zürafa", "satır 3", t=10)
+            time.sleep(0.5)
+            tus(vm, "spc")
+            time.sleep(0.5)
+            vm.shot("ark-f5")
+            tus(vm, "esc")
+            time.sleep(0.3)
+            kapat(vm)
+
+
 def pkg(r):
     """HolyPKG: kurma, gerekler, güncelleme, silme; bozuk özet, kötü ad, eksik dosya kurulmaz."""
     depo = {}
@@ -2787,7 +2929,7 @@ def pkg(r):
     threading.Thread(target=sn.serve_forever, daemon=True).start()
     selam = lambda n: f'U0 Selam() {{ "Işıklı selam {n}\\n"; }}\nSelam;\n'
     a1 = ("selam", "1.0", "Türkçe ığüşöç selam", "Selam.HC", "zar,ek-1", {"Selam.HC": selam(1), "Eski.TXT": "eski\n"})
-    zar = ("zar", "2.1", "Zar atar", "Zar.HC", "", {"Zar.HC": '"zar\\n";\n'})
+    zar = ("zar", "2.1", "Zar atar", "Zar.motorice", "", {"Zar.motorice": 'yaz "betik zar"\n'})
     ek = ("ek-1", "1", "Ek", "", "selam", {"Oku.DD": "belge\n"})  # selam ile birbirine gerek duyar
     kotu = ("kotu", "1", "Klasör dışına yazar", "", "", {"../../Adam.HC": "x\n"})
     bozuk = ("bozuk", "1", "Özeti uymaz", "", "", {"A.HC": "iyi\n", "B.HC": "iyi\n"})
@@ -2832,6 +2974,11 @@ def pkg(r):
             time.sleep(1)
             tus(vm, "ctrl-alt-x")
             vm.denetle("açılan pencerede çalıştı", vm.out().count("Işıklı selam 1") == 2, vm.out()[-300:])
+            time.sleep(0.5)
+            vm.case("betik paketi açılır", "pkg ac zar", no=["Kurulu değil", "error"])
+            time.sleep(1)
+            tus(vm, "ctrl-alt-x")
+            vm.denetle("betik çalıştı", "betik zar" in vm.out(), vm.out()[-300:])
             time.sleep(0.5)
             vm.case("liste", "pkg liste", "3 paket kurulu")
             soru(vm, "özeti uymayan", "pkg kur bozuk", "e", "Özeti uymuyor, kurulmadı: bozuk/B.HC", no=["Kuruldu"])
@@ -2960,7 +3107,7 @@ def ag_kart(r, d, net):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg)
+    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -2981,7 +3128,7 @@ jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("cozunurluk", cozunurluk), ("tekerlek", tekerlek), ("bellek", bellek)]
 jobs += [("ders", ders)]
-jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("wifi", wifi), ("kurulum", kurulum), ("pvim", pvim), ("pkg", pkg)]
+jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("wifi", wifi), ("kurulum", kurulum), ("pvim", pvim), ("pkg", pkg), ("arkheos", arkheos), ("arkheos2", arkheos2)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
 with concurrent.futures.ThreadPoolExecutor(len(jobs)) as ex:

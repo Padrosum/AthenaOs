@@ -1,0 +1,37 @@
+# Yapılacaklar listesi (Ders 8).
+#   arkheos Gorev                   listeler
+#   arkheos Gorev ekle süt al       ekler
+#   arkheos Gorev bitti 2           2. işi siler
+dosya = "/Home/Gorev.txt"
+
+işler = []
+eğer var_mı(dosya)
+  işler = oku(dosya).satırlar
+son
+
+komut = argümanlar[0] veya "liste"
+
+eğer komut == "ekle"
+  iş = argümanlar[1..-1].birleştir(" ")
+  eğer iş.boş_mu
+    hata "Ne eklensin? Örnek: arkheos Gorev ekle süt al"
+  son
+  işler.ekle iş
+yoksa eğer komut == "bitti"
+  no = (argümanlar[1] veya "").sayıya veya 0
+  eğer no < 1 veya no > işler.boy
+    hata "Bu numarada iş yok"
+  son
+  yaz "Bitti:", işler.çıkar(no - 1)
+yoksa eğer komut != "liste"
+  hata "Bilinmeyen komut: #{komut}"
+son
+
+işler | kaydet(dosya)
+
+eğer işler.boş_mu
+  yaz "Yapılacak iş yok."
+son
+her sıra, iş içinde işler
+  yaz "#{sıra + 1}. #{iş}"
+son

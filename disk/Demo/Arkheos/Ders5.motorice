@@ -1,0 +1,13 @@
+# Ders 5: metin ve borular
+günlük = "09:10 açıldı\n09:12 hata: disk dolu\n09:15 kaydedildi\n09:20 hata: ağ yok"
+
+günlük | satırlar | içeren("hata") | birleştir("\n") | yaz
+
+sözler = "bir berber bir berbere bir şey dedi".böl
+sayaç = {}
+her s içinde sözler
+  sayaç[s] = (sayaç[s] veya 0) + 1
+son
+her söz, kaç içinde sayaç
+  yaz "#{söz.doldur(10)} #{kaç}"
+son

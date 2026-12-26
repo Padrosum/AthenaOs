@@ -8,6 +8,7 @@ mod acpi;
 mod ahci;
 mod api;
 mod arch;
+mod arkheos;
 mod ayar;
 mod belge;
 mod con;
@@ -73,6 +74,7 @@ static HAL: Hal = Hal {
     },
     cwd: || pencere::cur().cwd.clone(),
     mem: || heap::HEAP.mem(),
+    yigin: gorev::kalan,
 };
 
 #[entry]
@@ -156,7 +158,7 @@ const ALONE: [(&str, &str); 6] = [
     ("shutdown", "ShutDown;"),
     ("wifi", "Wifi;"),
 ];
-const WITH_ARG: [(&str, &str); 10] = [
+const WITH_ARG: [(&str, &str); 11] = [
     ("cd", "Cd"),
     ("ls", "Ls"),
     ("pwd", "Pwd"),
@@ -167,6 +169,7 @@ const WITH_ARG: [(&str, &str); 10] = [
     ("pvim", "Pvim"),
     ("web", "Web"),
     ("pkg", "Pkg"),
+    ("arkheos", "Arkheos"),
 ];
 
 /// Kabuğa HolyP yerine yazılabilen kısa komutlar. Tek başına yazılan ilk altısında harf boyu
@@ -179,6 +182,12 @@ fn shell_word(src: &str) -> Option<String> {
         return Some(String::from(*cmd));
     }
     let (name, arg) = line.split_once(' ').unwrap_or((word, ""));
+    // `Yedekle.motorice /Home/Yedek`: betik adıyla da çalışır. Tırnaklar değerleri ayırır.
+    if name == "arkheos" || arkheos::betik_mi(name) {
+        let satir = if name == "arkheos" { arg.trim() } else { line };
+        let kod = satir.starts_with(|c| "=(+-*<>&|!?^%,[".contains(c)) || satir.contains('\n');
+        return (!kod).then(|| alloc::format!("Arkheos({});", quote(satir)));
+    }
     let (_, f) = WITH_ARG.iter().find(|(k, _)| *k == name)?;
     let arg = arg.trim();
     // `cd = 5` gibi satırlar bu adda bir değişkendir; çok satırlı metin de HolyP'dir.
@@ -310,6 +319,14 @@ fn print_error(e: &holyp::Error, s: &holyp::ReplSession, satir: &str) {
 /// Editörün F5'i: dosya, kabuk komutları yüklü yeni bir oturumda çalışır. Kabuğun tanımlarını
 /// ne görür ne bozar; oturum sonunda atıldığından ikinci çalıştırma da temiz başlar.
 fn run_file(path: &str) -> holyp::Result<()> {
+    if arkheos::betik_mi(path) {
+        let r = arkheos::dosya(path, &[]);
+        con::reset_color();
+        con::fresh_line();
+        pencere::cur().take_break();
+        hstd::kalici::sync(false);
+        return r;
+    }
     let mut s = holyp::ReplSession::new_stdout();
     pencere::cur().con.muted = true;
     let adam = eval(&mut s, "#include \"/Adam.HC\";");

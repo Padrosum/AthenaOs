@@ -1,0 +1,17 @@
+# Ders 3: tekrar
+her i içinde 1..5
+  yaz "7 x #{i} = #{7 * i}"
+son
+
+meyveler = ["elma", "kiraz", "muz"]
+meyveler.ekle "çilek"
+her sıra, m içinde meyveler.sırala
+  yaz "#{sıra + 1}. #{m}"
+son
+
+kalan = 3
+iken kalan > 0
+  yaz_bitişik kalan, ""
+  kalan -= 1
+son
+yaz "Ateş!"

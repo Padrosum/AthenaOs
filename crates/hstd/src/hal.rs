@@ -14,6 +14,8 @@ pub struct Hal {
     pub mem: fn() -> Mem,
     /// Göreli yolların çözüldüğü klasör; kök için boş.
     pub cwd: fn() -> String,
+    /// Kalan yığın, bayt.
+    pub yigin: fn() -> usize,
 }
 
 /// Belleğin durumu, bayt.
@@ -63,6 +65,7 @@ static NULL_HAL: Hal = Hal {
     interrupted: || false,
     mem: || Mem { free: 1 << 30, largest: 1 << 30, total: 1 << 30 },
     cwd: String::new,
+    yigin: || usize::MAX,
 };
 static HAL: AtomicPtr<Hal> = AtomicPtr::new(core::ptr::null_mut());
 

@@ -17,6 +17,8 @@ $FG,18$Programlamayı öğren$FG$
 Hiç kod yazmadıysan buradan başla: $LK,"HolyP dersleri",A="FI:/Doc/Dersler.DD"$
 On kısa ders var. Sonunda kendi oyununu yazmış olursun.
 
+Dosya işleri ve küçük araçlar için Türkçe betik dili: $LK,"Arkheos",A="FI:/Doc/Arkheos.DD"$. Sekiz ders, sonunda kendi aracın.
+
 $FG,18$Dosyalarda gezin$FG$
 Kabukta $FG,19$ls$FG$ listeler, $FG,19$cd Demo$FG$ klasöre girer, $FG,19$cat Fib.HC$FG$ dosyayı gösterir, $FG,19$cd ..$FG$ çıkar. $LK,"Kısa komutların hepsi",A="FI:/Doc/Kabuk.DD,kisa"$
 

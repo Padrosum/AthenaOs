@@ -1,0 +1,47 @@
+$TX+CX,"Arkheos 7: İşlevler, argümanlar ve hatalar"$
+
+Tekrar eden işi $FG,19$işlev$FG$ yap. Son satırın değeri sonuçtur; daha önce çıkmak için $FG,19$döndür$FG$ yaz. $FG,19$=$FG$ ile verilen değer yazılmazsa kullanılır:
+$HL,1$  işlev indirim(fiyat, oran = 10)
+    fiyat - fiyat * oran / 100
+  son
+  yaz indirim(200), indirim(200, 25)$HL,0$
+İşlev dışarıdaki değişkeni okur ama değiştiremez; yeni değeri döndürür.
+
+Betiğe verilen sözcükler $FG,19$argümanlar$FG$ listesindedir. $FG,19$arkheos Selam Ayşe$FG$ yazılırsa $FG,19$argümanlar[0]$FG$ "Ayşe" olur; yazılmamışsa $FG,19$boş$FG$:
+$HL,1$  ad = argümanlar[0] veya "dünya"
+  yaz "Merhaba #{ad}"$HL,0$
+Bir iş olmazsa betik durur, satırını ve nedenini gösterir. Sürmesini istiyorsan $FG,19$dene$FG$ ve $FG,19$kurtar$FG$ kullan:
+$HL,1$  dene
+    metin = oku("/Home/ayar.txt")
+  kurtar neden
+    yaz "Ayar yok, varsayılan kullanılıyor. #{neden}"
+    metin = "renk=mavi"
+  son
+  yaz metin$HL,0$
+Kendi hatanı $FG,19$hata "ileti"$FG$ ile verirsin. $FG,19$çık$FG$ betiği bitirir. $FG,19$kullan "Ortak"$FG$ başka bir betiğin işlevlerini getirir.
+
+$BT,"Çalıştır",LM="Arkheos(\"/Demo/Arkheos/Ders7.motorice\");"$  $LK,"Kodu aç",A="FA:/Demo/Arkheos/Ders7.motorice"$
+
+$FG,18$Alıştırma$FG$
+1. İki sayının büyüğünü döndüren bir işlev yaz.
+2. Argüman verilmezse hata veren bir betik yaz.
+$TR,"Bir çözüm"$
+$ID,2$
+$HL,1$işlev büyüğü(a, b)
+  eğer a > b
+    döndür a
+  son
+  b
+son
+yaz büyüğü(3, 8)
+
+dene
+  eğer argümanlar.boş_mu
+    hata "Bir dosya adı ver"
+  son
+kurtar h
+  yaz h
+son$HL,0$
+$ID,-2$
+
+$LK,"Sonraki ders",A="FI:/Doc/ArkDers8.DD"$  $LK,"Ders listesi",A="FI:/Doc/Arkheos.DD"$

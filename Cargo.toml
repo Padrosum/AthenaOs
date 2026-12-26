@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["crates/renk", "crates/metin", "crates/blok", "crates/luks", "crates/fat", "crates/redsea", "crates/hstd", "crates/holyp", "crates/acpi", "crates/hda", "crates/hid", "crates/usbbellek", "crates/doldoc", "crates/ayirici", "crates/http", "crates/tls", "crates/tarayici-dene", "crates/pvim-dene", "crates/wifi80211", "crates/mt76", "crates/rtl8168", "kernel"]
-default-members = ["crates/renk", "crates/metin", "crates/blok", "crates/luks", "crates/fat", "crates/redsea", "crates/hstd", "crates/holyp", "crates/acpi", "crates/hda", "crates/hid", "crates/usbbellek", "crates/doldoc", "crates/ayirici", "crates/http", "crates/tls", "crates/tarayici-dene", "crates/pvim-dene", "crates/wifi80211", "crates/mt76", "crates/rtl8168"]
+members = ["crates/renk", "crates/metin", "crates/arkheos", "crates/blok", "crates/luks", "crates/fat", "crates/redsea", "crates/hstd", "crates/holyp", "crates/acpi", "crates/hda", "crates/hid", "crates/usbbellek", "crates/doldoc", "crates/ayirici", "crates/http", "crates/tls", "crates/tarayici-dene", "crates/pvim-dene", "crates/wifi80211", "crates/mt76", "crates/rtl8168", "kernel"]
+default-members = ["crates/renk", "crates/metin", "crates/arkheos", "crates/blok", "crates/luks", "crates/fat", "crates/redsea", "crates/hstd", "crates/holyp", "crates/acpi", "crates/hda", "crates/hid", "crates/usbbellek", "crates/doldoc", "crates/ayirici", "crates/http", "crates/tls", "crates/tarayici-dene", "crates/pvim-dene", "crates/wifi80211", "crates/mt76", "crates/rtl8168"]
 
 [workspace.package]
 edition = "2024"

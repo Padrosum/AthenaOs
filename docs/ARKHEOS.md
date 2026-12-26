@@ -1,6 +1,7 @@
 # Arkheos
 
-> Tasarım taslağı, 26 Aralık 2026. Kodu yok; 1.0'dan sonra yazılacak.
+> 26 Aralık 2026'da yazıldı, QEMU'da sınandı; gerçek bilgisayarda denenmedi. İşlevlerin tam listesi ve dersler
+> sistemin içindedir: `help` > Arkheos (`disk/Doc/Arkheos.DD`).
 
 Arkheos, AthenaOs'un betik dilidir: Linux'ta Bash ne işe yararsa burada o işe yarar. Dosyaları toplu taşımak,
 metin ayıklamak, sayfa indirmek, birkaç komutu art arda çalıştırmak gibi küçük araçlar için yazılır. Sözcükleri
@@ -12,7 +13,7 @@ yazılır. Dosya uzantısı `.motorice`.
 ## Nasıl görünür
 
 ```ruby
-# Yedekle.motorice: notları yedekler. Kullanım: arkheos Yedekle.motorice /Home/Yedek
+# Yedekle.motorice: notları yedekler. Kullanım: arkheos Yedekle /Home/Yedek
 hedef = argümanlar[0] veya "/Home/Yedek"
 klasör_aç hedef
 
@@ -57,11 +58,13 @@ yaz geçen.anahtarlar.birleştir(", ")
 ## Betik özellikleri
 
 - **Kabuk komutu:** `$` ile başlayan satır AthenaOs kabuğunda çalışır: `$ ls /Home`. Çıktısı `$(ls /Home)` ile
-  metin olarak alınır. `#{...}` içindeki değer tek parça sayılır, boşluklu dosya adı bölünmez.
+  metin olarak alınır. `ls` gibi kısa komutlarda `#{...}` tek parça sayılır, boşluklu ad bölünmez. HolyP satırında
+  metin değer yalnız tırnak içinde olur ve kaçışlanır; dosya adındaki yazı komut olarak çalışamaz.
 - **Boru:** `a | f(b)`, `f(a, b)` demektir. Metin değil değer taşır; süreç açmaz.
 - **Joker:** `dosyalar("/Home/*.txt")`.
 - **Argümanlar:** `argümanlar` listesi; olmayan öğe `boş` verir.
-- **Hata olunca durur:** Bash'in aksine başarısız bir komut ya da işlev betiği durdurur ve satırını gösterir.
+- **Hata olunca durur:** Bash'in aksine başarısız bir işlev betiği durdurur ve satırını gösterir. `$` satırında
+  yalnız derleme ya da çalışma hatası durdurur: `$ rm yok` uyarı yazıp geçer, `sil "yok"` durdurur.
   Sürmesi istenirse `dene ... kurtar ... son` kullanılır.
 - **Kabukta tek satır:** `arkheos` yazınca satırlar tek tek denenebilir.
 
@@ -93,49 +96,38 @@ yaz geçen.anahtarlar.birleştir(", ")
 | Sözlük | `{"ad": "Ali", "yaş": 20}`, ekleme sırasını korur |
 | Mantık | `doğru`, `yanlış` |
 | Boş | `boş` |
-| Blok | `yap \|x\| x * 2 son` |
+| Aralık | `1..5` (iki uç içinde), liste gibi dolaşılır |
 
 - Koşulda yalnız `yanlış` ve `boş` yanlış sayılır; `0` ve `""` doğrudur (Ruby gibi).
-- Tamsayı taşarsa program hata verir, sessizce başa sarmaz. `7 / 2` sonucu `3.5`, `7 // 2` sonucu `3`.
+- Tamsayı taşarsa program hata verir, sessizce başa sarmaz. `7 / 2` sonucu `3.5`, `6 / 2` sonucu `3`, `7 // 2` sonucu `3`.
 - `büyük` ve `küçük` Türkçe kurala uyar: `"ılık iğne".büyük` sonucu `"ILIK İĞNE"`.
 
-## İlk sürüm
-
-- Yukarıdaki sözcükler ve değerler, varsayılan parametreler.
-- **Metin:** `boy büyük küçük böl kırp içerir değiştir sayıya`
-- **Liste ve sözlük:** `ekle çıkar sırala ters seç dönüştür topla birleştir anahtarlar`
-- **Boru:** `satırlar içeren sırala say ilk`
-- **Dosya:** `oku kaydet ekle_dosyaya dosyalar var_mı kopyala taşı sil klasör_aç`
-- **Sistem:** `yaz sor argümanlar tarih bekle indir çık` ve `$` komutları
-- Hata iletileri Türkçedir; satırı ve yerini gösterir, kabuk ipuçlarındaki gibi öneri verir.
+- Liste ve sözlük kopya gibi davranır: `b = a` sonrası `b`'yi değiştirmek `a`'yı etkilemez.
+- Olmayan sıra ya da anahtar `[ ]` ile `boş` verir, `.alan` ile hata verir.
+- İşlev dışarıdaki değişkeni okur, değiştiremez. Blok ise çevresindeki değişkenleri değiştirebilir.
+- `yap` bloğu değişkene konamaz; yalnız onu bekleyen işleve verilir.
 
 Kapsam dışı: sınıflar, çizim ve ses. Bunları isteyen program HolyP ile yazılır.
 
-## Sistemde yeri
-
-- `arkheos` kabuğu açar, `arkheos Arac.motorice` dosyayı çalıştırır. Editörde F5 `.motorice` dosyasını tanır.
-- HolyPKG `.motorice` dosyalarını da kabul eder (`paket.rb` ve `disk/Lib/Pkg.HC` değişir).
-
 ## Motor
 
-HolyP'nin bayt kodu üstüne **kurulmaz**, kendi crate'i olur (`crates/arkheos`). HolyP değişkenleri C gibi türü ve
-boyu belli bellek gözlerinde tutar, `MAlloc` belleğini programcı geri verir. Arkheos'ta ise değer türünü yanında
-taşır ve bellek kendiliğinden temizlenir. İkisini aynı makineye sığdırmak HolyP'yi yavaşlatır ve karıştırır.
+HolyP'nin bayt kodu üstüne kurulmadı, kendi crate'idir (`crates/arkheos`, `no_std`, ağaç yürüten yorumlayıcı).
+HolyP değişkenleri C gibi türü ve boyu belli bellek gözlerinde tutar; Arkheos'ta değer türünü yanında taşır ve
+bellek başvuru sayımıyla temizlenir. Değerler kopya anlamlı olduğundan döngü kurulamaz, sızıntı olmaz.
 
-- Yorumlayıcı `no_std`, dış bağımlılığı yok; Linux'ta birim sınamalarıyla denenir.
-- Bellek başvuru sayımıyla (`Rc`) temizlenir. Birbirini gösteren listeler sızabilir; program kapanınca hepsi
-  geri alınmalıdır.
-- Çekirdek işlevleri bugün HolyP `Vm`'i ile çağrılır (`HostFn`). İlk sürüm yalnız gereken işlevleri kendi
-  tablosuna alır. `$` komutları HolyP oturumunda çalışır; çıktının nasıl yakalanacağı 2. aşamada denenecek.
-- Uzun döngü öteki pencereleri durdurmamalı: yorumlayıcı belirli aralıkla sırayı bırakır, Ctrl+Alt+C keser.
+- Dil dış dünyayı `Konak` ile görür. Sınamalarda bellek içi bir konak, sistemde `kernel/src/arkheos.rs` vardır.
+- Bellek ve yığın çekirdekte bitemez: büyüyen her değer önce yer sorar, her çağrı kalan yığına bakar. Sonsuz
+  özyineleme ve bellek dolması betik hatası olur, `dene` ile yakalanır.
+- `$` komutları betiğin kendi HolyP oturumunda çalışır; ilk `$` satırında açılır.
+- Yorumlayıcı belirli aralıkla sırayı bırakır; Ctrl+Alt+C keser, `dene` bunu yakalayamaz.
+- Betik bitince pencerenin klasörü eski yerine döner.
 
-## Aşamalar
+## Yol haritası
 
-1. **Dil:** ayrıştırıcı ve yorumlayıcı, Linux'ta çalışır. Bitti: bu sayfadaki örnekler sınamadan geçer.
-2. **Sistem:** kabuk komutu, F5, dosya ve ağ işlevleri. Bitti: QEMU'da `.motorice` dosyası yazılıp çalıştırılır.
-3. **Öğretici ve paket:** sistemin içinde, `help` sayfasından açılan Türkçe öğretici; başvuru sayfası
-   `/Doc/Arkheos.DD`; HolyPKG desteği ve iki örnek paket. Bitti: hiç betik yazmamış biri öğreticinin sonunda
-   kendi aracını yazmış olur; derslerdeki her örnek QEMU'da sınanır.
-
-Öğretici taslağı, her ders kısa ve denenebilir: 1. `yaz` ve değişkenler, 2. `eğer`, 3. `her` ve `iken`,
-4. dosyalar, 5. metin ve borular, 6. `$` komutları, 7. argümanlar ve hatalar, 8. kendi aracın.
+1. **Dil** (bitti): ayrıştırıcı, yorumlayıcı, 72 işlev, Türkçe hata ve öneriler. Sınaması: `cargo test -p arkheos`.
+2. **Sistem** (bitti): `arkheos` komutu ve kabuğu, `Ad.motorice` ile çalıştırma, `$`, F5, renklendirme, dosya ve
+   internet. Sınaması: `GRUP=arkheos,arkheos2 tools/qemu_dene.py`.
+3. **Öğretici ve paket** (bitti): sekiz ders, başvuru sayfası, `/Demo/Arkheos` araçları; her örnek QEMU'da çalışır
+   (`GRUP=ders`). HolyPKG `.motorice` kabul eder; örnek paketler `gunluk` ve `sayac`.
+4. **Kullanım** (sırada): gerçek bilgisayarda deneme ve eksiklerin araçlar yazıldıkça eklenmesi. Aday işler:
+   Sekme ile işlev adı tamamlama, açılışta kendiliğinden çalışan betik.

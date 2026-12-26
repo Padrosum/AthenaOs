@@ -264,6 +264,7 @@ static MOCK_HAL: Hal = Hal {
         })
     },
     cwd: || with_state(|st| st.cwd.clone()),
+    yigin: || usize::MAX,
 };
 
 macro_rules! host {

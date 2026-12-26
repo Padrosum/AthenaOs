@@ -84,8 +84,10 @@ $HL,1$  Cd("/Demo");
   Cd("/");$HL,0$
 $FG,18$Kısa komutlar$FG$ $AN,"kisa"$
 Kabukta şu komutlar tırnaksız ve noktalı virgülsüz de yazılır. Satırın kalanı dosya adıdır, boşluk içerebilir.
-  cd ls pwd cat mkdir rm ed pvim web pkg
+  cd ls pwd cat mkdir rm ed pvim web pkg arkheos
 Örnek: $FG,19$cd Demo$FG$, $FG,19$ls$FG$, $FG,19$cat Fib.HC$FG$, $FG,19$cd ..$FG$. Yalnız $FG,19$cd$FG$ seni /Home'a götürür. Bunlar istemde geçerlidir; programın içinde HolyP biçimini yaz.
+
+$LK,"Arkheos",A="FI:/Doc/Arkheos.DD"$ betiği kendi adıyla çalışır: $FG,19$Yedekle.motorice Klasor$FG$.
 
 Tam yollar $FG,19$/$FG$ ile başlar. Kalıcı disk varsa bütün değişiklikler saklanır; ayrıntısı $LK,"burada",A="FI:/Doc/Home.DD"$.
 

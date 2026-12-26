@@ -1,0 +1,19 @@
+# Ders 7: işlevler, argümanlar ve hatalar
+işlev selam(ad, kez = 1)
+  kez.kere yap
+    yaz "Merhaba #{ad}"
+  son
+son
+
+işlev kare(x)
+  x * x
+son
+
+selam argümanlar[0] veya "dünya", 2
+yaz "5'in karesi", kare(5)
+
+dene
+  yaz oku("/Home/olmayan.txt")
+kurtar h
+  yaz "Okunamadı. #{h}"
+son

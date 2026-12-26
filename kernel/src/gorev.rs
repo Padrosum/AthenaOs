@@ -161,6 +161,15 @@ pub fn check() {
     }
 }
 
+/// Şimdiki görevin yığınında kalan yer, bayt; ilk yığında sınırsız sayılır.
+pub fn kalan() -> usize {
+    let x = 0u8;
+    match LOW.load(Relaxed) {
+        0 => usize::MAX / 2,
+        alt => (&raw const x as usize).saturating_sub(alt),
+    }
+}
+
 /// Saat kesmesinden: süren bir taşmayı, başka belleğe uzamadan yakalamak için. `LOW` değiştikten
 /// sonra, yığın değişmeden de kesme gelebilir; ilk yığın bellek havuzunun altındadır, taşma değildir.
 pub fn check_stack(rsp: usize) {

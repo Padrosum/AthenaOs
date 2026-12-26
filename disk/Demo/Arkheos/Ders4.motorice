@@ -1,0 +1,13 @@
+# Ders 4: dosyalar
+klasör_aç "/Home/Deneme"
+["süt", "ekmek", "peynir"] | kaydet("/Home/Deneme/liste.txt")
+sonuna_ekle "zeytin\n", "/Home/Deneme/liste.txt"
+
+yaz oku("/Home/Deneme/liste.txt")
+
+her d içinde dosyalar("/Home/Deneme/*.txt")
+  yaz "#{d.ad}: #{d.boy} bayt"
+son
+
+sil "/Home/Deneme/liste.txt"
+sil "/Home/Deneme"

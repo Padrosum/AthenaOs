@@ -1,0 +1,30 @@
+$TX+CX,"Arkheos 4: Dosyalar"$
+
+$FG,19$oku$FG$ dosyayı yazı olarak verir, $FG,19$kaydet$FG$ yazar. $FG,19$kaydet$FG$ eskisinin üstüne yazar, $FG,19$sonuna_ekle$FG$ ekler. Listeyi kaydedersen her öğe bir satır olur:
+$HL,1$  kaydet ["süt", "ekmek"], "/Home/alinacak.txt"
+  sonuna_ekle "çay\n", "/Home/alinacak.txt"
+  yaz oku("/Home/alinacak.txt")
+  sil "/Home/alinacak.txt"$HL,0$
+$FG,19$dosyalar$FG$ bir klasördeki dosyaları verir. $FG,19$*$FG$ her adın yerine geçer. Her dosyanın $FG,19$ad$FG$, $FG,19$yol$FG$ ve $FG,19$boy$FG$ alanı vardır:
+$HL,1$  her d içinde dosyalar("/Demo/*.HC")
+    eğer d.boy > 1000
+      yaz "#{d.ad}: #{d.boy} bayt"
+    son
+  son$HL,0$
+$FG,19$tüm_dosyalar$FG$ alt klasörlere de girer. Ötekiler: $FG,19$kopyala$FG$ $FG,19$taşı$FG$ $FG,19$sil$FG$ $FG,19$klasör_aç$FG$ $FG,19$klasörler$FG$ $FG,19$var_mı$FG$.
+
+$FG,19$sil$FG$ geri alınmaz. Önce $FG,19$yaz$FG$ ile hangi dosyaların seçildiğine bak, sonra $FG,19$sil$FG$ yaz.
+
+$BT,"Çalıştır",LM="Arkheos(\"/Demo/Arkheos/Ders4.motorice\");"$  $LK,"Kodu aç",A="FA:/Demo/Arkheos/Ders4.motorice"$
+
+$FG,18$Alıştırma$FG$
+1. /Doc klasöründe kaç dosya olduğunu yaz.
+2. En büyük belgenin adını bul.
+$TR,"Bir çözüm"$
+$ID,2$
+$HL,1$belgeler = dosyalar("/Doc")
+yaz belgeler.boy
+yaz (belgeler.sırala yap |d| d.boy son).son.ad$HL,0$
+$ID,-2$
+
+$LK,"Sonraki ders",A="FI:/Doc/ArkDers5.DD"$  $LK,"Ders listesi",A="FI:/Doc/Arkheos.DD"$
