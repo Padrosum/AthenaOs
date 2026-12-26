@@ -86,8 +86,8 @@ Yukarıdakiler sınanmış, Türkçe kullanım kılavuzu ve HolyP başlangıç d
 
 ## İleride
 
-- **Araç dili:** Ruby'ye benzeyen, okunması kolay, küçük araçların kolayca yazılabildiği yeni bir dil.
-  HolyP'nin yanında çalışır, onun yerini almaz. Tasarımı 1.0'dan sonra.
+- **Arkheos:** Bash gibi küçük araçlar için, yazımı Ruby'ye benzeyen Türkçe betik dili (`.al`).
+  HolyP'nin yanında çalışır, onun yerini almaz. Taslağı `docs/ARKHEOS.md`; kodu 1.0'dan sonra.
 
 ## Karar bekleyenler
 
