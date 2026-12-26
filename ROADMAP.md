@@ -86,7 +86,7 @@ Yukarıdakiler sınanmış, Türkçe kullanım kılavuzu ve HolyP başlangıç d
 
 ## İleride
 
-- **Arkheos:** Bash gibi küçük araçlar için, yazımı Ruby'ye benzeyen Türkçe betik dili (`.al`).
+- **Arkheos:** Bash gibi küçük araçlar için, yazımı Ruby'ye benzeyen Türkçe betik dili (`.motorice`).
   HolyP'nin yanında çalışır, onun yerini almaz. Taslağı `docs/ARKHEOS.md`; kodu 1.0'dan sonra.
 
 ## Karar bekleyenler

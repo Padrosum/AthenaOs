@@ -7,12 +7,12 @@ metin ayıklamak, sayfa indirmek, birkaç komutu art arda çalıştırmak gibi k
 Türkçedir, yazımı Ruby'ye benzer: tür yazılmaz, bellek kendiliğinden temizlenir. Adı Yunanca *arkhe* sözcüğünden gelir: ilk, başlangıç, temel.
 
 HolyP'nin yerini almaz. Oyun, çizim ve sistem işleri HolyP ile; dosya, metin ve internet araçları Arkheos ile
-yazılır. Dosya uzantısı `.al`.
+yazılır. Dosya uzantısı `.motorice`.
 
 ## Nasıl görünür
 
 ```ruby
-# Yedekle.al: notları yedekler. Kullanım: arkheos Yedekle.al /Home/Yedek
+# Yedekle.motorice: notları yedekler. Kullanım: arkheos Yedekle.motorice /Home/Yedek
 hedef = argümanlar[0] veya "/Home/Yedek"
 klasör_aç hedef
 
@@ -113,8 +113,8 @@ Kapsam dışı: sınıflar, çizim ve ses. Bunları isteyen program HolyP ile ya
 
 ## Sistemde yeri
 
-- `arkheos` kabuğu açar, `arkheos Arac.al` dosyayı çalıştırır. Editörde F5 `.al` dosyasını tanır.
-- HolyPKG `.al` dosyalarını da kabul eder (`paket.rb` ve `disk/Lib/Pkg.HC` değişir).
+- `arkheos` kabuğu açar, `arkheos Arac.motorice` dosyayı çalıştırır. Editörde F5 `.motorice` dosyasını tanır.
+- HolyPKG `.motorice` dosyalarını da kabul eder (`paket.rb` ve `disk/Lib/Pkg.HC` değişir).
 
 ## Motor
 
@@ -132,5 +132,5 @@ taşır ve bellek kendiliğinden temizlenir. İkisini aynı makineye sığdırma
 ## Aşamalar
 
 1. **Dil:** ayrıştırıcı ve yorumlayıcı, Linux'ta çalışır. Bitti: bu sayfadaki örnekler sınamadan geçer.
-2. **Sistem:** kabuk komutu, F5, dosya ve ağ işlevleri. Bitti: QEMU'da `.al` dosyası yazılıp çalıştırılır.
+2. **Sistem:** kabuk komutu, F5, dosya ve ağ işlevleri. Bitti: QEMU'da `.motorice` dosyası yazılıp çalıştırılır.
 3. **Belge ve paket:** `/Doc/Arkheos.DD`, üç kısa ders, HolyPKG desteği ve iki örnek paket.
