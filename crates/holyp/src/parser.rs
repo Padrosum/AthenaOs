@@ -252,8 +252,8 @@ impl Parser {
                 name: fname,
             });
             while self.match_k(TokenKind::Comma) {
+                let mut extra_ty = self.next_declarator_ty(&ty);
                 let extra = self.expect_ident()?;
-                let mut extra_ty = ty.clone();
                 if self.match_k(TokenKind::LBracket) {
                     let n = match self.peek() {
                         TokenKind::Int(n) => {
@@ -531,14 +531,25 @@ impl Parser {
         }
     }
 
+    /// Type of a declarator after a comma. The stars belong to each name, not to the
+    /// shared type: in `U8 *a, *b, c` both `a` and `b` are `U8 *` and `c` is `U8`.
+    fn next_declarator_ty(&mut self, first: &Ty) -> Ty {
+        let mut ty = first;
+        while let Ty::Ptr(inner) = ty {
+            ty = inner;
+        }
+        let mut ty = ty.clone();
+        while self.match_k(TokenKind::Star) {
+            ty = Ty::Ptr(Box::new(ty));
+        }
+        ty
+    }
+
     fn finish_var_decl(&mut self, ty: Ty, first_name: String) -> Result<Stmt> {
         let mut vars = Vec::new();
         vars.push(self.parse_var_item(ty.clone(), first_name)?);
         while self.match_k(TokenKind::Comma) {
-            let mut item_ty = ty.clone();
-            while self.match_k(TokenKind::Star) {
-                item_ty = Ty::Ptr(Box::new(item_ty));
-            }
+            let item_ty = self.next_declarator_ty(&ty);
             let name = self.expect_ident()?;
             vars.push(self.parse_var_item(item_ty, name)?);
         }
@@ -659,8 +670,9 @@ impl Parser {
             // finish without requiring extra semi handling: parse var item then semi
             let mut vars = vec![self.parse_var_item(ty.clone(), name)?];
             while self.match_k(TokenKind::Comma) {
+                let item_ty = self.next_declarator_ty(&ty);
                 let n = self.expect_ident()?;
-                vars.push(self.parse_var_item(ty.clone(), n)?);
+                vars.push(self.parse_var_item(item_ty, n)?);
             }
             self.expect_semi()?;
             Some(Box::new(Stmt::Var(VarDecl { vars })))
