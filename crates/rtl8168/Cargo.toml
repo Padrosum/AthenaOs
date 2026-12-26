@@ -1,0 +1,9 @@
+[package]
+name = "rtl8168"
+description = "Realtek RTL8168g/8168h kablolu ağ kartı: açılış, PHY ayarı ve çerçeve halkaları"
+version.workspace = true
+edition.workspace = true
+# LeandrOS'un r8169 sürücüsünden uyarlandı.
+license = "GPL-3.0-only"
+
+[dependencies]

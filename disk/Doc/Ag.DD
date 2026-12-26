@@ -1,6 +1,6 @@
 $TX+CX,"Ağ"$
 
-Kart varsa ağ açılıştan sonra arkada kendiliğinden kurulur (DHCP). Tanınan kartlar: virtio-net, e1000, e1000e ve MT7921 (Wi-Fi). Kart yoksa buradaki işlevler hata vermez, durumu söyler.
+Kart varsa ağ açılıştan sonra arkada kendiliğinden kurulur (DHCP). Tanınan kartlar: virtio-net, e1000, e1000e, Realtek RTL8168 (g ve h) ve MT7921 (Wi-Fi). Kablo takılıysa o kullanılır; çekilince kayıtlı Wi-Fi ağına geçilir. Kart yoksa buradaki işlevler hata vermez, durumu söyler.
 
 $FG,18$Bakmak ve indirmek$FG$
 $FG,19$NetRep$FG$ kartı, adresi ve DNS sunucusunu yazar.
@@ -9,7 +9,7 @@ $FG,19$Wget(adres, dosya)$FG$ indirir. $FG,19$Ctrl+Alt+C$FG$ keser.
 $HL,1$  Wget("https://example.com/", "/Home/ornek.html");$HL,0$
 
 $FG,18$Wi-Fi$FG$
-Kart: MediaTek MT7921. Kablolu kart varsa Wi-Fi açılmaz. WPA2 ve WPA3 kişisel ağlara ve açık ağlara bağlanır; kurumsal ağlar, WEP ve eski WPA desteklenmez.
+Kart: MediaTek MT7921. WPA2 ve WPA3 kişisel ağlara ve açık ağlara bağlanır; kurumsal ağlar, WEP ve eski WPA desteklenmez.
 En kolayı: $BT,"Ayarlar",LM="Ayarlar;"$ penceresinin Wi-Fi sekmesi. Ağı seç, Enter, parolayı yaz, Enter. Bağlanılan ağ saklanır ve sistem açılınca kendiliğinden bağlanılır.
 $FG,19$wifi$FG$ kabukta durumu ve bulunan ağları yazar.
 $HL,1$  Wifi;$HL,0$

@@ -26,9 +26,13 @@ const BAGLANMA_MS: u64 = 10_000;
 const DNS_MS: u64 = 25_000;
 /// Bu kadar süre hiçbir şey gelmezse bağlantı bırakılır.
 pub const BOS_MS: u64 = 30_000;
+/// Kablolu kartın hız görüşmesi bu kadar sürer; hat gelmezse sıra Wi-Fi'nindir.
+const HAT_MS: u64 = 3_500;
 
 struct Kart {
     nic: Box<dyn Nic>,
+    /// Kullanılmayan ikinci kart: kablolunun yanında Wi-Fi ya da tersi.
+    oteki: Option<Box<dyn Nic>>,
     rx: Box<[u8; MAX_FRAME]>,
     /// `rx`te işlenmeyi bekleyen çerçeve.
     rx_n: Option<usize>,
@@ -61,6 +65,28 @@ impl TxToken for Tx<'_> {
 }
 
 impl Kart {
+    /// Kablo takılıysa kablolu, değilse bağlı olan kart öne geçer. Dönen: (değişti, hat var).
+    fn sec(&mut self) -> (bool, bool) {
+        let k = self.nic.link();
+        let o = self.oteki.as_mut().is_some_and(|o| o.link());
+        if !o || k && self.nic.name() != WIFI {
+            return (false, k);
+        }
+        core::mem::swap(&mut self.nic, self.oteki.as_mut().expect("öteki kart"));
+        // Eldeki çerçeveler eski ağındır.
+        (self.rx_n, self.tx_n) = (None, 0);
+        for _ in 0..2048 {
+            if self.nic.recv(&mut self.rx[..]).is_none() {
+                break;
+            }
+        }
+        (true, true)
+    }
+
+    fn kartlar(&self) -> impl Iterator<Item = &dyn Nic> {
+        core::iter::once(&*self.nic).chain(self.oteki.as_deref())
+    }
+
     fn bak(&mut self) -> bool {
         if self.rx_n.is_none() {
             self.rx_n = self.nic.recv(&mut self.rx[..]).filter(|n| *n <= MAX_FRAME);
@@ -111,6 +137,8 @@ struct Ag {
     dnsler: Vec<Ipv4Address>,
     kablo: bool,
     kabloya_bak: u64,
+    /// Kayıtlı Wi-Fi ağları bu anda, hat yoksa aranır.
+    wifi_ac: u64,
     /// Soketlere dokunuldu: beklemeden yokla.
     kirli: bool,
     sonraki: u64,
@@ -128,7 +156,7 @@ fn an() -> Instant {
 /// Wi-Fi kartının adı; ötekiler kabloludur.
 pub const WIFI: &str = "mt7921 (Wi-Fi)";
 
-/// Kartı bir kez arar; kablolu kart yoksa sıra kayıtlı Wi-Fi ağlarınındır. Açılışı geciktirmesin diye ilk boş anda ya da ilk istekte çağrılır.
+/// Kartı bir kez arar; kablolu kart ya da kablo yoksa sıra kayıtlı Wi-Fi ağlarınındır. Açılışı geciktirmesin diye ilk boş anda ya da ilk istekte çağrılır.
 pub fn baslat() {
     if ARANDI.swap(true, Relaxed) {
         return;
@@ -139,18 +167,19 @@ pub fn baslat() {
     }
 }
 
-pub fn kablolu() -> bool {
-    AG.get().as_ref().is_some_and(|a| a.kart.nic.name() != WIFI)
-}
-
 /// Yığını kartın üstüne kurar. Yığın bir kez kurulur: Wi-Fi yeniden açılınca aynı kart sürer,
-/// başka bir kart varsa `false`.
+/// ikinci kart ötekinin yanına konur, üçüncüsü için `false`.
 pub fn kur(nic: Box<dyn Nic>) -> bool {
     if let Some(a) = AG.get() {
-        return a.kart.nic.name() == nic.name() && a.kart.nic.mac() == nic.mac();
+        if a.kart.kartlar().any(|k| k.name() == nic.name()) {
+            return a.kart.kartlar().any(|k| k.name() == nic.name() && k.mac() == nic.mac());
+        }
+        let bos = a.kart.oteki.is_none();
+        a.kart.oteki.get_or_insert(nic);
+        return bos;
     }
     let mut kart =
-        Kart { nic, rx: Box::new([0; MAX_FRAME]), rx_n: None, tx: Box::new([0; MAX_FRAME]), tx_n: 0, kalan: 0 };
+        Kart { nic, oteki: None, rx: Box::new([0; MAX_FRAME]), rx_n: None, tx: Box::new([0; MAX_FRAME]), tx_n: 0, kalan: 0 };
     let mut c = Config::new(HardwareAddress::Ethernet(EthernetAddress(kart.nic.mac())));
     c.random_seed = rastgele::sayi();
     let ag = Interface::new(c, &mut kart, an());
@@ -168,6 +197,7 @@ pub fn kur(nic: Box<dyn Nic>) -> bool {
         dnsler: Vec::new(),
         kablo: false,
         kabloya_bak: 0,
+        wifi_ac: arch::ticks() + HAT_MS,
         kirli: true,
         sonraki: 0,
         atilan: Vec::new(),
@@ -204,8 +234,17 @@ pub fn yokla(now: u64) -> (bool, bool) {
     let Some(a) = AG.get() else { return (false, false) };
     if now >= a.kabloya_bak {
         a.kabloya_bak = now + 500;
-        let k = a.kart.nic.link();
-        if k != a.kablo {
+        let (degisti, k) = a.kart.sec();
+        if k {
+            a.wifi_ac = a.wifi_ac.max(now + 1000);
+        } else if now >= a.wifi_ac {
+            a.wifi_ac = u64::MAX;
+            super::wifi::acilis();
+        }
+        if degisti {
+            a.ag.set_hardware_addr(HardwareAddress::Ethernet(EthernetAddress(a.kart.nic.mac())));
+        }
+        if degisti || k != a.kablo {
             // Başka bir ağa takılmış olabilir: adres baştan istenir.
             a.kablo = k;
             a.kirli = true;
@@ -246,6 +285,9 @@ pub fn kapat() {
     super::mt7921::kapat();
     if let Some(a) = AG.get() {
         a.kart.nic.shut();
+        if let Some(o) = &mut a.kart.oteki {
+            o.shut();
+        }
     }
 }
 
@@ -255,9 +297,18 @@ pub fn bilgi() -> String {
     };
     let yaz = |v: Option<String>| v.unwrap_or_else(|| "yok".into());
     let dnsler: Vec<_> = a.dnsler.iter().map(|d| d.to_string()).collect();
+    let ad = |n: &dyn Nic| match n.bilgi() {
+        b if b.is_empty() => String::from(n.name()),
+        b => format!("{} ({b})", n.name()),
+    };
+    let oteki = match &a.kart.oteki {
+        Some(o) if o.name() == WIFI => format!("Öteki   {}: {}\n", ad(&**o), super::wifi::mesaj()),
+        Some(o) => format!("Öteki   {}: kablo takılı değil\n", ad(&**o)),
+        None => String::new(),
+    };
     format!(
-        "Kart    {}\nMAC     {}\n{}\nAdres   {}\nGeçit   {}\nDNS     {}\nHTTPS   {}\n",
-        a.kart.nic.name(),
+        "Kart    {}\n{oteki}MAC     {}\n{}\nAdres   {}\nGeçit   {}\nDNS     {}\nHTTPS   {}\n",
+        ad(&*a.kart.nic),
         EthernetAddress(a.kart.nic.mac()),
         if a.kart.nic.name() == WIFI {
             format!("Wi-Fi   {}", super::wifi::mesaj())
@@ -276,7 +327,10 @@ pub fn kartsiz() -> String {
     if super::mt7921::var() {
         return format!("Wi-Fi bağlı değil ({}); Ayarlar > Wi-Fi'den bağlan", super::wifi::mesaj_ya_da("kapalı"));
     }
-    "Ağ kartı yok (virtio-net, e1000, e1000e ve MT7921 Wi-Fi tanınır)".into()
+    match super::rtl8168::neden() {
+        "" => "Ağ kartı yok (virtio-net, e1000, e1000e, RTL8168 ve MT7921 Wi-Fi tanınır)".into(),
+        n => n.into(),
+    }
 }
 
 pub const RASTGELE_YOK: &str = "kapalı: işlemcide rastgele sayı üreteci (RDRAND) yok";
@@ -297,6 +351,7 @@ pub fn adres_bekle(id: i64) -> Sonuc<()> {
             return Err(match (a.kablo, a.kart.nic.name() == WIFI) {
                 (true, _) => "Ağ adresi alınamadı (DHCP yanıtı yok)".into(),
                 (_, true) => kartsiz(),
+                _ if super::mt7921::var() => format!("Ağ kablosu takılı değil. {}", kartsiz()),
                 _ => "Ağ kablosu takılı değil".into(),
             });
         }

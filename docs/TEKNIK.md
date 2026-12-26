@@ -122,7 +122,7 @@ uyarlandığı dosya GPL-3.0'dır. Firmware kapalıdır, depoda ve çekirdekte d
 Linux'taki linux-firmware paketinden belleğin EFI bölümüne kopyalar.
 
 Radyo yalnız istenince ya da kayıtlı bir ağ varsa açılır. Kart tek görevindir; ötekiler istek bırakır.
-Yok: Wi-Fi 6 hızları, 6 GHz, 160 MHz, bağlıyken tarama, güç tasarrufu, kablolu kartla birlikte çalışma.
+Yok: Wi-Fi 6 hızları, 6 GHz, 160 MHz, bağlıyken tarama, güç tasarrufu.
 
 QEMU bu kartı taklit etmez. `wifi-sim` çekirdeğinde sahte kart, sahte bir erişim noktası üzerinden QEMU'nun
 virtio ağ kartına köprülenir (`wifi_sahte.rs`); şifreleme kartın işi olduğu için orada yapılmış sayılır:
@@ -150,7 +150,15 @@ korumaz (imza yok). Paketlerde yetki sınırı da yoktur: yalnız `WifiAglar.txt
 
 ### Kablolu kartlar
 
-virtio-net, e1000 ve e1000e kartları tanınır; bunlar QEMU'nun ve virt-manager'ın kartlarıdır.
+virtio-net, e1000 ve e1000e kartları tanınır; bunlar QEMU'nun ve virt-manager'ın kartlarıdır. Gerçek
+bilgisayarlar için Realtek RTL8168g/8168h vardır: `crates/rtl8168` LeandrOS'un `r8169` sürücüsünden uyarlandı
+(GPL-3.0), `kernel/src/net/rtl8168.rs` onu PCI'a ve yığına bağlar. QEMU bu kartı taklit etmez; sınamaları
+(`cargo test -p rtl8168`) sahte karta karşıdır. `NetRep` çipi, hızı ve geciken yazmacı yazar.
+
+Yığın bir tanedir, altında en çok iki kart durur (`yigin::Kart::sec`): kablo takılıysa kablolu kart, değilse
+bağlı Wi-Fi. Geçişte MAC değişir, adres baştan istenir; açık bağlantılar kopar. Açılışta 3,5 saniye içinde hat
+gelmezse kayıtlı Wi-Fi ağları aranır.
+
 `tools/calistir.sh` kartı kendi takar (`AG_KARTI=e1000e` başkasını, `AG_KARTI=yok` hiçbirini);
 virt-manager'ın öntanımlı ağı da yeter. Adres DHCP ile arkada alınır, açılış beklemez.
 

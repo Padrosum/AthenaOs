@@ -144,7 +144,7 @@ pub fn rapor() -> String {
     s
 }
 
-/// Kayıtlı ağ varsa radyoyu açar; kablolu kart bulunmayınca bir kez çağrılır.
+/// Kayıtlı ağ varsa radyoyu açar; kablo takılı değilse bir kez çağrılır.
 pub fn acilis() {
     kayit_oku();
     if !W.get().kayitli.is_empty() && mt7921::var() {
@@ -156,9 +156,6 @@ pub fn acilis() {
 pub fn ac() -> Result<(), String> {
     if acik() {
         return Ok(());
-    }
-    if yigin::kablolu() {
-        return Err("Kablolu ağ kartı kullanılıyor; Wi-Fi onunla birlikte açılmaz".into());
     }
     if mt7921::denemede() {
         return Err("WifiTest sürüyor".into());
@@ -492,7 +489,7 @@ pub fn calis<B: Mmio, P: DmaPool>(mut dev: Dev<B, P>, fw: [&[u8]; 2]) -> (Dev<B,
     W.get().mac = info.mac;
     if !yigin::kur(Box::new(WifiNic(info.mac))) {
         let _ = op::shutdown(&mut dev);
-        return (dev, Err("Ağ yığını başka bir kart kullanıyor".into()));
+        return (dev, Err("Ağ yığını başka bir Wi-Fi kartı kullanıyor".into()));
     }
     let mut r = Radyo { st: Station::new(dev, Ortam, &info), ot: Session::new(info.mac), fw, bss: Vec::new(), hata: 0 };
     W.get().durum = Durum::Hazir;

@@ -3,6 +3,7 @@ mod e1000;
 pub mod istemci;
 pub mod mt7921;
 mod rastgele;
+mod rtl8168;
 mod virtio;
 pub mod wifi;
 #[cfg(feature = "wifi-sim")]
@@ -12,6 +13,7 @@ pub mod yigin;
 use crate::arch;
 use crate::pci;
 use alloc::boxed::Box;
+use alloc::string::String;
 use core::arch::asm;
 use core::hint::spin_loop;
 
@@ -29,18 +31,20 @@ pub trait Nic {
     fn recv(&mut self, buf: &mut [u8]) -> Option<usize>;
     /// Çerçeveyi kuyruğa koyar; yer yoksa ya da kart bozulduysa `false`.
     fn send(&mut self, frame: &[u8]) -> bool;
+    /// `NetRep`te kart adının yanına yazılır.
+    fn bilgi(&self) -> String {
+        String::new()
+    }
     /// Kapanış ve panik: DMA durur.
     fn shut(&mut self);
 }
 
-/// Desteklenen ilk ağ kartını bulur ve başlatır; virtio önceliklidir.
+/// Desteklenen ilk kablolu ağ kartını bulur ve başlatır; virtio önceliklidir.
 pub fn find() -> Option<Box<dyn Nic>> {
-    // Sahte Wi-Fi kartı virtio kartını kendisi kullanır.
-    if cfg!(feature = "wifi-sim") {
-        return None;
-    }
     let devs = pci::scan();
-    virtio::find(&devs).or_else(|| e1000::find(&devs))
+    // Sahte Wi-Fi kartı virtio kartını kendisi kullanır.
+    let v = if cfg!(feature = "wifi-sim") { None } else { virtio::find(&devs) };
+    v.or_else(|| e1000::find(&devs)).or_else(|| rtl8168::find(&devs))
 }
 
 fn interrupts_enabled() -> bool {

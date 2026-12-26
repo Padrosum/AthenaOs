@@ -28,6 +28,7 @@ usbbellek = { path = "../crates/usbbellek" }
 mt76 = { path = "../crates/mt76" }
 wifi80211 = { path = "../crates/wifi80211" }
 hid = { path = "../crates/hid" }
+rtl8168 = { path = "../crates/rtl8168" }
 uefi = "0.35"
 http = { path = "../crates/http" }
 tls = { path = "../crates/tls" }

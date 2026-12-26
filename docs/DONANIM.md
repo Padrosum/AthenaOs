@@ -12,7 +12,8 @@ Aşağıdaki sürücüler QEMU'da sınandı, gerçek bilgisayar denemesi sürüy
 | Ses: PC hoparlörü, HD Audio | Var |
 | I2C dokunmatik yüzey | Yok |
 | Wi-Fi: MediaTek MT7921 | Var (WPA2/WPA3); gerçek kartta internete bağlandı |
-| Realtek ağ, öteki Wi-Fi kartları | Yok |
+| Ağ: Realtek RTL8168g/8168h | Yazıldı; yalnız sahte kartla sınandı |
+| Öteki Realtek ağ ve Wi-Fi kartları | Yok |
 
 ## ThinkPad E16 Gen 1 (AMD, 21JT)
 
@@ -26,7 +27,7 @@ Sistem bu bilgisayarda USB'den açıldı. "Çalışıyor" yazmayan satırlar don
 | Micron NVMe SSD | Dokunulmaz |
 | Touchpad (Synaptics, I2C) | Çalışmaz; TrackPoint ya da USB fare kullan |
 | Wi-Fi (MediaTek 7921) | Çalışıyor: 26 Aralık 2026'da internete bağlandı |
-| Kablolu ağ (Realtek 8168) | Çalışmaz, sürücüsü yok |
+| Kablolu ağ (Realtek 8168h) | Sürücüsü yazıldı, gerçek kartta denenmedi |
 | Ses (AMD HD Audio) | Belirsiz |
 
 Açılış: F12 ile önyükleme menüsü, USB belleği seç. Secure Boot kapalı olmalı.

@@ -84,6 +84,7 @@ dependencies = [
  "mt76",
  "redsea",
  "renk",
+ "rtl8168",
  "sha2",
  "smoltcp",
  "tls",
@@ -943,6 +944,10 @@ dependencies = [
  "spki",
  "zeroize",
 ]
+
+[[package]]
+name = "rtl8168"
+version = "0.6.0"
 
 [[package]]
 name = "rustc_version"
