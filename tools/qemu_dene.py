@@ -2416,6 +2416,58 @@ def ag(r):
             r.lines += p.lines
 
 
+def wifi(r):
+    """WifiTest: kartsız çekirdek; sonra `wifi-sim` çekirdeği, kurulum aracının koyduğu gerçek firmware ile."""
+    with makine(r, "wifi-yok") as vm:
+        vm.case("kart yok", "WifiTest(1);", "MT7921 kartı bulunamadı", "Günlük: /Home/Wifi.txt")
+        vm.case("olmayan aşama", "WifiTest(4);", "aşama 1, 2 ya da 3 olmalı")
+    efi = ROOT / "target/wifi-sim/x86_64-unknown-uefi/release/athenaos.efi"
+    if not efi.exists():
+        return r.say("ATLANDI sahte kart: CARGO_TARGET_DIR=target/wifi-sim cargo cekirdek --features wifi-sim")
+    if not list(pathlib.Path("/lib/firmware/mediatek").glob("WIFI_RAM_CODE_MT7961_1.bin*")):
+        return r.say("ATLANDI sahte kart: linux-firmware paketi yok")
+
+    def imaj(img, **ortam):
+        c = subprocess.run(["ruby", str(ROOT / "tools/kurulum.rb"), "imaj", str(img), "--boyut", "200", "--efi", str(efi)],
+                           capture_output=True, text=True, stdin=subprocess.DEVNULL, env={**os.environ, **ortam})
+        assert c.returncode == 0, c.stdout + c.stderr
+
+    def biri(ad, img, sina, *ek, **kw):
+        alt = Rapor(ad)
+        usb = ["-device", "qemu-xhci,id=x", "-drive", f"if=none,id=s,format=raw,snapshot=on,file={img}",
+               "-device", "usb-storage,drive=s,bus=x.0,bootindex=0", *ek]
+        with makine(alt, ad, ek=usb, esp=False, dene=5, **kw) as vm:
+            sina(vm)
+        return alt
+
+    def sahte(vm):
+        vm.case("yüksek adres eşlenir", "WifiTest(1);", "önceden eşli false, şimdi", "çip 7961", "aşama 1 TAMAM", t=20)
+        vm.case("firmware yüklenir", "WifiTest(2);", "Firmware çalışıyor", "geri bırakıldı: evet", "aşama 2 TAMAM", t=60)
+        vm.case("tarama", "WifiTest(3);", "2 ağ: 2,4 GHz'de 1, 5 GHz'de 1", "Sahte $FG,4$ şğı", "sahte-5", "aşama 3 TAMAM", t=90)
+        vm.shot("wifi-tarama")
+        vm.case("günlükte ağ adı yok", 'Type("/Home/Wifi.txt");', "aşama 3 TAMAM", no=["sahte-5", "şğı"])
+
+    def dosyasiz(vm):
+        vm.case("firmware yoksa söyler", "WifiTest(2);", "firmware dosyaları bellekte yok", "aşama 2 OLMADI")
+
+    def olu(vm):
+        """Yanıt vermeyen kart: 6 GB bellekte DMA 4 GB altında kalır, bekleme sınırlıdır, sistem sürer."""
+        for i in (1, 2):
+            vm.case(f"ölü kart, aşama {i}", f"WifiTest({i});", "Kart 1234:11e8", "OLMADI", "Günlük", t=40, no=["PANİ"])
+        vm.denetle("DMA belleği", "DMA belleği 0x" in vm.out(), vm.out()[-400:])
+        vm.case("sistem sürüyor", '"%d\\n", 6*7;', "42\n")
+
+    with tempfile.TemporaryDirectory(prefix="rt-wifi-") as d:
+        tam, bos = pathlib.Path(d) / "tam.img", pathlib.Path(d) / "bos.img"
+        with concurrent.futures.ThreadPoolExecutor(3) as ex:
+            list(ex.map(lambda f: f(), (lambda: imaj(tam), lambda: imaj(bos, ATHENA_FIRMWARE="/yok"))))
+            isler = [ex.submit(biri, "wifi-sahte", tam, sahte), ex.submit(biri, "wifi-dosyasiz", bos, dosyasiz),
+                     ex.submit(biri, "wifi-olu", tam, olu, "-device", "edu", bellek="6G")]
+            for alt in [i.result() for i in isler]:
+                r.fails += alt.fails
+                r.lines += alt.lines
+
+
 def pvim(r):
     """pvim: yaz, kaydet, düzenle, geri al, ara; dosya diske iner; elektrik kesilince kurtarma."""
     with tempfile.TemporaryDirectory(prefix="rt-pvim-") as d:
@@ -2660,7 +2712,7 @@ def ag_kart(r, d, net):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, kurulum, pvim)
+    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -2681,7 +2733,7 @@ jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("cozunurluk", cozunurluk), ("tekerlek", tekerlek), ("bellek", bellek)]
 jobs += [("ders", ders)]
-jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("kurulum", kurulum), ("pvim", pvim)]
+jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("wifi", wifi), ("kurulum", kurulum), ("pvim", pvim)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
 with concurrent.futures.ThreadPoolExecutor(len(jobs)) as ex:

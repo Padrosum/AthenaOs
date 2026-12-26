@@ -45,6 +45,68 @@ pub fn mmio(base: u64, size: u64) -> Option<*mut u8> {
     Some(base as *mut u8)
 }
 
+/// `mmio` gibi, ama eşlenmemiş sayfaları önbelleksiz olarak kendisi eşler: ürün yazılımı 4 GB'ın
+/// üstüne koyduğu BAR'ı eşlemeden bırakabilir. Tablo için bellek yoksa `None`.
+pub fn mmio_esle(base: u64, size: u64) -> Option<*mut u8> {
+    let last = base.checked_add(size.checked_sub(1)?)?;
+    let mut at = base & !0xFFF;
+    while at <= last {
+        if leaf(at).is_none() {
+            esle(at)?;
+        }
+        at += 4096;
+    }
+    mmio(base, size)
+}
+
+/// Sınama için: adresi eşleyen girdiyi (1 GB'lık da olabilir) siler.
+#[cfg(feature = "wifi-sim")]
+pub fn esleme_sil(addr: u64) {
+    if let Some((e, _)) = leaf(addr) {
+        unsafe {
+            let cr0: u64;
+            asm!("mov {}, cr0", out(reg) cr0);
+            asm!("mov cr0, {}", in(reg) cr0 & !(1 << 16));
+            e.write_volatile(0);
+            asm!("mov cr0, {}", "invlpg [{}]", in(reg) cr0, in(reg) addr);
+        }
+    }
+}
+
+/// Boş bir 4 KB'lık sayfayı birebir ve önbelleksiz eşler. Var olan girdiye dokunmaz.
+fn esle(addr: u64) -> Option<()> {
+    let (cr0, cr3, cr4): (u64, u64, u64);
+    unsafe { asm!("mov {}, cr0", "mov {}, cr3", "mov {}, cr4", out(reg) cr0, out(reg) cr3, out(reg) cr4) }
+    let top = if cr4 & 1 << 12 != 0 { 5 } else { 4 };
+    // CET açıkken CR0.WP kapatılamaz (bkz. `write_combine`).
+    if addr >> (12 + 9 * top - 1) != 0 || cr4 & 1 << 23 != 0 {
+        return None;
+    }
+    let mut table = cr3 & PHYS;
+    for level in (0..top).rev() {
+        let e = (table + (addr >> (12 + 9 * level) & 511) * 8) as *mut u64;
+        let old = unsafe { *e };
+        if old & 1 == 0 {
+            // Var, yazılabilir; son düzeyde ayrıca PWT ve PCD.
+            let new = if level == 0 {
+                addr & PHYS | 0b11011
+            } else {
+                let t = DmaBuf::new_zeroed(4096, 4096)?;
+                let p = t.phys();
+                t.leak();
+                p | 0b11
+            };
+            unsafe {
+                asm!("mov cr0, {}", in(reg) cr0 & !(1 << 16));
+                e.write_volatile(new);
+                asm!("mov cr0, {}", "invlpg [{}]", in(reg) cr0, in(reg) addr);
+            }
+        }
+        table = unsafe { *e } & PHYS;
+    }
+    Some(())
+}
+
 /// Adres birebir eşliyse, bulunduğu sayfanın sonuna kalan bayt.
 fn mapped(addr: u64) -> Option<u64> {
     let (e, size) = leaf(addr)?;

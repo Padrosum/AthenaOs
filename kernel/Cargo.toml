@@ -25,6 +25,7 @@ acpi-tablo = { path = "../crates/acpi" }
 hda-kodek = { path = "../crates/hda" }
 metin = { path = "../crates/metin" }
 usbbellek = { path = "../crates/usbbellek" }
+mt76 = { path = "../crates/mt76" }
 hid = { path = "../crates/hid" }
 uefi = "0.35"
 http = { path = "../crates/http" }
@@ -44,3 +45,5 @@ features = [
 # tools/surucu_dene.sh: açılışta sürücü öz sınaması
 disk-dene = []
 ag-dene = []
+# WifiTest sahte karta karşı çalışır (QEMU bu kartı taklit etmez)
+wifi-sim = []

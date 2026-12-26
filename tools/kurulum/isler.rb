@@ -123,15 +123,18 @@ module Kurulum
         yol = aygit.yol
         kaynak_disinda!(aygit, efi)
       end
-      @ekran.yaz("#{yol}: yalnız EFI/BOOT/BOOTX64.EFI değişecek; dosyalarınıza dokunulmaz.")
+      @ekran.yaz("#{yol}: yalnız EFI bölümü (sistem ve Wi-Fi firmware'i) değişecek; dosyalarınıza dokunulmaz.")
       if kuru?
-        return plan("yeni dosyayı BOOTX64.NEW adıyla yaz ve geri okuyup karşılaştır",
+        return plan("Wi-Fi firmware'ini (bu Linux'ta varsa) EFI/mediatek klasörüne yaz",
+                    "yeni dosyayı BOOTX64.NEW adıyla yaz ve geri okuyup karşılaştır",
                     "BOOTX64.EFI -> BOOTX64.OLD, BOOTX64.NEW -> BOOTX64.EFI",
                     "doğrula, sonra BOOTX64.OLD'u sil")
       end
 
       hedefte(aygit, yol, yaz: true) do |blok, kok|
-        efiyi_degistir(Kurulu.ac(@komut, blok, kok: kok), blok, efi)
+        kurulu = Kurulu.ac(@komut, blok, kok: kok)
+        firmware_yenile(kurulu.esp, blok)
+        efiyi_degistir(kurulu, blok, efi)
       end
     end
 
@@ -475,6 +478,15 @@ module Kurulum
       blok.bosalt
       @durum = "Güncelleme tamamlanmıştı."
       @ekran.adim("güncellendi ve doğrulandı")
+    end
+
+    # Sistemden önce: yarıda kalsa da eski sistem açılır. Burada bulunamazsa bellektekiler kalır.
+    def firmware_yenile(esp, blok)
+      firmware = Kurulum.firmware_bul(@komut)
+      raise Hata, "firmware dosyaları doğrulanamadı; sistem değişmedi." unless Kurulum.firmware_yaz(esp, firmware)
+
+      blok.bosalt
+      Kurulum.firmware_bildir(@ekran, firmware)
     end
 
     def ozet_yaz(esp, veri)

@@ -3,7 +3,7 @@
 # AthenaOs USB kurulum aracı. `ruby tools/kurulum.rb yardim` komutları gösterir.
 require "optparse"
 
-%w[komut aygit blok fat32 sifre birim isler qemu].each { |d| require_relative "kurulum/#{d}" }
+%w[komut aygit blok fat32 sifre firmware birim isler qemu].each { |d| require_relative "kurulum/#{d}" }
 
 module Kurulum
   YARDIM = <<~METIN
@@ -14,7 +14,7 @@ module Kurulum
       (komutsuz)                    adım adım kurulum
       kur [--aygit /dev/sdX]        belleği siler ve AthenaOs kurar
       liste                         takılı bellekler ve dokunulmayacak diskler
-      guncelle [aygıt|imaj]         yalnız sistemi (EFI dosyası) yeniler; dosyalar kalır
+      guncelle [aygıt|imaj]         yalnız sistemi (EFI bölümü) yeniler; dosyalar kalır
       yedekle <aygıt|imaj> <klasör> /Home dosyalarını boş bir klasöre kopyalar
       geri-yukle <aygıt|imaj> <klasör>  klasördekileri /Home'a kopyalar
       denetle <aygıt|imaj>          bölüm tablosu, fsck.fat, EFI özeti

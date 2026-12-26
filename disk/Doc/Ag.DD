@@ -8,6 +8,10 @@ $HL,1$  NetRep;$HL,0$
 $FG,19$Wget(adres, dosya)$FG$ indirir. $FG,19$Ctrl+Alt+C$FG$ keser.
 $HL,1$  Wget("https://example.com/", "/Home/ornek.html");$HL,0$
 
+$FG,18$Wi-Fi (deneme)$FG$
+$FG,19$WifiTest(aşama)$FG$ MediaTek MT7921 kartını dener; ağa henüz bağlanmaz. Sırayla dene: 1 kartla el sıkışır, 2 firmware'i yükler, 3 çevredeki ağları listeler. Sonuç /Home/Wifi.txt dosyasına da yazılır, ağ adları yazılmaz.
+$HL,1$  WifiTest(1);$HL,0$
+
 $FG,18$Hazır mı?$FG$
 $FG,19$NetUp$FG$: adres alındıysa 1. $FG,19$NetInfo$FG$: NetRep'in yazdığı metni döndürür.
 $HL,1$  if (NetUp)

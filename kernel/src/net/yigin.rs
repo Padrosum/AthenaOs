@@ -224,6 +224,7 @@ pub fn hazir() -> bool {
 
 /// Kapanış ve panik.
 pub fn kapat() {
+    super::mt7921::kapat();
     if let Some(a) = AG.get() {
         a.kart.nic.shut();
     }

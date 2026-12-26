@@ -105,6 +105,27 @@ PlayWait; PlayStop; Mute(1);
 
 ## Ağ
 
+### Wi-Fi (MT7921, deneme)
+
+`WifiTest(1);` kartla el sıkışır, `WifiTest(2);` firmware'i yükleyip MAC adresini okur, `WifiTest(3);`
+çevredeki ağları yalnız dinleyerek listeler. Her aşama kartı sıfırlayıp geri bırakır; sonuç ekrana ve
+`/Home/Wifi.txt` dosyasına yazılır (ağ adları ve MAC'in son yarısı yalnız ekranda kalır ya da hiç yazılmaz).
+Ağa bağlanma henüz yok.
+
+Sürücü `crates/mt76`dadır: [LeandrOS](https://github.com/forain/leandros)'tan alındı, o da Linux'un mt76
+sürücüsünden çevirmiş (BSD-3-Clause-Clear, `crates/mt76/LICENSE.mt76`); sınamaları ve
+`kernel/src/net/mt7921.rs`in uyarlandığı dosya GPL-3.0'dır. Firmware kapalıdır, depoda ve çekirdekte
+durmaz: `tools/kurulum.rb` onu Linux'taki linux-firmware paketinden belleğin EFI bölümüne kopyalar.
+
+QEMU bu kartı taklit etmez. Sahte kartla sınamak için:
+
+```bash
+CARGO_TARGET_DIR=target/wifi-sim cargo cekirdek --features wifi-sim
+GRUP=wifi tools/qemu_dene.py
+```
+
+### Kablolu kartlar
+
 virtio-net, e1000 ve e1000e kartları tanınır; bunlar QEMU'nun ve virt-manager'ın kartlarıdır.
 `tools/calistir.sh` kartı kendi takar (`AG_KARTI=e1000e` başkasını, `AG_KARTI=yok` hiçbirini);
 virt-manager'ın öntanımlı ağı da yeter. Adres DHCP ile arkada alınır, açılış beklemez.

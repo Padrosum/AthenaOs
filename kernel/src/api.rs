@@ -237,6 +237,8 @@ host! {
         }
         vm.intern_str(&s)
     };
+    // Wi-Fi kartı denemesi (1-3); sonucu ekrana ve /Home/Wifi.txt'ye yazar.
+    "WifiTest", 1, |_, a| net::mt7921::dene(int(a, 0)).map(|_| Nil).map_err(Error::msg);
     "HttpOpen", 3, |vm: &mut Vm, a: &[Value]| {
         Ok(I64(istemci::ac(cur().id, &text(vm, a, 0), text(vm, a, 1), text(vm, a, 2))))
     };

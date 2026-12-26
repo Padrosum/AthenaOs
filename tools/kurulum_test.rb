@@ -98,6 +98,8 @@ end
 # --- yardımcılar ------------------------------------------------------------
 
 $gecici = nil
+# Sınamalar bu bilgisayardaki pakete bağlı kalmasın; isteyen sınama kendi klasörünü verir.
+ENV["ATHENA_FIRMWARE"] = "/yok"
 def yol(ad) = File.join($gecici, ad)
 
 def efi_dosyasi(ad, icerik = ad)
@@ -298,6 +300,34 @@ sinama "guncelle: yalnız EFI değişir, dosyalar kalır, OLD/NEW artığı kalm
   esit %w[BOOTX64.EFI BOOTX64.SHA], ad
   basarili("denetle", img, "--efi", yeni)
   basarili("guncelle", img, "--efi", yeni) # yinelemek zararsız
+end
+
+sinama "Wi-Fi firmware'i: düz ve sıkıştırılmış dosya EFI bölümüne gider; eksikse eskisi kalır" do
+  esp = ->(img) { "#{img}@@#{tablo(img)["partitions"][1]["start"] * 512}" }
+  oku = ->(img, ad) { mtools("mtype", "-i", esp.(img), "::/EFI/mediatek/#{ad}") }
+  yama, ram = K::FIRMWARE_ADLARI
+  Dir.mkdir(yol("fw"))
+  icerik = Random.new(1).bytes(90_000)
+  File.binwrite(yol("fw/#{yama}"), icerik)
+  ENV["ATHENA_FIRMWARE"] = yol("fw")
+  eksik = yol("w.img")
+  dogrula basarili("imaj", eksik, "--boyut", "200", "--efi", efi_dosyasi("w.efi")).include?("bulunamadı"), "eksik dosya söylenmedi"
+  esit "", mtools("mdir", "-b", "-i", esp.(eksik), "::/EFI/").lines.grep(/mediatek/i).join
+  File.binwrite(yol("ram"), icerik.reverse)
+  system("zstd", "-q", yol("ram"), "-o", yol("fw/#{ram}.zst")) || raise(Basarisiz, "zstd yok")
+  basarili("guncelle", eksik, "--efi", efi_dosyasi("w.efi"))
+  esit icerik, oku.(eksik, yama)
+  esit icerik.reverse, oku.(eksik, ram)
+  dogrula oku.(eksik, "LICENCE.mediatek").include?("MediaTek Inc. grants permission")
+  File.binwrite(yol("fw/#{yama}"), "yeni".b)
+  basarili("guncelle", eksik, "--efi", efi_dosyasi("w.efi"))
+  esit "yeni", oku.(eksik, yama)
+  ENV["ATHENA_FIRMWARE"] = "/yok"
+  basarili("guncelle", eksik, "--efi", efi_dosyasi("w.efi"))
+  esit icerik.reverse, oku.(eksik, ram)
+  basarili("denetle", eksik, "--efi", yol("w.efi"))
+ensure
+  ENV["ATHENA_FIRMWARE"] = "/yok"
 end
 
 sinama "guncelle AthenaOs olmayan imaja dokunmaz" do

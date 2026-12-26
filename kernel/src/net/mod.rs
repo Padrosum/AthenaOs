@@ -1,6 +1,7 @@
 //! Ağ: kart sürücüleri, TCP/IP ve HTTP.
 mod e1000;
 pub mod istemci;
+pub mod mt7921;
 mod rastgele;
 mod virtio;
 pub mod yigin;

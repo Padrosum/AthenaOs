@@ -61,6 +61,8 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 
 ### 0.8 Ağ ve tarayıcı
 - Ağ kartları: virtio-net, e1000 ve e1000e (QEMU ve virt-manager). TCP/IP, DHCP, DNS, HTTP, HTTPS.
+- Wi-Fi (MT7921): firmware yükleme ve tarama yazıldı, sahte kartla sınandı; gerçek kart denemesi bekliyor.
+  Sonra WPA2 ile bağlanma ve ayar ekranı. Kablolu Realtek 8168 ayrı iş.
 - Yazıldı: kart sürücüleri, TCP/IP, HTTP ve HTTPS, `Wget`; QEMU'da sınandı.
 - Yazıldı: HolyP tarayıcısı (bağlantı, geri, form, arama; JavaScript yok). QEMU'da Vikipedi ve DuckDuckGo ile sınandı.
 - **Bitti:** virt-manager'daki makinede Vikipedi'de bir sayfa açılıp bağlantısına tıklanabiliyor.

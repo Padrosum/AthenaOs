@@ -89,9 +89,12 @@ fn main() -> Status {
     };
     acpi::init();
     disk::find_boot();
+    net::mt7921::firmware_oku();
     let mut size = 512usize << 20;
     let base = loop {
-        match boot::allocate_pages(AllocateType::AnyPages, MemoryType::LOADER_DATA, size >> 12) {
+        // Önce 4 GB'ın altı: bazı kartlar (Wi-Fi) DMA'yı 32 bit adresle yapar.
+        let al = |t| boot::allocate_pages(t, MemoryType::LOADER_DATA, size >> 12);
+        match al(AllocateType::MaxAddress(u32::MAX.into())).or_else(|_| al(AllocateType::AnyPages)) {
             Ok(p) => break p.as_ptr() as usize,
             Err(_) if size > 64 << 20 => size /= 2,
             Err(e) => return e.status(),

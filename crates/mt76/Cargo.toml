@@ -1,0 +1,7 @@
+[package]
+name = "mt76"
+description = "MediaTek MT7921 Wi-Fi: firmware yükleme, MCU komutları, tarama"
+version.workspace = true
+edition = "2021"
+# Sürücü BSD-3-Clause-Clear (LICENSE.mt76), sınamaları GPL-3.0; ikisi de LeandrOS'tan.
+license = "BSD-3-Clause-Clear AND GPL-3.0-only"

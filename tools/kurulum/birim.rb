@@ -2,7 +2,7 @@
 # Belleğin yerleşimi ve bölümlerin kurulması.
 #
 #   1 MB'tan   veri bölümü   FAT32, ATHENAOS    (/Home; Windows ilk bölümü gösterir)
-#   ardından   EFI bölümü    FAT32, ATHENA_EFI  (64 MB, EFI/BOOT/BOOTX64.EFI)
+#   ardından   EFI bölümü    FAT32, ATHENA_EFI  (64 MB, EFI/BOOT/BOOTX64.EFI, EFI/mediatek)
 #   son 1 MB   yedek GPT
 #
 # Dosya sistemleri önce geçici dosyalarda, yetkisiz kurulur; hedefe (imaj ya da
@@ -244,6 +244,10 @@ module Kurulum
       ozet = "#{yol}.sha"
       File.write(ozet, "#{Digest::SHA256.file(@efi).hexdigest}\n")
       esp.calistir("mcopy", ozet, EFI_OZETI)
+      firmware = Kurulum.firmware_bul(@komut)
+      raise Hata, "firmware dosyaları doğrulanamadı." unless Kurulum.firmware_yaz(esp, firmware)
+
+      Kurulum.firmware_bildir(@ekran, firmware)
       yol
     end
   end
