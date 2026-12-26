@@ -1,0 +1,28 @@
+{
+  "name": "athenaos-site",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "wasm": "cd holyp-web && cargo build --release --locked && node sina.mjs && mkdir -p ../src/wasm && cp target/wasm32-unknown-unknown/release/holyp_web.wasm ../src/wasm/holyp.wasm",
+    "dev": "astro dev",
+    "build": "astro check && astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/react": "^7.1.11",
+    "@base-ui/react": "^1.10.0",
+    "@fontsource-variable/sofia-sans": "^6.0.0",
+    "@fontsource-variable/spline-sans-mono": "^6.0.0",
+    "astro": "^7.5.3",
+    "radix-ui": "^1.10.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^6.0.3"
+  }
+}

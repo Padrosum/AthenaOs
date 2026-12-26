@@ -5,6 +5,8 @@ Türkçe dersler olan küçük bir işletim sistemi. Alihan (Padros) Rust ile s�
 
 ![Kabuk ve Ayarlar yan yana](docs/ekran/kabuk.png)
 
+**Site:** [padrosum.github.io/AthenaOs](https://padrosum.github.io/AthenaOs/) · [English](https://padrosum.github.io/AthenaOs/en/)
+
 Eski ev bilgisayarları gibi: açarsın ve hemen program yazmaya başlarsın. Kabuğa yazdığın her satır
 [HolyP](https://github.com/padrosum/holyp) ile derlenip o anda çalışır. HolyP, TempleOS'un dili HolyC'yi
 sürdürür. Sistemin tarayıcısı, `pvim` editörü ve oyunları da bu dille yazıldı; kodları sistemin içinde durur,

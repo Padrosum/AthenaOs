@@ -1,0 +1,24 @@
+[package]
+name = "holyp-web"
+description = "HolyP'yi tarayıcıda çalıştıran WebAssembly modülü"
+version = "0.9.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+holyp = { path = "../../crates/holyp" }
+hstd = { path = "../../crates/hstd" }
+
+# Sistemin çalışma alanından ayrı durur: `cargo test` ve `cargo cekirdek` buna dokunmaz.
+[workspace]
+
+[profile.release]
+panic = "abort"
+lto = true
+codegen-units = 1
+opt-level = "s"
+strip = true
