@@ -292,6 +292,17 @@ host! {
     "HttpLen", 1, |_, a| Ok(I64(istek(a)?.govde.len().saturating_sub(1) as i64));
     "HttpErr", 1, |vm: &mut Vm, a: &[Value]| vm.intern_str(&istek(a)?.hata);
     "HttpClose", 1, |_, a| { istemci::kapat(int(a, 0)); Ok(Nil) };
+    // Baytların SHA-256 özeti, küçük harfli onaltılık yazı.
+    "Sha256", 2, |vm: &mut Vm, a: &[Value]| {
+        use sha2::Digest;
+        let n = usize::try_from(int(a, 1)).map_err(|_| Error::msg("Sha256: boy eksi olamaz"))?;
+        let v = vm.copy_from(a.first().unwrap_or(&Nil), n)?;
+        if v.len() != n {
+            return Err(Error::msg("Sha256: veri eksik"));
+        }
+        let s: String = sha2::Sha256::digest(&v).iter().map(|b| format!("{b:02x}")).collect();
+        vm.intern_str(&s)
+    };
     "UrlJoin", 2, |vm: &mut Vm, a: &[Value]| {
         let (taban, goreli) = (text(vm, a, 0), text(vm, a, 1));
         let r = http::Adres::coz(&taban).map_or_else(|_| http::Adres::coz(&goreli).ok(), |t| t.birlestir(&goreli));

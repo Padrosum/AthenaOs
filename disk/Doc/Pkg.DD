@@ -1,0 +1,24 @@
+$TX+CX,"Paketler (HolyPKG)"$
+
+HolyPKG, HolyP ile yazılmış programları internetten kurar. İnternet gerekir: $LK,"Ağ ve internet",A="FI:/Doc/Ag.DD"$
+
+  pkg ara            bütün paketleri listeler
+  pkg ara oyun       adında ya da açıklamasında arar
+  pkg kur yasam      paketi gösterir, sorar, kurar
+  pkg ac yasam       kurulu paketi kendi penceresinde açar
+  pkg guncelle       yeni sürümleri kurar
+  pkg sil yasam      kaldırır
+  pkg liste          kurulu olanları gösterir
+
+Soruya $FG,19$e$FG$ evet, başka her tuş hayır demektir.
+
+$FG,18$Dosyalar nerede?$FG$
+Paketler /Home/Paket klasörüne kurulur, sistem dosyalarına dokunulmaz. Kaynak kodu açıktır, okuyabilirsin. Değiştirmek istersen önce başka klasöre kopyala: güncelleme paketin kendi dosyalarının üstüne yazar. Klasöre eklediğin başka dosyalar silinmez.
+
+$FG,18$Güvenli mi?$FG$
+Paketleri Alihan inceleyip ekler. İnen her dosyanın özeti denetlenir, uymayan kurulmaz. Kurarken paketin kodu çalışmaz. Ama açtığın program dosyalarını okuyabilir, değiştirebilir ve internete bağlanabilir. Yalnız Wi-Fi parolaların kapalıdır.
+
+$FG,18$Kendi programını eklemek$FG$
+Nasıl göndereceğin https://github.com/Padrosum/HolyPKG sayfasında yazar.
+
+$LK,"Başlangıç",A="FI:/Doc/Baslangic.DD"$

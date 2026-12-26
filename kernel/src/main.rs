@@ -159,7 +159,7 @@ fn shell_word(src: &str) -> Option<String> {
         ("shutdown", "ShutDown;"),
         ("wifi", "Wifi;"),
     ];
-    const WITH_ARG: [(&str, &str); 9] = [
+    const WITH_ARG: [(&str, &str); 10] = [
         ("cd", "Cd"),
         ("ls", "Ls"),
         ("pwd", "Pwd"),
@@ -169,6 +169,7 @@ fn shell_word(src: &str) -> Option<String> {
         ("ed", "Ed"),
         ("pvim", "Pvim"),
         ("web", "Web"),
+        ("pkg", "Pkg"),
     ];
     let line = src.trim().trim_end_matches(';').trim_end();
     let word = line.strip_suffix("()").unwrap_or(line);
@@ -183,7 +184,9 @@ fn shell_word(src: &str) -> Option<String> {
         return None;
     }
     let arg = arg.strip_prefix('"').and_then(|a| a.strip_suffix('"')).unwrap_or(arg);
-    Some(if arg.is_empty() { alloc::format!("{f};") } else { alloc::format!("{f}({});", quote(arg)) })
+    // Paket yöneticisi yalnız kullanılınca yüklenir: her pencerede 1 MB tutmasın.
+    let pre = if name == "pkg" { "#include \"/Lib/Pkg.HC\"\n" } else { "" };
+    Some(if arg.is_empty() { alloc::format!("{pre}{f};") } else { alloc::format!("{pre}{f}({});", quote(arg)) })
 }
 
 /// Uçbirim penceresinin görevi. `first` boş değilse ilk komuttur.

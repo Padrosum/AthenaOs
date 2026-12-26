@@ -28,6 +28,6 @@ $FG,18$Kılavuz$FG$
   $LK,"Ses ve müzik",A="FI:/Doc/Ses.DD"$
   $LK,"Çizim, klavye ve fare",A="FI:/Doc/Cizim.DD"$
   $LK,"Tarayıcı",A="FI:/Doc/Web.DD"$
-  $LK,"Ağ ve internet",A="FI:/Doc/Ag.DD"$
+  $LK,"Ağ ve internet",A="FI:/Doc/Ag.DD"$  $LK,"Paketler (HolyPKG)",A="FI:/Doc/Pkg.DD"$
 
 Bu sistem $LK,"Terry A. Davis",A="FI:/Doc/Terry.DD"$'in TempleOS'una saygıyla yazıldı.

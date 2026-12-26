@@ -65,6 +65,7 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
   Kablolu Realtek 8168 ayrı iş.
 - Yazıldı: kart sürücüleri, TCP/IP, HTTP ve HTTPS, `Wget`; QEMU'da sınandı.
 - Yazıldı: HolyP tarayıcısı (bağlantı, geri, form, arama; JavaScript yok). QEMU'da Vikipedi ve DuckDuckGo ile sınandı.
+- HolyPKG: `pkg` ile paket arama, kurma, güncelleme, silme; QEMU'da sınandı. Program yetkileri ve paket imzası yok.
 - **Bitti:** virt-manager'daki makinede Vikipedi'de bir sayfa açılıp bağlantısına tıklanabiliyor.
 
 ### 0.9 USB'den çalışan sistem

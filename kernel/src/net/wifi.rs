@@ -272,7 +272,7 @@ pub fn tur(now: u64, next: u64) {
 
 /// Her satır `ad<sekme>parola`; parola dosyada açık durur.
 fn kayit_oku() {
-    let Ok(d) = hstd::fs::read(KAYIT) else {
+    let Ok(d) = hstd::fs::read_gizli(KAYIT) else {
         W.get().kayitli.clear();
         return;
     };
@@ -283,7 +283,7 @@ fn kayit_oku() {
 
 fn kayit_yaz() -> Result<(), String> {
     let s: String = W.get().kayitli.iter().map(|(ad, p)| format!("{ad}\t{p}\n")).collect();
-    hstd::fs::write(KAYIT, s.into_bytes()).map_err(|e| format!("{KAYIT}: {e}"))
+    hstd::fs::write_gizli(KAYIT, s.into_bytes()).map_err(|e| format!("{KAYIT}: {e}"))
 }
 
 /// Son bağlanılan başa geçer.

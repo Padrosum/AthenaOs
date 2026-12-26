@@ -4,7 +4,7 @@
 Kullanım: tools/qemu_dene.py [ekran görüntüsü klasörü] [--iso dosya]
 QEMU_EK: her makineye eklenecek seçenekler, ör. "-netdev user,id=a -device e1000e,netdev=a".
 """
-import concurrent.futures, contextlib, gzip, hashlib, json, os, pathlib, re, shutil, signal, socket, ssl, subprocess, sys, struct, tempfile, threading, time, array
+import concurrent.futures, contextlib, gzip, hashlib, http.server, json, os, pathlib, re, shutil, signal, socket, ssl, subprocess, sys, struct, tempfile, threading, time, array
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 args = sys.argv[1:]
@@ -561,7 +561,7 @@ def sistem(r):
             vm.case("taşı", 'Mv("/Lib","/Kitap");', no=yok)
             vm.case("yeni klasör", 'MkDir("/Yeni"); Write("/Yeni/a.txt","ağaç");', no=yok)
             vm.case("ayrılmış ad", '"r=%d\\n", MkDir("/Home/sistem");', "r=-1\n")
-            vm.case("fark", '"fark=%d\\n", SysDiff;', "fark=5\n")
+            vm.case("fark", '"fark=%d\\n", SysDiff;', "fark=7\n")
             vm.case("yanlış geri alma", 'FileReset("/Yeni/a.txt");', "sistemle gelen bir yol değil")
             vm.case("boş yol", 'FileReset("");', "sistemle gelen bir yol değil")
             vm.q.kill()
@@ -571,7 +571,7 @@ def sistem(r):
         icerik(r, part, "Sistem/Yeni/a.txt", "ağaç")
         icerik(r, part, "Sistem/Kitap/Ses.HC", (ROOT / "disk/Lib/Ses.HC").read_text())
         c = linux("mtype", "-i", part, "::Sistem/.athenaos")
-        r.denetle("silinenler listesi", c.stdout.split("\n")[1:] == ["/Doc/Terry.DD", "/Lib", "/Lib/Ses.HC", ""], c.stdout)
+        r.denetle("silinenler listesi", c.stdout.split("\n")[1:] == ["/Doc/Terry.DD", "/Lib", "/Lib/Pkg.HC", "/Lib/Ses.HC", ""], c.stdout)
 
         # 3) Yeniden açılış. Lib taşındığı için Adam.HC yüklenemez; kabuk yine çalışır.
         with makine(r, "sistem-oku", img) as vm:
@@ -2503,7 +2503,7 @@ def wifi(r):
         wbek(vm, "kapatmak", 'WifiOff; t=Ticks+5000; while(WifiState&&Ticks<t) Sleep(20);', "0 <Kapalı>")
         vm.case("sahte kart doğru kullanıldı", 'Type("/Home/WifiGunluk.txt");', "sahte kart: hata yok", "kart geri bırakıldı: Ok", no=["YANLIŞ"])
         vm.case("kapalıyken WifiTest", "WifiTest(1);", "aşama 1 TAMAM", t=20)
-        vm.case("unutmak", 'WifiForget("Yeni WPA3"); WifiForget("Ev Ağı"); Type("/Home/WifiAglar.txt");', no=["dogru"])
+        vm.case("unutmak", 'WifiForget("Yeni WPA3"); WifiForget("Ev Ağı"); "%d\\n", WifiKnown("Ev Ağı")+WifiKnown("Yeni WPA3");', "0\n")
 
     def wayar(vm):
         """Ayarlar'dan: aç, ağı seç, parolayı yaz."""
@@ -2535,7 +2535,12 @@ def wifi(r):
         tus(vm, "esc")
         time.sleep(0.5)
         vm.case("Ayarlar'dan bağlandı", '"%d <%s>\\n", WifiState, WifiName(-1);', "5 <Ev Ağı>")
-        vm.case("kaydedildi", 'Type("/Home/WifiAglar.txt");', "Ev Ağı\tdogru parola")
+        vm.case("kaydedildi", '"%d %d\\n", WifiKnown("Ev Ağı"), FileExists("/Home/WifiAglar.txt");', "1 1\n")
+        for ad_, satir in (("Type", 'Type("/Home/WifiAglar.txt");'), ("Copy", 'Cp("/Home/WifiAglar.txt","/Home/k"); Type("/Home/k");'),
+                           ("Move", 'Mv("/Home/WifiAglar.txt","/Home/k"); Type("/Home/k");'), ("#include", '#include "/Home/WifiAglar.txt"'),
+                           ("SysOpen", 'SysOpen("/Home/wifiaglar.TXT",0);'), ("Ed", 'Ed("/Home/WifiAglar.txt");'),
+                           ("DocOpen", 'DocOpen("/Home/WifiAglar.txt");')):
+            vm.case(f"parola dosyası kapalı: {ad_}", satir, no=["dogru", "Ev Ağı"])
         kapat(vm)
 
     def olu(vm):
@@ -2705,6 +2710,111 @@ def ag_yok(r):
         vm.case("üreteçsiz https", 'Wget("https://10.0.2.2:1/", "/Home/a");', "İndirilemedi: HTTPS kapalı: işlemcide", t=15)
 
 
+def pkg(r):
+    """HolyPKG: kurma, gerekler, güncelleme, silme; bozuk özet, kötü ad, eksik dosya kurulmaz."""
+    depo = {}
+
+    def yayimla(*paketler):
+        satir = ["HolyPKG\t1"]
+        for ad, surum, ne, ana, gerek, dosyalar in paketler:
+            satir.append("\t".join(("P", ad, surum, "Deneyen", "MIT", ne, ana, gerek)))
+            for d, veri in dosyalar.items():
+                veri = veri.encode()
+                satir.append(f"D\t{d}\t{len(veri)}\t{hashlib.sha256(veri).hexdigest()}")
+                depo[f"/paketler/{ad}/{surum}/{d}"] = veri
+        depo["/liste.txt"] = ("\n".join(satir) + "\n").encode()
+
+    class Isle(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            v = depo.get(self.path)
+            self.send_response(404 if v is None else 200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(v or b"")))
+            self.end_headers()
+            self.wfile.write(v or b"")
+
+        def log_message(self, *_):
+            pass
+    sn = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Isle)
+    threading.Thread(target=sn.serve_forever, daemon=True).start()
+    selam = lambda n: f'U0 Selam() {{ "Işıklı selam {n}\\n"; }}\nSelam;\n'
+    a1 = ("selam", "1.0", "Türkçe ığüşöç selam", "Selam.HC", "zar,ek-1", {"Selam.HC": selam(1), "Eski.TXT": "eski\n"})
+    zar = ("zar", "2.1", "Zar atar", "Zar.HC", "", {"Zar.HC": '"zar\\n";\n'})
+    ek = ("ek-1", "1", "Ek", "", "selam", {"Oku.DD": "belge\n"})  # selam ile birbirine gerek duyar
+    kotu = ("kotu", "1", "Klasör dışına yazar", "", "", {"../../Adam.HC": "x\n"})
+    bozuk = ("bozuk", "1", "Özeti uymaz", "", "", {"A.HC": "iyi\n", "B.HC": "iyi\n"})
+    eksik = ("eksik", "1", "Dosyası yok", "", "", {"A.HC": "iyi\n", "B.HC": "iyi\n"})
+    yayimla(a1, zar, ek, kotu, bozuk, eksik, ("yalniz", "1", "Gereği yok", "", "yokki", {"A.HC": "x\n"}))
+    depo["/paketler/bozuk/1/B.HC"] = b"kotu\n"
+    del depo["/paketler/eksik/1/B.HC"]
+
+    def soru(vm, ad, satir, tus_, *want, **kw):
+        def yap():
+            n = len(vm.out())
+            vm.type(satir + "\n")
+            vm.wait("(e/h)", n, 15)
+            vm.type(tus_)
+        vm.check(ad, yap, *want, t=15, **kw)
+
+    with tempfile.TemporaryDirectory(prefix="rt-pkg-") as d:
+        img = pathlib.Path(d) / "pkg.img"
+        part = yeni_disk(img, "64")
+        kaynak = (ROOT / "disk/Lib/Pkg.HC").read_text()
+        gercek = "https://raw.githubusercontent.com/Padrosum/HolyPKG/main/"
+        r.denetle("yayın adresi", kaynak.count(gercek) == 1)
+        c = linux("mcopy", "-i", part, "-", "::P.HC", girdi=kaynak.replace(gercek, f"http://10.0.2.2:{sn.server_port}/"))
+        assert c.returncode == 0, c.stderr
+        with makine(r, "pkg", img, ek=("-netdev", "user,id=ag", "-device", "virtio-net-pci,netdev=ag,romfile=")) as vm:
+            vm.case("Sha256", '"%s\\n", Sha256("abc", 3);', "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+            vm.case("Sha256 boş", '"%s\\n", Sha256("", 0);', "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+            vm.case("Sha256 taşma", 'Sha256("abc", 9);', "error")
+            vm.case("yardım", "pkg", "pkg kur ad")
+            vm.case("ağ", "I64 i; for (i = 0; i < 800 && !NetUp; i++) Sleep(10); \"NetUp %d\\n\", NetUp;", "NetUp 1", t=12)
+            vm.case("boş liste", "pkg liste", "0 paket kurulu")
+            vm.case("sınama adresi", 'Cp("/Home/P.HC", "/Lib/Pkg.HC");', no=["Kopyalanamadı"])
+            vm.case("ara", "pkg ara", "Türkçe ığüşöç selam", "7 paket", t=15)
+            vm.case("ara söz", "pkg ara ATAR", "zar", "1 paket", t=15, no=["ek-1"])
+            soru(vm, "hayır denince kurulmaz", "pkg kur zar", "h", "hayır", no=["Kuruldu"])
+            vm.case("hayır sonrası", '"%d\\n", IsDir("/Home/Paket");', "0\n")
+            soru(vm, "gerekleriyle kurar", "pkg kur selam", "e", "Eski.TXT (5 bayt)", "Kuruldu: ek-1 1", "Kuruldu: zar 2.1", "Kuruldu: selam 1.0", no=["error"])
+            vm.shot("pkg-kur")
+            vm.case("dosyalar", 'Ls("/Home/Paket/selam");', "Eski.TXT\nSelam.HC\npaket.txt")
+            vm.case("kurulu paket çalışır", '#include "/Home/Paket/selam/Selam.HC"', "Işıklı selam 1")
+            vm.case("pkg ac", "pkg ac selam", no=["Kurulu değil", "error"])
+            time.sleep(1)
+            tus(vm, "ctrl-alt-x")
+            vm.denetle("açılan pencerede çalıştı", vm.out().count("Işıklı selam 1") == 2, vm.out()[-300:])
+            time.sleep(0.5)
+            vm.case("liste", "pkg liste", "3 paket kurulu")
+            soru(vm, "özeti uymayan", "pkg kur bozuk", "e", "Özeti uymuyor, kurulmadı: bozuk/B.HC", no=["Kuruldu"])
+            soru(vm, "dosyası eksik", "pkg kur eksik", "e", "Sunucu 404", no=["Kuruldu"])
+            soru(vm, "klasör dışı ad", "pkg kur kotu", "e", "geçersiz dosya", no=["Kuruldu"])
+            vm.case("yarım kalan iz bırakmaz", '"%d %d %d\\n", IsDir("/Home/Paket/bozuk"), IsDir("/Home/Paket/eksik"), IsDir("/Home/Paket/kotu");', "0 0 0\n")
+            vm.case("gereği listede yok", "pkg kur yalniz", "Listede yok: yokki", t=15)
+            vm.case("olmayan", "pkg kur ../x", "Listede yok", t=15)
+            vm.case("güncel", "pkg guncelle", "Hepsi güncel", t=15)
+            vm.case("kullanıcı dosyası", 'Write("/Home/Paket/selam/Benim.TXT", "benim");', no=["Yazılamadı"])
+            yayimla(("selam", "1.1", "Yeni selam", "Selam.HC", "zar", {"Selam.HC": selam(2)}), zar)
+            soru(vm, "güncelleme", "pkg guncelle", "e", "ek-1 artık listede yok", "selam 1.0 -> 1.1", "Kuruldu: selam 1.1", no=["Kuruldu: zar"])
+            vm.case("eski dosya gitti, kullanıcınınki durdu", 'Ls("/Home/Paket/selam");', "Benim.TXT\nSelam.HC\npaket.txt", no=["Eski.TXT"])
+            vm.case("gerekli paket silinmez", "pkg sil zar", "Silinmedi: selam")
+            soru(vm, "sil", "pkg sil ek-1", "h", "hayır", no=["Silindi"])
+            vm.case("gerek duyan ek-1 selam'ı tutar", "pkg sil selam", "Silinmedi: ek-1")
+            soru(vm, "ek-1 silinir", "pkg sil ek-1", "e", "Silindi: ek-1", no=["Kendi"])
+            soru(vm, "selam silinir", "pkg sil selam", "e", "Silindi: selam", "Kendi eklediğin")
+            vm.case("yalnız kullanıcınınki kaldı", 'Ls("/Home/Paket/selam");', "Benim.TXT", no=["Selam.HC", "paket.txt"])
+            depo["/liste.txt"] = b"HolyPKG\t2\n"
+            vm.case("yeni liste biçimi", "pkg ara", "liste", "tanınmadı", t=15)
+            depo.clear()
+            vm.case("liste yok", "pkg ara", "Sunucu 404", t=15)
+            kapat(vm)
+        with makine(r, "pkg-2", img) as vm:
+            vm.case("yeniden açılışta duruyor", "pkg liste", "2.1", "1 paket kurulu")
+            vm.case("ağsız", "pkg ara", "İndirilemedi", t=20)
+            kapat(vm)
+    sn.shutdown()
+
+
 def ag_kart(r, d, net):
     kart, ad = r.name, r.name.split("-")[0]
     sn = AgSunucu(d if ad == "virtio" else pathlib.Path(tempfile.mkdtemp(dir=d)))
@@ -2802,7 +2912,7 @@ def ag_kart(r, d, net):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim)
+    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -2823,7 +2933,7 @@ jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("cozunurluk", cozunurluk), ("tekerlek", tekerlek), ("bellek", bellek)]
 jobs += [("ders", ders)]
-jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("wifi", wifi), ("kurulum", kurulum), ("pvim", pvim)]
+jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("wifi", wifi), ("kurulum", kurulum), ("pvim", pvim), ("pkg", pkg)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
 with concurrent.futures.ThreadPoolExecutor(len(jobs)) as ex:

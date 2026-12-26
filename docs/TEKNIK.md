@@ -132,6 +132,22 @@ CARGO_TARGET_DIR=target/wifi-sim cargo cekirdek --features wifi-sim
 GRUP=wifi tools/qemu_dene.py
 ```
 
+### HolyPKG
+
+`disk/Lib/Pkg.HC`, kabukta `pkg`; bellek tutmasın diye ilk kullanımda yüklenir. Paketler `Padrosum/HolyPKG` deposundadır; adres `PkAdres` değişkenidir.
+`liste.txt` sekmeyle ayrılmış satırlardır:
+
+```
+HolyPKG 1            (ayraç sekme)
+P  ad  sürüm  yazar  lisans  açıklama  açılacak dosya  gerekler (virgülle)
+D  dosya  boy  sha256
+```
+
+Dosyalar `paketler/<ad>/<sürüm>/` altındadır: yayımlanan sürüm değişmediği için önbellekteki eski liste de
+tutarlı kalır. Hepsi inip özeti tutmadan hiçbiri yazılmaz. Kurulu paketin kendi satırları
+`/Home/Paket/<ad>/paket.txt` dosyasında durur. Özet bozuk indirmeyi yakalar; deponun kendisi ele geçirilirse
+korumaz (imza yok). Paketlerde yetki sınırı da yoktur: yalnız `WifiAglar.txt` kapalıdır (`hstd::fs`, `GIZLI`).
+
 ### Kablolu kartlar
 
 virtio-net, e1000 ve e1000e kartları tanınır; bunlar QEMU'nun ve virt-manager'ın kartlarıdır.

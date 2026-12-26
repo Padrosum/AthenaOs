@@ -13,6 +13,8 @@ pub enum Error {
     /// Kalıcı diske yazılamadı.
     Disk,
     NoMem,
+    /// Yalnız çekirdeğin açabildiği dosya.
+    Gizli,
 }
 
 impl fmt::Display for Error {
@@ -26,6 +28,7 @@ impl fmt::Display for Error {
             Error::Invalid => "invalid operation",
             Error::Disk => "disk error",
             Error::NoMem => "out of memory",
+            Error::Gizli => "dosya programlara kapalı",
         })
     }
 }

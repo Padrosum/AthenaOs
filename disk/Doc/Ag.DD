@@ -13,7 +13,7 @@ Kart: MediaTek MT7921. Kablolu kart varsa Wi-Fi açılmaz. WPA2 ve WPA3 kişisel
 En kolayı: $BT,"Ayarlar",LM="Ayarlar;"$ penceresinin Wi-Fi sekmesi. Ağı seç, Enter, parolayı yaz, Enter. Bağlanılan ağ saklanır ve sistem açılınca kendiliğinden bağlanılır.
 $FG,19$wifi$FG$ kabukta durumu ve bulunan ağları yazar.
 $HL,1$  Wifi;$HL,0$
-Parolalar /Home/WifiAglar.txt dosyasında açık yazıyla durur. Bellek şifresizse onu eline alan okuyabilir; şifreli kurulum bunu önler. $FG,19$WifiConn$FG$ ile yazdığın parola History'de de görünür.
+Parolalar /Home/WifiAglar.txt dosyasında durur. AthenaOs içinde bu dosyayı hiçbir program ya da editör açamaz. Ama yazı şifresizdir: bellek şifresizse onu başka bir bilgisayara takan okuyabilir; şifreli kurulum bunu önler. $FG,19$WifiConn$FG$ ile yazdığın parola History'de de görünür.
 
   WifiOn, WifiOff       radyoyu açar, kapatır
   WifiScan              arar; bağlıyken aranmaz
@@ -77,6 +77,9 @@ $FG,19$UrlJoin(sayfa, bağlantı)$FG$: sayfadaki bağlantının tam adresi. http
 $FG,19$UrlEnc(yazı)$FG$: form ve arama için kodlar.
 $HL,1$  "%s\n", UrlJoin("http://a.com/b/c.html", "../d.html");
   "%s\n", UrlEnc("şeker & un");$HL,0$
+
+$FG,19$Sha256(veri, boy)$FG$: baytların SHA-256 özeti. İnen dosyanın beklenen dosya olup olmadığını gösterir.
+$HL,1$  "%s\n", Sha256("abc", 3);$HL,0$
 
 $FG,18$Form göndermek$FG$
 $HL,1$  U8 *form = StrPrint("ad=%s", UrlEnc("Ayşe Nur"));

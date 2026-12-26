@@ -278,7 +278,22 @@ pub fn canonical(path: &str) -> String {
     resolve(path)
 }
 
+/// Wi-Fi parolaları. Programlar ve editör bu adı hiçbir klasörde okuyamaz, yazamaz; yalnız
+/// çekirdek [`read_gizli`] ve [`write_gizli`] ile açar. Ad taşınınca da değişmediği için klasörü
+/// taşımak korumayı aşmaz. Silmek serbesttir.
+const GIZLI: &str = "WifiAglar.txt";
+
+fn acik(p: &str) -> Result<()> {
+    let ad = p.rsplit('/').next().unwrap_or(p);
+    if ad.eq_ignore_ascii_case(GIZLI) || fat::same_name(ad, GIZLI) { Err(Error::Gizli) } else { Ok(()) }
+}
+
 pub fn read(path: &str) -> Result<Vec<u8>> {
+    acik(&resolve(path))?;
+    read_gizli(path)
+}
+
+pub fn read_gizli(path: &str) -> Result<Vec<u8>> {
     let p = resolve(path);
     with(|d| match d.get(&p) {
         Some(Node::File(b)) if !(crate::hal::get().mem)().fits(b.len()) => Err(Error::NoMem),
@@ -296,6 +311,11 @@ pub fn read_to_string(path: &str) -> Result<String> {
 }
 
 pub fn write(path: &str, data: Vec<u8>) -> Result<()> {
+    acik(&resolve(path))?;
+    write_gizli(path, data)
+}
+
+pub fn write_gizli(path: &str, data: Vec<u8>) -> Result<()> {
     let p = resolve(path);
     with(|d| put(d, p.clone(), data))?;
     touch(&p);
@@ -360,6 +380,8 @@ pub fn copy(src: &str, dst: &str) -> Result<u64> {
 
 pub fn rename(src: &str, dst: &str) -> Result<()> {
     let (s, t) = (resolve(src), resolve(dst));
+    acik(&s)?;
+    acik(&t)?;
     if s.is_empty() || fixed(&s) || t.starts_with(&alloc::format!("{s}/")) {
         return Err(Error::Invalid);
     }
@@ -470,6 +492,7 @@ impl OpenOptions {
     }
     pub fn open(&self, path: &str) -> Result<File> {
         let p = resolve(path);
+        acik(&p)?;
         let fresh = with(|d| {
             match d.get(&p) {
                 Some(Node::Dir) => return Err(Error::IsDir),
@@ -554,6 +577,25 @@ mod tests {
     #[test]
     fn disk() {
         assert_eq!(write("/yok/a", Vec::new()), Err(Error::NotFound));
+        // Parola dosyası: hangi yoldan olursa olsun kapalı, klasörüyle taşınsa da.
+        create_dir("/G").unwrap();
+        write_gizli("/G/WifiAglar.txt", b"ev\tparola".to_vec()).unwrap();
+        write("/G/n", Vec::new()).unwrap();
+        for y in ["/G/WifiAglar.txt", "/G/./WifiAglar.txt", "/G/x/../WifiAglar.txt", "::/G/WifiAglar.txt"] {
+            assert_eq!(read(y), Err(Error::Gizli));
+            assert_eq!(read_to_string(y), Err(Error::Gizli));
+            assert_eq!(write(y, Vec::new()), Err(Error::Gizli));
+            assert_eq!(copy(y, "/G/k"), Err(Error::Gizli));
+            assert_eq!(rename(y, "/G/k"), Err(Error::Gizli));
+            assert!(OpenOptions::new().read(true).open(y).is_err());
+        }
+        assert_eq!(rename("/G/n", "/G/wifiaglar.TXT"), Err(Error::Gizli));
+        rename("/G", "/H").unwrap();
+        assert_eq!(read("/H/WifiAglar.txt"), Err(Error::Gizli));
+        assert_eq!(read_gizli("/H/WifiAglar.txt").unwrap(), b"ev\tparola");
+        remove_file("/H/WifiAglar.txt").unwrap();
+        remove_file("/H/n").unwrap();
+        remove_dir("/H").unwrap();
         create_dir("/A").unwrap();
         write("A/x.txt", b"abc".to_vec()).unwrap();
         create_dir("/A/B").unwrap();
