@@ -5,7 +5,7 @@ use super::regs::*;
 use super::ring::*;
 use crate::dma::{self, DmaBuf};
 use crate::xhci::{DeviceInfo, EpDir, EpInfo, EpType, IfaceInfo, UsbError};
-use crate::{arch, kbd, pci};
+use crate::{arch, gfx, kbd, pci};
 use alloc::format;
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicBool, Ordering, fence};
@@ -773,6 +773,9 @@ fn apply_hid_report_irq(ep: &mut HidEp, raw: &[u8]) {
             kbd::usb_key(ix, press);
         });
     }
+    if decoded.wheel != 0 {
+        kbd::wheel(-decoded.wheel);
+    }
     if let Some(m) = decoded.mouse {
         match m {
             MouseReport::Relative { dx, dy, buttons } => {
@@ -782,12 +785,12 @@ fn apply_hid_report_irq(ep: &mut HidEp, raw: &[u8]) {
                 let span_x = i64::from(max_x).saturating_sub(i64::from(min_x));
                 let span_y = i64::from(max_y).saturating_sub(i64::from(min_y));
                 let tx = if span_x > 0 {
-                    ((i64::from(x) - i64::from(min_x)).clamp(0, span_x) * 639 / span_x) as i32
+                    ((i64::from(x) - i64::from(min_x)).clamp(0, span_x) * (gfx::w() as i64 - 1) / span_x) as i32
                 } else {
                     kbd::MOUSE_X.load(Ordering::Relaxed)
                 };
                 let ty = if span_y > 0 {
-                    ((i64::from(y) - i64::from(min_y)).clamp(0, span_y) * 479 / span_y) as i32
+                    ((i64::from(y) - i64::from(min_y)).clamp(0, span_y) * (gfx::h() as i64 - 1) / span_y) as i32
                 } else {
                     kbd::MOUSE_Y.load(Ordering::Relaxed)
                 };

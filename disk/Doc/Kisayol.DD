@@ -10,6 +10,7 @@ $FG,18$Her yerde$FG$ $AN,"genel"$
     $FG,19$Ctrl+Alt+X$FG$              öndeki pencereyi kapat
     $FG,19$Ctrl+Alt+F$FG$              pencereyi tam ekran yap, geri al
     $FG,19$Ctrl+Alt+C$FG$              takılan programı ve sesini kes
+    $FG,19$Fare tekerleği$FG$          farenin altındaki pencereyi kaydır
 
 
 $FG,18$Kabuk$FG$ $AN,"kabuk"$

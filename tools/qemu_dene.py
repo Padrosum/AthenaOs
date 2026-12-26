@@ -283,7 +283,7 @@ def komutlar(vm):
     vm.case("F64 dizi", 'F64 v[2]; v[1]=2.5; "%.2f\\n", v[1]*2;', "5.00")
     vm.case("Color hatalı", "Color(3,3);", "iki farklı renk")
     vm.case("Color", "Color(14,1);", no=["error"])
-    vm.case("Help", "HelpText;", "PgUp/PgDn")
+    vm.case("Help", "HelpText;", "Ctrl+Alt+K kısayollar")
     vm.shot("5-tema")
     vm.case("Color geri", "Color(1,15);", no=["error"])
 
@@ -958,9 +958,9 @@ def olay(vm, tur, **veri):
     time.sleep(0.03)
 
 
-def git(vm, x, y):
+def git(vm, x, y, geri=3):
     """Fareyi ekran pikseline götürür: önce sol üst köşe, sonra adım adım."""
-    adimlar = [(-240, -240)] * 3
+    adimlar = [(-240, -240)] * geri  # 640x480'e üç yeter
     while x or y:
         dx, dy = min(x, 200), min(y, 200)
         adimlar.append((dx, dy))
@@ -1357,6 +1357,98 @@ def usb(r):
             f.result()
 
 
+def tekerlek(r):
+    """Fare tekerleği PS/2 ve USB'den: kabuk, belge, editör, pvim, odaksız pencere."""
+    def don(vm, n):
+        """n adım; aşağı artı."""
+        ad = "wheel-down" if n > 0 else "wheel-up"
+        for _ in range(abs(n)):
+            for down in (True, False):
+                vm("input-send-event", events=[{"type": "btn", "data": {"down": down, "button": ad}}])
+            time.sleep(0.03)
+        time.sleep(0.25)
+
+    def kare(vm, ad, x0=0, x1=640):
+        """Durum çubuğu dışındaki görüntü (saat değişir)."""
+        vm.shot(f"tek-{vm.name}-{ad}")
+        time.sleep(0.1)
+        w, h, px = ppm(vm, "t")
+        k = min(w // 640, h // 480)
+        ox, oy = (w - 640 * k) // 2, (h - 480 * k) // 2
+        return b"".join(px[(y * w + ox + x0 * k) * 3:(y * w + ox + x1 * k) * 3] for y in range(oy + 24 * k, oy + 440 * k))
+
+    def biri(ad, ek):
+        alt = Rapor(ad)
+        with makine(alt, f"tek-{ad}", ek=ek) as m:
+            m.type('while(KeyScan); while(!KeyScan) Sleep(5); "tek=%d\\n", MsWheel;\n')
+            time.sleep(0.4)
+            don(m, 5); don(m, -2)
+            olay(m, "rel", axis="x", value=7)
+            m.key("a")
+            m.wait("tek=3\n", 0)
+            m.say("tamam  MsWheel: 5 aşağı 2 yukarı")
+            time.sleep(0.2)
+            m.case("hareket bozulmadı", '"%d %d %d\\n", MsX, MsY, MsBtn;', "327 240 0\n")
+            m.case("uzun çıktı", 'I64 i; for(i=0;i<150;i++) "satir %d\\n", i;', "satir 149\n")
+            alt_ = kare(m, "kabuk-alt")
+            don(m, -10)
+            ust = kare(m, "kabuk-ust")
+            don(m, 40)
+            m.denetle("kabuk kayar ve döner", ust != alt_ and kare(m, "kabuk-geri") == alt_)
+            for prog, komut in (("belge", 'DocOpen("/Doc/Kabuk.DD");'), ("editor", 'Ed("/Demo/Yilan.HC");')):
+                m.type(komut + "\n")
+                time.sleep(0.8)
+                bas = kare(m, f"{prog}-bas")
+                don(m, 4)
+                asagi = kare(m, f"{prog}-asagi")
+                don(m, -9)
+                # Editörde imleç yanıp söner: birkaç kare denenir.
+                geri = any(kare(m, f"{prog}-geri") == bas for _ in range(6))
+                m.denetle(f"{prog} kayar ve döner", asagi != bas and geri)
+                don(m, 500 if prog == "belge" else 60)
+                m.shot(f"tek-{m.name}-{prog}-son")
+                if prog == "editor":  # tuş, görünümü imlece döndürür
+                    tus(m, "right", "left")
+                    m.denetle("editör tuşla imlece döner", any(kare(m, "editor-tus") == bas for _ in range(6)))
+                m.key("ctrl", "alt", "x")
+                time.sleep(0.4)
+            # Odak solda, fare sağdaki pencerenin üstünde: yalnız sağdaki kayar.
+            m.type('Spawn("for(I64 i=0;i<150;i++) \\"sag %d\\\\n\\", i;","sag");\n')
+            time.sleep(1)
+            m.key("alt", "tab")
+            git(m, 480, 200)
+            sol, sag = kare(m, "iki-sol", 0, 316), kare(m, "iki-sag", 330, 470)
+            don(m, -8)
+            m.denetle("fare altındaki pencere kayar", kare(m, "iki-sag2", 330, 470) != sag)
+            m.denetle("odaktaki yerinde", any(kare(m, "iki-sol2", 0, 316) == sol for _ in range(6)))
+        return alt
+
+    def programlar(_):
+        alt = Rapor("programlar")
+        with makine(alt, "tek-prog") as m:
+            for prog, komut, cik in (("pvim", "pvim /Demo/Yilan.HC", ":q\n"),):
+                m.type(komut + "\n")
+                time.sleep(3)
+                bas = kare(m, f"{prog}-bas")
+                don(m, 2)
+                asagi = kare(m, f"{prog}-asagi")
+                don(m, -5)
+                geri = kare(m, f"{prog}-geri")
+                m.denetle(f"{prog} kayar", asagi != bas, "görüntü değişmedi")
+                m.denetle(f"{prog} başa döner", asagi != geri)
+                m.type(cik)
+                time.sleep(0.6)
+                m.case(f"{prog} kapandı", "6*7", "ans=42")
+        return alt
+
+    usbli = ["-machine", "i8042=off", "-device", "qemu-xhci,id=x", "-device", "usb-kbd,bus=x.0", "-device", "usb-mouse,bus=x.0"]
+    with concurrent.futures.ThreadPoolExecutor(3) as ex:
+        isler = [ex.submit(biri, "ps2", ()), ex.submit(biri, "usb", usbli), ex.submit(programlar, 0)]
+        for m in [i.result() for i in isler]:
+            r.fails += m.fails
+            r.lines += m.lines
+
+
 def acilis(vm):
     pass
 
@@ -1433,8 +1525,8 @@ def ekran(r):
             m.__init__(f"ekran-{ad}", kart=("-device", kart))
             # Bütün ekranı kaplayan 16 renkli dama; metin satırı kalmasın.
             m.type('I64 i; GrRect(0,0,640,480,0); for(i=0;i<16;i++) GrRect(i%4*160,i/4*120,160,120,i); Mem; Sleep(1500);\n')
-            m.wait(" kat\n", 0)
-            w, h, s = map(int, re.search(r"Ekran    (\d+)x(\d+), (\d+) kat", m.out()).groups())
+            m.wait(" kat)\n", 0)
+            w, h, s = map(int, re.search(r"Ekran    (\d+)x(\d+), 640x480 \(klasik, (\d+) kat\)", m.out()).groups())
             time.sleep(0.6)
             pw, ph, px = ppm(m, "e")
             m.shot(f"e-{ad}")
@@ -1480,6 +1572,148 @@ def ekran(r):
 
     with concurrent.futures.ThreadPoolExecutor(6) as ex:
         isler = [ex.submit(biri, ad) for ad in EKRANLAR] + [ex.submit(yok, 0)]
+        for m in [i.result() for i in isler]:
+            r.fails += m.fails
+            r.lines += m.lines
+
+
+COZUNURLUK = {  # ad: (panel, beklenen seçenekler: değer, en, boy, yarım kat)
+    "e16": ((1920, 1200), [(0, 640, 480, 4), (5, 768, 480, 5), (4, 960, 600, 4), (3, 1280, 800, 3), (2, 1920, 1200, 2)]),
+    "1080p": ((1920, 1080), [(0, 640, 480, 4), (4, 960, 536, 4), (3, 1280, 720, 3), (2, 1920, 1080, 2)]),
+    "960p": ((1280, 960), [(0, 640, 480, 4), (3, 848, 640, 3), (2, 1280, 960, 2)]),
+}
+
+
+def cozunurluk(r):
+    """Ayarlar > Ekran: her seçenek ekranı doğru yere basar; pencereler, fare, kalıcılık."""
+    def kart(en, boy):
+        return ("-device", f"VGA,vgamem_mb=32,edid=on,xres={en},yres={boy}")
+
+    def biri(ad):
+        (en, boy), secenek = COZUNURLUK[ad]
+        alt = Rapor(ad)
+        with makine(alt, f"coz-{ad}", kart=kart(en, boy)) as m:
+            m.case("liste", 'I64 i; for(i=0;ScrOptVal(i)>=0;i++) "[%d %s]",ScrOptVal(i),ScrOptName(i); "\\n";',
+                   *(f"[{d} {w}x{h} (" for d, w, h, _ in secenek))
+            m.case("dama hazır", "U0 Dama(){I64 k,w=WinW/4,h=WinH/4; GrCls; for(k=0;k<16;k++) GrRect(k%4*w,k/4*h,w,h,k);}", no=["error"])
+            # Sonda klasiğe dönülür: küçülme de sınanır.
+            for d, w, h, z in secenek[1:] + secenek[:1]:
+                m.case(f"seç {w}x{h}", f'CfgSet("cozunurluk",{d}); "%d %d %d\\n", WinW, WinH, CfgGet("cozunurluk");', f"{w} {h} {d}\n")
+                n = len(m.out())
+                m.type('Dama; "DAMA\\n"; while(!KeyScan) Sleep(5); GrCls;\n')
+                m.wait("DAMA\n", n)
+                time.sleep(0.4)
+                pw, ph, px = ppm(m, "e")
+                m.shot(f"coz-{ad}-{w}x{h}")
+                m.key("spc")
+                m.wait("/> ", n + 50)
+                yer = lambda i: i * z // 2
+                ox, oy = (en - yer(w)) // 2, (boy - yer(h)) // 2
+                nokta = lambda x, y: tuple(px[(y * pw + x) * 3:][:3])
+                renk = [0, 0xAA, 0xAA00, 0xAAAA, 0xAA0000, 0xAA00AA, 0xAA5500, 0xAAAAAA,
+                        0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF]
+                yanlis = []
+                for i, c in enumerate(renk):  # karelerin dört iç köşesi
+                    x0, y0 = i % 4 * (w // 4), i // 4 * (h // 4)
+                    for x in (ox + yer(x0), ox + yer(x0 + w // 4) - 1):
+                        for y in (oy + yer(y0), oy + yer(y0 + h // 4) - 1):
+                            if nokta(x, y) != tuple(c.to_bytes(3, "big")):
+                                yanlis.append((i, x, y, nokta(x, y)))
+                m.denetle(f"{w}x{h} yerinde", (pw, ph) == (en, boy) and not yanlis, yanlis[:4])
+                satir = lambda y, a, b: px[(y * pw + a) * 3:(y * pw + b) * 3]
+                kenar = b"".join(satir(y, 0, pw) for y in (*range(oy), *range(oy + yer(h), ph)))
+                kenar += b"".join(satir(y, 0, ox) + satir(y, ox + yer(w), pw) for y in range(oy, oy + yer(h)))
+                m.denetle(f"{w}x{h} kenarı siyah", not any(kenar))
+            m.case("olmayan değer", 'CfgSet("cozunurluk",1);', "bu ekranda şunlardan biri olmalı: 0 ")
+            m.case("hata değiştirmez", '"%d\\n", WinW;', "640\n")
+        return alt
+
+    def pencereli(_):
+        """Yan yana pencereler, fare, editör, oyun ve Ayarlar'dan seçim; sonra başka ekranda açılış."""
+        alt = Rapor("pencereli")
+        with tempfile.TemporaryDirectory(prefix="rt-coz-") as d:
+            img = pathlib.Path(d) / "home.img"
+            yeni_disk(img)
+            with makine(alt, "coz-ayar", img, kart=kart(1920, 1200)) as m:
+                tikla(m, 512, 3)
+                time.sleep(1)
+                tus(m, "right", "down", "down", "down")
+                m.shot("coz-ayarlar-once")
+                n = len(m.out())
+                tus(m, "ret")  # 1280x800
+                time.sleep(0.6)
+                m.shot("coz-ayarlar-sonra")
+                tus(m, "esc")
+                time.sleep(0.5)
+                m.case("Ayarlar'dan seçildi", '"%d %d %d\\n", WinW, WinH, CfgGet("cozunurluk");', "1280 800 3\n")
+                git(m, 1200, 700, 6)
+                m.case("fare geniş alanda", '"%d %d\\n", MsX, MsY;', "1200 700\n")
+                git(m, 1600, 1000, 6)
+                m.case("fare kenarda durur", '"%d %d\\n", MsX, MsY;', "1279 799\n")
+                # Yarım pencerede çizim ve boy, sonra ikisi açıkken küçült ve büyüt.
+                m.type('Spawn("\\"%d %d IKI\\\\n\\", WinW, WinH;","iki");\n')
+                m.wait("624 776 IKI\n", n)
+                m.shot("coz-iki-pencere")
+                m.type('CfgSet("cozunurluk",0); "%d %d A\\n", WinW, WinH;\n')
+                m.wait("304 456 A\n", n)
+                m.type('CfgSet("cozunurluk",2); "%d %d B\\n", WinW, WinH;\n')
+                m.wait("944 1176 B\n", n)
+                m.shot("coz-iki-pencere-1x")
+                m.key("ctrl", "alt", "x")
+                time.sleep(0.5)
+                m.case("tek kalan büyüdü", 'CfgSet("cozunurluk",3); "%d %d C\\n", WinW, WinH;', "1280 800 C\n")
+                m.type('Ed("/Demo/Fib.HC");\n')
+                time.sleep(0.8)
+                m.shot("coz-editor")
+                m.key("ctrl", "alt", "x")
+                time.sleep(0.4)
+                m.type('#include "/Demo/Yilan.HC"\n')
+                time.sleep(1.5)
+                m.shot("coz-yilan")
+                pw, _, px = ppm(m, "y")
+                sol = b"".join(px[y * pw * 3:(y * pw + 480) * 3] for y in range(1200))
+                m.denetle("oyunun çevresi siyah", not any(sol))
+                m.key("esc")
+                time.sleep(0.6)
+                m.case("oyundan sonra alan geri", '"%d %d\\n", WinW, WinH;', "1280 800\n")
+                m.case("sabit alan ortada", 'U0 Al(){WinArea(640,480); "%d %d\\n", WinW, WinH; GrRect(0,0,640,480,4); GrFlip; Sleep(1500);} Al;', "640 480\n")
+                m.case("temizle", "GrCls;")
+                m.type("pvim /Demo/Yilan.HC\n")
+                time.sleep(2.5)
+                m.shot("coz-pvim")
+                m.type(":q\n")
+                time.sleep(0.6)
+                m.case("pvim kapandı", "6*7", "ans=42")
+                m.type("web\n")
+                time.sleep(3)
+                m.shot("coz-web")
+                m.key("ctrl", "alt", "c")
+                time.sleep(0.6)
+                m.case("tarayıcı kapandı", "6*8", "ans=48")
+                m.case("dosyada", 'Type("/Home/Ayarlar.txt");', "cozunurluk=3\n")
+            with makine(alt, "coz-ayni", img, kart=kart(1920, 1200)) as m:
+                m.case("açılışta kalıcı", '"%d %d\\n", WinW, WinH;', "1280 800\n")
+                m.shot("coz-acilis")
+                m.case("en büyük alan", 'CfgSet("cozunurluk",5);', no=["error"])
+            with makine(alt, "coz-baska", img, kart=kart(1280, 960)) as m:
+                m.case("başka ekranda en yakını", '"%d %d %d\\n", WinW, WinH, CfgGet("cozunurluk");', "848 640 3\n")
+                m.case("başka ayar seçimi bozmaz", 'CfgSet("tema",1); Type("/Home/Ayarlar.txt");', "cozunurluk=5\n")
+        return alt
+
+    def dar_bellek(_):
+        alt = Rapor("dar")
+        with makine(alt, "coz-dar", bellek="256M", kart=kart(1920, 1200)) as m:
+            m.case("dar bellekte seçim", 'CfgSet("cozunurluk",2); "%d\\n", WinW;', "1920\n")
+            # Belleği doldur: büyütme reddedilir, sistem sürer.
+            m.case("geri", 'CfgSet("cozunurluk",0); "%d\\n", WinW;', "640\n")
+            m.case("doldur", "U8 *dp[400]; I64 dn=0; while(MemTotal-MemUsed>(MemTotal>>3)+(6<<20) && dn<400) dp[dn++]=MAlloc(4<<20);", no=["error"], t=30)
+            m.case("bellek durumu", '"bos=%d MB\\n", (MemTotal-MemUsed)>>20;', "bos=")
+            m.case("dolu bellekte reddedilir", 'CfgSet("cozunurluk",2);', "bellek yetmiyor")
+            m.case("ret hiçbir şeyi değiştirmez", '"en=%d %d\\n", WinW, CfgGet("cozunurluk");', "en=640 0\n")
+        return alt
+
+    with concurrent.futures.ThreadPoolExecutor(5) as ex:
+        isler = [ex.submit(biri, ad) for ad in COZUNURLUK] + [ex.submit(pencereli, 0), ex.submit(dar_bellek, 0)]
         for m in [i.result() for i in isler]:
             r.fails += m.fails
             r.lines += m.lines
@@ -1828,7 +2062,7 @@ def ayarlar(r):
             tus(vm, "down", "ret")
             time.sleep(0.2)
             vm.shot("y2-gece")
-            tikla(vm, 328 + 100, 16 + 12)
+            tikla(vm, 328 + 160, 16 + 12)
             time.sleep(0.2)
             vm.shot("y3-klavye")
             tikla(vm, 328 + 60, 16 + 78)  # ABD
@@ -2426,7 +2660,7 @@ def ag_kart(r, d, net):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, bellek, ayarlar, ag, web, kurulum, pvim)
+    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, kurulum, pvim)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -2445,7 +2679,7 @@ def run(name, fn):
 jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik", grafik), ("komutlar", komutlar), ("ses", ses), ("kalici", kalici), ("sistem", sistem), ("oyun", oyun), ("motor", motor), ("editor", editor), ("pencere", pencere), ("pencere2", pencere2), ("redsea", redsea)]
 jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
-jobs += [("hda", hda), ("ekran", ekran), ("bellek", bellek)]
+jobs += [("hda", hda), ("ekran", ekran), ("cozunurluk", cozunurluk), ("tekerlek", tekerlek), ("bellek", bellek)]
 jobs += [("ders", ders)]
 jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("kurulum", kurulum), ("pvim", pvim)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil

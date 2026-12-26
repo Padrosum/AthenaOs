@@ -900,12 +900,15 @@ fn setup_hid_iface(
     };
 
     let is_boot_kbd = iface.subclass == 1 && iface.protocol == 1;
-    let is_boot_mouse = iface.subclass == 1 && iface.protocol == 2;
+    // Boot kipinde tekerlek bildirilmez; tanımı okunabilen fare Rapor kipinde sürülür.
+    let is_boot_mouse = iface.subclass == 1
+        && iface.protocol == 2
+        && !parsed_map.as_ref().is_some_and(|m| m.has_mouse());
     let is_combo = parsed_map
         .as_ref()
         .is_some_and(|m| m.has_keyboard() && m.has_mouse());
 
-    // Tek işlevli önyükleme (boot) klavye/farelerde Boot Protocol yeğlenir;
+    // Tek işlevli önyükleme (boot) klavyelerde Boot Protocol yeğlenir;
     // bileşik (klavye+fare tek arayüzde) veya boot alt sınıfı olmayan aygıtlarda Rapor kipi kullanılır.
     let map = if (is_boot_kbd || is_boot_mouse) && !is_combo {
         let boot_ok = ctrl_xfer(

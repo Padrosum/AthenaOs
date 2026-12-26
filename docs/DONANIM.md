@@ -4,7 +4,7 @@ Aşağıdaki sürücüler QEMU'da sınandı, gerçek bilgisayar denemesi sürüy
 
 | Parça | Durum |
 |---|---|
-| Ekran (UEFI GOP), en az 640x480 | Var; görüntü tam katla büyütülür |
+| Ekran (UEFI GOP), en az 640x480 | Var; çalışma alanı Ayarlar > Ekran'dan seçilir |
 | PS/2 klavye ve fare, ThinkPad TrackPoint | Var |
 | USB klavye, fare ve bellek (xHCI) | Var |
 | SATA (AHCI), NVMe, virtio disk | Var; USB'den açılınca hiç kullanılmaz |

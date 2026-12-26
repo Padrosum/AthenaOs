@@ -75,11 +75,11 @@ host! {
     };
     "GrSprite", 6, |vm: &mut Vm, a: &[Value]| {
         let (w, h) = (int(a, 2), int(a, 3));
-        if !(1..=gfx::W as i64).contains(&w) {
-            return Err(Error::msg("GrSprite: genişlik 1-640 olmalı"));
+        if !(1..=gfx::w() as i64).contains(&w) {
+            return Err(Error::msg(format!("GrSprite: genişlik 1-{} olmalı", gfx::w())));
         }
-        if !(1..=gfx::H as i64).contains(&h) {
-            return Err(Error::msg("GrSprite: yükseklik 1-480 olmalı"));
+        if !(1..=gfx::h() as i64).contains(&h) {
+            return Err(Error::msg(format!("GrSprite: yükseklik 1-{} olmalı", gfx::h())));
         }
         let ptr = a.get(4).ok_or_else(|| Error::msg("GrSprite: piksel göstericisi yok"))?;
         let (w, h) = (w as usize, h as usize);
@@ -112,6 +112,8 @@ host! {
     "MsX", 0, |_, _| Ok(I64(cur().mouse().0));
     "MsY", 0, |_, _| Ok(I64(cur().mouse().1));
     "MsBtn", 0, |_, _| Ok(I64(cur().buttons as i64));
+    // Son okumadan beri dönen adım: aşağı artı, yukarı eksi.
+    "MsWheel", 0, |_, _| Ok(I64(cur().take_wheel() as i64));
     // Ses
     "Snd", 1, |_, a| { ses::tone(int(a, 0)); Ok(Nil) };
     "Sweep", 3, |_, a| { ses::sweep(int(a, 0), int(a, 1), int(a, 2)); Ok(Nil) };
@@ -159,7 +161,22 @@ host! {
     "MemTotal", 0, |_, _| Ok(I64(heap::HEAP.total() as i64));
     "ScrW", 0, |_, _| Ok(I64(gfx::get().fb.w as i64));
     "ScrH", 0, |_, _| Ok(I64(gfx::get().fb.h as i64));
-    "ScrScale", 0, |_, _| Ok(I64(gfx::get().scale as i64));
+    "ScrScale", 0, |_, _| Ok(I64(gfx::get().zoom as i64 / 2));
+    // Seçilebilen çalışma alanları: `CfgSet("cozunurluk", ...)` değeri (sonrasında -1) ve adı.
+    // Ad için -1 açık olanı verir.
+    "ScrOptVal", 1, |_, a| {
+        let all = gfx::modes();
+        Ok(I64(usize::try_from(int(a, 0)).ok().and_then(|i| all.get(i)).map_or(-1, |m| m.id as i64)))
+    };
+    "ScrOptName", 1, |vm: &mut Vm, a: &[Value]| {
+        let (all, i) = (gfx::modes(), int(a, 0));
+        let m = if i == -1 {
+            all.iter().find(|m| m.id == gfx::mode())
+        } else {
+            usize::try_from(i).ok().and_then(|i| all.get(i))
+        };
+        vm.intern_str(&m.map_or(String::new(), gfx::Mode::name))
+    };
     "DskUsed", 0, |_, _| Ok(I64(hstd::fs::used() as i64));
     "DskInfo", 0, |_, _| { disk::print_info(); Ok(Nil) };
     "SysDiff", 0, |_, _| Ok(I64(hstd::fs::changed() as i64));
@@ -191,11 +208,17 @@ host! {
         pencere::terminal(src, &title).map(|id| I64(id as i64)).map_err(Error::msg)
     };
     "WinTitle", 1, |vm: &mut Vm, a: &[Value]| {
-        cur().title = text(vm, a, 0).chars().filter(|c| *c >= ' ').take(gfx::COLS).collect();
+        cur().title = text(vm, a, 0).chars().filter(|c| *c >= ' ').take(gfx::cols()).collect();
         Ok(Nil)
     };
     "WinClose", 0, |_, _| { pencere::close(cur().id); Ok(Nil) };
     "WinMax", 1, |_, a| { pencere::set_full(cur(), int(a, 0) != 0); Ok(Nil) };
+    // Tam pencerede program için ortalanmış sabit alan; program bitince kalkar.
+    "WinArea", 2, |_, a| {
+        let side = |i: usize, max: usize| int(a, i).clamp(8, max as i64) as usize;
+        cur().area = Some((side(0, 4096), side(1, 4096)));
+        Ok(Nil)
+    };
     "WinW", 0, |_, _| Ok(I64(cur().size().0 as i64));
     "WinH", 0, |_, _| Ok(I64(cur().size().1 as i64));
     "TaskRep", 0, |_, _| { con::print_raw(&pencere::list()); Ok(Nil) };

@@ -135,6 +135,7 @@ pub struct MockState {
     pub ms_x: i64,
     pub ms_y: i64,
     pub ms_btn: i64,
+    pub ms_wheel: i64,
     pub ticks: i64,
     pub win_w: i64,
     pub win_h: i64,
@@ -159,6 +160,7 @@ impl MockState {
             ms_x: 0,
             ms_y: 0,
             ms_btn: 0,
+            ms_wheel: 0,
             ticks: 1000,
             win_w: 640,
             win_h: 480,
@@ -317,6 +319,7 @@ host! {
     "KeyDown", 1, |_, _| Ok(Value::Bool(false));
     "MsX", 0, |_, _| Ok(Value::I64(with_state(|s| s.ms_x)));
     "MsY", 0, |_, _| Ok(Value::I64(with_state(|s| s.ms_y)));
+    "MsWheel", 0, |_, _| Ok(Value::I64(with_state(|s| core::mem::take(&mut s.ms_wheel))));
     "MsBtn", 0, |_, _| Ok(Value::I64(with_state(|s| s.ms_btn)));
     "Ticks", 0, |_, _| Ok(Value::I64(with_state(|s| s.ticks)));
     "WinW", 0, |_, _| Ok(Value::I64(with_state(|s| s.win_w)));

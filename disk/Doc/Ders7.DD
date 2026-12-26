@@ -1,6 +1,6 @@
 $TX+CX,"Ders 7: Çizim"$
 
-Çizim alanı en çok 640 nokta eninde, 480 nokta boyundadır. Bir noktayı iki sayı anlatır: $FG,19$x$FG$ soldan uzaklık, $FG,19$y$FG$ yukarıdan uzaklık. (0,0) sol üst köşedir. y aşağı doğru büyür.
+Çizim alanı ilk açılışta 640 nokta eninde, 480 nokta boyundadır. Bir noktayı iki sayı anlatır: $FG,19$x$FG$ soldan uzaklık, $FG,19$y$FG$ yukarıdan uzaklık. (0,0) sol üst köşedir. y aşağı doğru büyür.
 
 Programın penceresi tam ekransa (0,0) ekranın köşesidir. Küçük pencerede (0,0) pencerenin içinin köşesidir ve yalnız sol üstten sığan kadarı görünür. $FG,19$Ctrl+Alt+F$FG$ pencereyi tam yapar.
 

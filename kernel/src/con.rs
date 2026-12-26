@@ -2,7 +2,7 @@
 //!
 //! Satırlar sarılmadan saklanır, pencerenin enine çizerken sarılır; boyut değişince metin
 //! kaybolmaz. Buradaki işlevler çalışan görevin penceresine ([`pencere::cur`]) yazar.
-use crate::gfx::{COLORS, COLS, Cell, UNDERLINE, glyph};
+use crate::gfx::{COLORS, Cell, UNDERLINE, cols, glyph};
 use crate::pencere::{self, View};
 use crate::{arch, ed, gorev, kbd};
 use alloc::collections::VecDeque;
@@ -273,7 +273,7 @@ impl Con {
                 }
                 let start = part * self.w;
                 let slice = &line[start..line.len().min(start + self.w)];
-                let out = &mut v.cells[y * COLS..][..self.w];
+                let out = &mut v.cells[y * cols()..][..self.w];
                 out[..slice.len()].copy_from_slice(slice);
                 out[slice.len()..].fill(blank(self.theme));
                 if let Some((a, b)) = sel

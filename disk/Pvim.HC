@@ -4337,7 +4337,7 @@ U0 PvFareKonum(I64 mx, I64 my, I64 *os, I64 *ob)
 U0 PvFareIsle()
 {
   I64 btn = MsBtn;
-  I64 mx = MsX, my = MsY;
+  I64 mx = MsX, my = MsY, tekerlek = MsWheel;
   I64 sol_bas = (btn & 1) != 0;
   I64 once_bas = (pv_fare_b & 1) != 0;
   pv_fare_b = btn;
@@ -4345,6 +4345,24 @@ U0 PvFareIsle()
   if (pv_mod == pv_MOD_KURT) return;
   I64 metin_sat = pv_sat_ekr - 2;
   if (metin_sat < 1) metin_sat = 1;
+
+  // Tekerlek görünümü kaydırır; dışarıda kalan imleç kenardaki satıra çekilir.
+  if (tekerlek) {
+    I64 son = pv_nsat - metin_sat;
+    if (son < pv_ust) son = pv_ust;
+    pv_ust += tekerlek * 3;
+    if (pv_ust > son) pv_ust = son;
+    if (pv_ust < 0) pv_ust = 0;
+    I64 ysat = pv_csat;
+    if (ysat < pv_ust) ysat = pv_ust;
+    if (ysat >= pv_ust + metin_sat) ysat = pv_ust + metin_sat - 1;
+    if (ysat != pv_csat) {
+      if (pv_mod == pv_MOD_EKLE || pv_mod == pv_MOD_DEG) pv_etkin_grp = 0;
+      pv_csat = ysat;
+      pv_cb = PvXSutun(pv_csat, pv_hedef_x, pv_mod == pv_MOD_EKLE || pv_mod == pv_MOD_DEG);
+    }
+    pv_kirli = 1;
+  }
 
   if (sol_bas && !once_bas) {
     if (my >= metin_sat * 8) return;

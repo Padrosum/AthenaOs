@@ -1,14 +1,37 @@
-//! 640x480, 16 renk. Metin katmanı ile pencerelerin çizim katmanları birleştirilip ekrana basılır.
+//! 16 renkli ekran. Metin katmanı ile pencerelerin çizim katmanları birleştirilip ekrana basılır.
+//!
+//! Panelin kipi açılışta seçilir ve değişmez. Değişen, çalışma alanının boyudur (`w`, `h`): küçük alan
+//! büyütülerek, büyük alan nokta nokta basılır. Açılışta 640x480'dir, Ayarlar'dan değişir.
 use crate::global::Global;
 use crate::kbd;
+use alloc::format;
+use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
+/// Klasik alan; hiçbir kip bundan küçük değildir.
 pub const W: usize = 640;
 pub const H: usize = 480;
-pub const COLS: usize = W / 8;
-pub const ROWS: usize = H / 8;
+/// En büyük alan, piksel: her pencere iki katman tutar.
+const MAX_AREA: usize = 2560 * 1600;
+static WIDTH: AtomicUsize = AtomicUsize::new(W);
+static HEIGHT: AtomicUsize = AtomicUsize::new(H);
+static MODE: AtomicUsize = AtomicUsize::new(0);
+
+/// Çalışma alanının eni, piksel; 8'in katıdır.
+pub fn w() -> usize {
+    WIDTH.load(Relaxed)
+}
+pub fn h() -> usize {
+    HEIGHT.load(Relaxed)
+}
+pub fn cols() -> usize {
+    w() / 8
+}
+pub fn rows() -> usize {
+    h() / 8
+}
 pub const TRANSPARENT: u8 = 0xFF;
 /// `Cell.fg` içinde altı çizili biti.
 pub const UNDERLINE: u8 = 0x80;
@@ -84,6 +107,55 @@ impl Fb {
     }
 }
 
+/// Seçilebilen bir çalışma alanı.
+#[derive(Clone, Copy)]
+pub struct Mode {
+    /// Ayar dosyasındaki değeri: 0 klasik, ötekiler `zoom`un kendisi. Listedeki sıra saklanmaz,
+    /// çünkü USB bellek başka ekranlı bir bilgisayarda da açılabilir.
+    pub id: usize,
+    pub w: usize,
+    pub h: usize,
+    /// Büyütme, yarım kat cinsinden: 3 = 1,5 kat.
+    pub zoom: usize,
+}
+
+impl Mode {
+    pub fn name(&self) -> String {
+        let kind = if self.id == 0 { "klasik" } else { "tam ekran" };
+        let half = if self.zoom % 2 == 1 { ",5" } else { "" };
+        format!("{}x{} ({kind}, {}{half} kat)", self.w, self.h, self.zoom / 2)
+    }
+}
+
+/// Bu ekranda seçilebilenler: önce klasik, sonra ekranı dolduranlar, küçük alandan büyüğe.
+pub fn modes() -> Vec<Mode> {
+    let fb = get().fb;
+    let classic = Mode { id: 0, w: W, h: H, zoom: 2 * (fb.w / W).min(fb.h / H).max(1) };
+    let mut all = vec![classic];
+    for zoom in (2..=2 * (fb.w / W).max(1) + 1).rev() {
+        let (w, h) = (fb.w * 2 / zoom & !7, fb.h * 2 / zoom & !7);
+        // Fare olayında koordinat 12 bittir.
+        let fits = w >= W && h >= H && w * h <= MAX_AREA && w.max(h) < 4096;
+        if fits && (w, h, zoom) != (W, H, classic.zoom) {
+            all.push(Mode { id: zoom, w, h, zoom });
+        }
+    }
+    all
+}
+
+/// Açık olan alanın `Mode::id`si.
+pub fn mode() -> usize {
+    MODE.load(Relaxed)
+}
+
+/// Bellek yetmiyorsa `None`.
+fn filled<T: Clone>(n: usize, v: T) -> Option<Vec<T>> {
+    let mut a = Vec::new();
+    a.try_reserve_exact(n).ok()?;
+    a.resize(n, v);
+    Some(a)
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub struct Cell {
     pub ch: u8,
@@ -94,13 +166,15 @@ pub struct Cell {
 pub struct Gfx {
     pub fb: Fb,
     pal: [u32; 256],
-    pub scale: usize,
+    /// `Mode::zoom`.
+    pub zoom: usize,
     pub cells: Vec<Cell>,
     prev_cells: Vec<Option<Cell>>,
     /// Hücrede çizimi görünen katmanın `present`e verilen dizideki sırası; `NO_LAYER` yalnız metin.
     pub owner: Vec<u8>,
     text_fb: Vec<u8>,
     shown: Vec<u8>,
+    row: Vec<u8>,
     line: Vec<u32>,
     /// İmleç hücresi.
     pub cursor: Option<(usize, usize)>,
@@ -108,8 +182,8 @@ pub struct Gfx {
 
 pub const NO_LAYER: u8 = 0xFF;
 
-/// Bir pencerenin çizim katmanı. Pencere ne boyda olursa olsun 640x480'dir; pencere bunun sol
-/// üstünden sığan kadarını gösterir. Editör pencerelerinde boştur.
+/// Bir pencerenin çizim katmanı. Pencere ne boyda olursa olsun çalışma alanı kadardır; pencere
+/// bunun sol üstünden sığan kadarını gösterir. Editör pencerelerinde boştur.
 pub struct Layer {
     pub px: Vec<u8>,
     /// Son silmeden beri çizildi mi? Çizilmediyse birleştirirken atlanır.
@@ -131,24 +205,53 @@ pub fn init(fb: Fb) {
         let own = own.or(i.checked_sub(TEXT as usize).and_then(|i| THEMES[0].get(i)));
         fb.color(*own.unwrap_or(&PALETTE[i & 15]))
     });
-    let scale = (fb.w / W).min(fb.h / H).max(1);
+    *GFX.get() = Some(Gfx {
+        fb,
+        pal,
+        zoom: 2,
+        cells: Vec::new(),
+        prev_cells: Vec::new(),
+        text_fb: Vec::new(),
+        owner: Vec::new(),
+        shown: Vec::new(),
+        row: Vec::new(),
+        line: Vec::new(),
+        cursor: None,
+    });
+    assert!(resize(&modes()[0]), "ekran için bellek yetmiyor");
+}
+
+/// Çalışma alanını değiştirir ve ekranı karartır. Bellek yetmiyorsa hiçbir şey değişmez, `false`
+/// döner. Pencereler buna `pencere::set_screen` ile uyar; doğrudan çağrılmaz.
+pub fn resize(m: &Mode) -> bool {
+    let (n, cells) = (m.w * m.h, m.w * m.h / 64);
+    let blank = Cell { ch: b' ', fg: TEXT, bg: GROUND };
+    let make = || {
+        Some((
+            filled(cells, blank)?,
+            filled(cells, None)?,
+            filled(cells, NO_LAYER)?,
+            filled(n, 0)?,
+            filled(n, TRANSPARENT)?,
+            filled(m.w, 0)?,
+            filled(m.w * m.zoom / 2, 0)?,
+        ))
+    };
+    let Some(new) = make() else { return false };
+    let g = get();
+    (g.cells, g.prev_cells, g.owner, g.text_fb, g.shown, g.row, g.line) = new;
+    g.zoom = m.zoom;
+    g.cursor = None;
+    WIDTH.store(m.w, Relaxed);
+    HEIGHT.store(m.h, Relaxed);
+    MODE.store(m.id, Relaxed);
+    let fb = g.fb;
     for y in 0..fb.h {
         for x in 0..fb.w {
             unsafe { fb.base.add(y * fb.stride + x).write_volatile(0) };
         }
     }
-    *GFX.get() = Some(Gfx {
-        fb,
-        pal,
-        scale,
-        cells: vec![Cell { ch: b' ', fg: TEXT, bg: GROUND }; COLS * ROWS],
-        prev_cells: vec![None; COLS * ROWS],
-        text_fb: vec![0; W * H],
-        owner: vec![NO_LAYER; COLS * ROWS],
-        shown: vec![TRANSPARENT; W * H],
-        line: vec![0; W * scale],
-        cursor: None,
-    });
+    true
 }
 
 pub fn get() -> &'static mut Gfx {
@@ -193,8 +296,8 @@ const POINTER_AT: usize = 0xE0;
 
 impl Gfx {
     pub fn text(&mut self, col: usize, row: usize, s: &str, fg: u8, bg: u8) {
-        for (i, c) in s.chars().enumerate().take(COLS.saturating_sub(col)) {
-            self.cells[row * COLS + col + i] = Cell { ch: glyph(c), fg, bg };
+        for (i, c) in s.chars().enumerate().take(cols().saturating_sub(col)) {
+            self.cells[row * cols() + col + i] = Cell { ch: glyph(c), fg, bg };
         }
     }
 }
@@ -202,10 +305,22 @@ impl Gfx {
 impl Layer {
     /// Bellek yetmiyorsa `None`.
     pub fn new() -> Option<Self> {
-        let mut px = Vec::new();
-        px.try_reserve_exact(W * H).ok()?;
-        px.resize(W * H, TRANSPARENT);
-        Some(Self { px, used: false })
+        Some(Self { px: filled(w() * h(), TRANSPARENT)?, used: false })
+    }
+
+    /// Yeni ekran boyunda, sığan çizimi koruyan kopya. Boş katman boş kalır; bellek yetmiyorsa `None`.
+    pub fn resized(&self, m: &Mode) -> Option<Self> {
+        if self.px.is_empty() {
+            return Some(Self::empty());
+        }
+        let mut px = filled(m.w * m.h, TRANSPARENT)?;
+        if self.used {
+            let n = m.w.min(w());
+            for (to, from) in px.chunks_exact_mut(m.w).zip(self.px.chunks_exact(w())) {
+                to[..n].copy_from_slice(&from[..n]);
+            }
+        }
+        Some(Self { px, used: self.used })
     }
 
     pub const fn empty() -> Self {
@@ -219,19 +334,20 @@ impl Layer {
     }
 
     pub fn plot(&mut self, x: i64, y: i64, c: u8) {
-        if (0..W as i64).contains(&x) && (0..H as i64).contains(&y) {
+        if (0..w() as i64).contains(&x) && (0..h() as i64).contains(&y) {
             self.used = true;
-            self.px[y as usize * W + x as usize] = c;
+            self.px[y as usize * w() + x as usize] = c;
         }
     }
 
     pub fn rect(&mut self, x: i64, y: i64, w: i64, h: i64, c: u8) {
+        let (sw, sh) = (self::w(), self::h());
         let cl = |v: i64, m: usize| v.clamp(0, m as i64) as usize;
-        let (x0, x1) = (cl(x, W), cl(x.saturating_add(w), W));
+        let (x0, x1) = (cl(x, sw), cl(x.saturating_add(w), sw));
         if x0 < x1 {
             self.used = true;
-            for r in cl(y, H)..cl(y.saturating_add(h), H) {
-                self.px[r * W + x0..r * W + x1].fill(c);
+            for r in cl(y, sh)..cl(y.saturating_add(h), sh) {
+                self.px[r * sw + x0..r * sw + x1].fill(c);
             }
         }
     }
@@ -281,7 +397,7 @@ impl Layer {
     }
 
     pub fn print(&mut self, x: i64, y: i64, s: &str, c: u8) {
-        for (i, ch) in s.chars().enumerate().take(W / 8 + 1) {
+        for (i, ch) in s.chars().enumerate().take(w() / 8 + 1) {
             let g = glyph(ch) as usize * 8;
             for r in 0..8 {
                 for b in 0..8 {
@@ -296,13 +412,14 @@ impl Layer {
 
     /// Sprite çizer; 0-15 renk, 255 (ve >=16) saydam. flags: bit 0 yatay, bit 1 dikey ayna.
     pub fn sprite(&mut self, x: i64, y: i64, w: usize, h: usize, pixels: &[u8], flags: i64) {
+        let (sw, sh) = (self::w(), self::h());
         if w == 0 || h == 0 || pixels.len() < w.saturating_mul(h) {
             return;
         }
         let x0 = x.max(0);
-        let x1 = x.saturating_add(w as i64).min(W as i64);
+        let x1 = x.saturating_add(w as i64).min(sw as i64);
         let y0 = y.max(0);
-        let y1 = y.saturating_add(h as i64).min(H as i64);
+        let y1 = y.saturating_add(h as i64).min(sh as i64);
         if x0 >= x1 || y0 >= y1 {
             return;
         }
@@ -316,7 +433,7 @@ impl Layer {
             let oy = (dy - y) as usize;
             let sy = if flip_y { h - 1 - oy } else { oy };
             let src = &pixels[sy * w..(sy + 1) * w];
-            let dst = &mut self.px[dy as usize * W + dx0..][..count];
+            let dst = &mut self.px[dy as usize * sw + dx0..][..count];
             if flip_x {
                 for (i, out) in dst.iter_mut().enumerate() {
                     let c = src[w - 1 - (ox0 + i)];
@@ -336,23 +453,24 @@ impl Layer {
 
     /// Çizim katmanında aynı renkli bitişik alanı özyinelemesiz doldurur.
     pub fn fill(&mut self, x: i64, y: i64, c: u8) {
-        if !(0..W as i64).contains(&x) || !(0..H as i64).contains(&y) {
+        let (sw, sh) = (self::w(), self::h());
+        if !(0..sw as i64).contains(&x) || !(0..sh as i64).contains(&y) {
             return;
         }
         let (x, y) = (x as usize, y as usize);
-        let target = self.px[y * W + x];
+        let target = self.px[y * sw + x];
         if target == c {
             return;
         }
         self.used = true;
         let fill_span = |dc: &mut [u8], sx: usize, sy: usize| -> (usize, usize) {
-            let row = sy * W;
+            let row = sy * sw;
             let mut lx = sx;
             while lx > 0 && dc[row + lx - 1] == target {
                 lx -= 1;
             }
             let mut rx = sx;
-            while rx + 1 < W && dc[row + rx + 1] == target {
+            while rx + 1 < sw && dc[row + rx + 1] == target {
                 rx += 1;
             }
             dc[row + lx..=row + rx].fill(c);
@@ -365,7 +483,7 @@ impl Layer {
         while let Some((sy, lx, rx)) = stack.pop() {
             let (sy, lx, rx) = (sy as usize, lx as usize, rx as usize);
             let mut scan = |ny: usize| {
-                let row = ny * W;
+                let row = ny * sw;
                 let mut px = lx;
                 while px <= rx {
                     if self.px[row + px] == target {
@@ -380,7 +498,7 @@ impl Layer {
             if sy > 0 {
                 scan(sy - 1);
             }
-            if sy + 1 < H {
+            if sy + 1 < sh {
                 scan(sy + 1);
             }
         }
@@ -388,44 +506,45 @@ impl Layer {
 
     /// Çizim katmanını kaydırır; açılan alan saydam olur.
     pub fn scroll(&mut self, dx: i64, dy: i64) {
+        let (sw, sh) = (self::w(), self::h());
         if dx == 0 && dy == 0 {
             return;
         }
-        if dx <= -(W as i64) || dx >= W as i64 || dy <= -(H as i64) || dy >= H as i64 {
+        if dx <= -(sw as i64) || dx >= sw as i64 || dy <= -(sh as i64) || dy >= sh as i64 {
             self.clear();
             return;
         }
         let shift_row = |dc: &mut [u8], src_y: usize, dst_y: usize| {
-            let (sr, dr) = (src_y * W, dst_y * W);
+            let (sr, dr) = (src_y * sw, dst_y * sw);
             if dx >= 0 {
                 let ux = dx as usize;
-                dc.copy_within(sr..sr + W - ux, dr + ux);
+                dc.copy_within(sr..sr + sw - ux, dr + ux);
                 dc[dr..dr + ux].fill(TRANSPARENT);
             } else {
                 let ux = (-dx) as usize;
-                dc.copy_within(sr + ux..sr + W, dr);
-                dc[dr + W - ux..dr + W].fill(TRANSPARENT);
+                dc.copy_within(sr + ux..sr + sw, dr);
+                dc[dr + sw - ux..dr + sw].fill(TRANSPARENT);
             }
         };
         if dy >= 0 {
             let uy = dy as usize;
-            for dst_y in (uy..H).rev() {
+            for dst_y in (uy..sh).rev() {
                 shift_row(&mut self.px, dst_y - uy, dst_y);
             }
-            self.px[..uy * W].fill(TRANSPARENT);
+            self.px[..uy * sw].fill(TRANSPARENT);
         } else {
             let uy = (-dy) as usize;
-            for dst_y in 0..H - uy {
+            for dst_y in 0..sh - uy {
                 shift_row(&mut self.px, dst_y + uy, dst_y);
             }
-            self.px[(H - uy) * W..].fill(TRANSPARENT);
+            self.px[(sh - uy) * sw..].fill(TRANSPARENT);
         }
     }
 
     /// Çizim katmanındaki piksel rengini döndürür; saydam veya ekran dışıysa -1.
     pub fn peek(&self, x: i64, y: i64) -> i64 {
-        if (0..W as i64).contains(&x) && (0..H as i64).contains(&y) {
-            let c = self.px[y as usize * W + x as usize];
+        if (0..w() as i64).contains(&x) && (0..h() as i64).contains(&y) {
+            let c = self.px[y as usize * w() + x as usize];
             if c != TRANSPARENT {
                 return c as i64;
             }
@@ -437,9 +556,11 @@ impl Layer {
 impl Gfx {
     /// Katmanları birleştirir, yalnız değişen hücre ve pikselleri ekrana yazar.
     pub fn present(&mut self, blink: bool, layers: &[Placed]) {
-        for cy in 0..ROWS {
-            let base = cy * COLS;
-            for cx in 0..COLS {
+        let (w, h) = (w(), h());
+        let (cols, rows) = (w / 8, h / 8);
+        for cy in 0..rows {
+            let base = cy * cols;
+            for cx in 0..cols {
                 let i = base + cx;
                 let mut c = self.cells[i];
                 if blink && self.cursor == Some((cx, cy)) {
@@ -452,7 +573,7 @@ impl Gfx {
                     let g = &FONT[c.ch as usize * 8..][..8];
                     for r in 0..8 {
                         let bits = if r == 7 && ul { 0xFF } else { g[r] };
-                        let at = (cy * 8 + r) * W + cx * 8;
+                        let at = (cy * 8 + r) * w + cx * 8;
                         for (b, px) in self.text_fb[at..at + 8].iter_mut().enumerate() {
                             *px = if bits >> b & 1 != 0 { fg } else { c.bg };
                         }
@@ -467,27 +588,28 @@ impl Gfx {
         let mouse = kbd::MOUSE_SEEN.load(Relaxed).then(|| {
             (kbd::MOUSE_X.load(Relaxed) as usize, kbd::MOUSE_Y.load(Relaxed) as usize)
         });
-        let s = self.scale;
-        let (ox, oy) = (self.fb.w.saturating_sub(W * s) / 2, self.fb.h.saturating_sub(H * s) / 2);
-        let max_x = W.min(self.fb.w / s);
-        let mut row = [0u8; W];
+        // Alandaki noktanın ekrandaki yeri; yarım katlarda noktalar sırayla geniş ve dar düşer.
+        let zoom = self.zoom;
+        let phys = |i: usize| i * zoom / 2;
+        let (ox, oy) = ((self.fb.w - phys(w)) / 2, (self.fb.h - phys(h)) / 2);
+        let mut row = core::mem::take(&mut self.row);
 
         // Hücre satırındaki şeritler: (ilk hücre, son hücre + 1, katman).
-        let mut spans: Vec<(usize, usize, Option<&Placed>)> = Vec::with_capacity(COLS);
+        let mut spans: Vec<(usize, usize, Option<&Placed>)> = Vec::with_capacity(cols);
 
-        for y in 0..H.min(self.fb.h) {
+        for y in 0..h {
             if y % 8 == 0 {
                 spans.clear();
-                let line = &self.owner[y / 8 * COLS..][..COLS];
+                let line = &self.owner[y / 8 * cols..][..cols];
                 let mut c = 0;
                 for run in line.chunk_by(|a, b| a == b) {
                     spans.push((c, c + run.len(), layers.get(run[0] as usize)));
                     c += run.len();
                 }
             }
-            let row_off = y * W;
-            let txt_row = &self.text_fb[row_off..row_off + W];
-            let old = &mut self.shown[row_off..row_off + W];
+            let row_off = y * w;
+            let txt_row = &self.text_fb[row_off..row_off + w];
+            let old = &mut self.shown[row_off..row_off + w];
             let on_mouse = mouse.is_some_and(|(_, my)| y >= my && y < my + POINTER.len());
             let mut diff = 0;
             for &(from, to, layer) in &spans {
@@ -501,7 +623,7 @@ impl Gfx {
                     }
                     continue;
                 };
-                let at = (y - l.row * 8) * W + (from - l.col) * 8;
+                let at = (y - l.row * 8) * w + (from - l.col) * 8;
                 let px = l.px[at..at + (to - from) * 8].as_chunks::<8>().0;
                 for (((out, d), t), o) in out.iter_mut().zip(px).zip(txt).zip(was) {
                     let v = u64::from_ne_bytes(*d);
@@ -525,27 +647,27 @@ impl Gfx {
                 && y < my + POINTER.len()
             {
                 for (dx, &p) in POINTER[y - my].iter().enumerate() {
-                    if p != b' ' && mx + dx < W {
+                    if p != b' ' && mx + dx < w {
                         row[mx + dx] = POINTER_AT as u8 + (p - b'a');
                     }
                 }
             }
             let mut x = 0;
-            while x < W {
-                while x + 8 <= W && row[x..x + 8] == old[x..x + 8] {
+            while x < w {
+                while x + 8 <= w && row[x..x + 8] == old[x..x + 8] {
                     x += 8;
                 }
-                while x < W && row[x] == old[x] {
+                while x < w && row[x] == old[x] {
                     x += 1;
                 }
-                if x >= W {
+                if x >= w {
                     break;
                 }
                 let a = x;
                 let mut b = x + 1;
                 let mut same = 0;
                 x += 1;
-                while x < W && same < 16 {
+                while x < w && same < 16 {
                     if row[x] != old[x] {
                         b = x + 1;
                         same = 0;
@@ -555,18 +677,15 @@ impl Gfx {
                     x += 1;
                 }
                 old[a..b].copy_from_slice(&row[a..b]);
-                let b = b.min(max_x);
-                if a >= b {
-                    continue;
-                }
                 let n = b - a;
-                match s {
-                    1 => {
+                let len = phys(b) - phys(a);
+                match zoom {
+                    2 => {
                         for (dst, &px) in self.line[..n].iter_mut().zip(&row[a..b]) {
                             *dst = self.pal[px as usize];
                         }
                     }
-                    2 => {
+                    4 => {
                         for (pair, &px) in self.line[..n * 2].chunks_exact_mut(2).zip(&row[a..b]) {
                             let c = self.pal[px as usize];
                             pair[0] = c;
@@ -574,19 +693,20 @@ impl Gfx {
                         }
                     }
                     _ => {
-                        for (i, &px) in row[a..b].iter().enumerate() {
-                            self.line[i * s..][..s].fill(self.pal[px as usize]);
+                        for (i, &px) in (a..b).zip(&row[a..b]) {
+                            self.line[phys(i) - phys(a)..phys(i + 1) - phys(a)].fill(self.pal[px as usize]);
                         }
                     }
                 }
-                for k in 0..s {
+                for k in phys(y)..phys(y + 1) {
                     unsafe {
-                        let dst = self.fb.base.add((oy + y * s + k) * self.fb.stride + ox + a * s);
-                        core::ptr::copy_nonoverlapping(self.line.as_ptr(), dst, n * s);
+                        let dst = self.fb.base.add((oy + k) * self.fb.stride + ox + phys(a));
+                        core::ptr::copy_nonoverlapping(self.line.as_ptr(), dst, len);
                     }
                 }
             }
         }
+        self.row = row;
         // Birleştirilen yazmalar işlemcide beklemesin.
         unsafe { core::arch::x86_64::_mm_sfence() };
     }

@@ -354,6 +354,7 @@ U0 YlOyna()
   I64 k, kare = 0, simdi, once, ilk, taban, sira = 0, bekle;
   I64 bellek;
 
+  WinArea(640, 480);         // büyük ekranda ortada durur
   Seed(Ticks);
   yl_rekor = YlRekorOku;
   YlSifirla;

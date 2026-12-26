@@ -730,6 +730,13 @@ U0 TrFareIsle()
   I64 basildi = sol && !(tr_once_btn & 1);
   tr_once_btn = btn;
 
+  I64 tekerlek = MsWheel;
+  if (tekerlek) {
+    tr_kaydir += tekerlek * 3;
+    TrKaydirSinirla;
+    tr_ciz_gerek = 1;
+  }
+
   if (tr_kay_surukle) {
     if (sol) {
       TrKaydirmaFareyle(my);

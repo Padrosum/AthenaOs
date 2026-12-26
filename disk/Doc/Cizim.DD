@@ -1,12 +1,13 @@
 $TX+CX,"Çizim, klavye ve fare"$
 
-Her pencerenin 640x480 noktalık kendi çizim katmanı vardır. (0,0) sol üst köşedir. Renkler 0-15 arasıdır; 16-22 temanın renkleridir (yazı, zemin, başlık, vurgu, bağlantı, çubuk yazısı, çubuk). Bunların dışındaki bir renk (örneğin -1) o noktadaki çizimi siler. Çizim, yazıların üstünde ayrı bir katmandadır.
+Her pencerenin kendi çizim katmanı vardır. Boyu çalışma alanı kadardır: ilk açılışta 640x480, Ayarlar'ın Ekran sekmesinden büyür. (0,0) sol üst köşedir. Renkler 0-15 arasıdır; 16-22 temanın renkleridir (yazı, zemin, başlık, vurgu, bağlantı, çubuk yazısı, çubuk). Bunların dışındaki bir renk (örneğin -1) o noktadaki çizimi siler. Çizim, yazıların üstünde ayrı bir katmandadır.
 
 Renkler: 0 siyah, 1 mavi, 2 yeşil, 3 camgöbeği, 4 kırmızı, 5 mor, 6 kahverengi, 7 açık gri, 8 koyu gri, 9-13 sırasıyla açık mavi, yeşil, camgöbeği, kırmızı, pembe, 14 sarı, 15 beyaz.
 
 $FG,18$Pencerede çizim$FG$
-Tam pencerede (0,0) ekranın köşesidir ve 640x480'in hepsi görünür. Küçük pencerede (0,0) çerçevenin içinden başlar. Yalnız katmanın sol üstünden sığan kadarı görünür. Tamamını görmek için pencereyi $FG,19$Ctrl+Alt+F$FG$ ile ya da programdan $FG,19$WinMax(1);$FG$ ile tam yap. $FG,19$WinW$FG$ ve $FG,19$WinH$FG$ görünen alanın enini ve boyunu verir.
+Tam pencerede (0,0) ekranın köşesidir ve katmanın hepsi görünür. Küçük pencerede (0,0) çerçevenin içinden başlar. Yalnız katmanın sol üstünden sığan kadarı görünür. Tamamını görmek için pencereyi $FG,19$Ctrl+Alt+F$FG$ ile ya da programdan $FG,19$WinMax(1);$FG$ ile tam yap. $FG,19$WinW$FG$ ve $FG,19$WinH$FG$ görünen alanın enini ve boyunu verir.
 $HL,1$  "%d x %d nokta\n", WinW, WinH;$HL,0$
+Sabit boyda yazılan oyun başta $FG,19$WinArea(640, 480);$FG$ derse tam pencerede o boyda ve ortada çizilir, çevresi siyah kalır. Program bitince kalkar.
 
 $FG,18$Çizim$FG$
 $FG,19$GrPlot(x, y, renk)$FG$ tek nokta. $FG,19$GrLine(x1, y1, x2, y2, renk)$FG$ çizgi.
@@ -71,7 +72,7 @@ $HL,1$  I64 o;
 KeyDown kullanan bir oyun bitince bekleyen tuşları at: $FG,19$while (KeyScan) {}$FG$
 
 $FG,18$Fare$FG$
-$FG,19$MsX$FG$, $FG,19$MsY$FG$ farenin yeridir; çizimle aynı (0,0) noktasından ölçülür. $FG,19$MsBtn$FG$ basılı düğmeleri verir: 1 sol, 2 sağ, 4 orta.
+$FG,19$MsX$FG$, $FG,19$MsY$FG$ farenin yeridir; çizimle aynı (0,0) noktasından ölçülür. $FG,19$MsBtn$FG$ basılı düğmeleri verir: 1 sol, 2 sağ, 4 orta. $FG,19$MsWheel$FG$ son okumadan beri tekerleğin kaç adım döndüğünü verir: aşağı artı, yukarı eksi.
 $HL,1$  "x=%d y=%d düğme=%d\n", MsX, MsY, MsBtn;$HL,0$
 Fareyle resim: sol düğmeyle çiz, bir tuşla çık.
 $HL,1$  while (KeyScan) {}

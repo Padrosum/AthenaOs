@@ -2,6 +2,7 @@
 //! halka tampona girer. Tamponu yalnız pencere yöneticisi okur ([`next`]) ve odaktaki pencereye
 //! dağıtır; programlar buraya doğrudan bakmaz.
 use crate::arch::{inb, outb};
+use crate::gfx;
 use core::sync::atomic::{
     AtomicBool, AtomicI32, AtomicU8, AtomicU64, AtomicUsize, Ordering::*,
 };
@@ -37,7 +38,9 @@ pub static MOUSE_X: AtomicI32 = AtomicI32::new(320);
 pub static MOUSE_Y: AtomicI32 = AtomicI32::new(240);
 pub static MOUSE_B: AtomicU8 = AtomicU8::new(0);
 pub static MOUSE_SEEN: AtomicBool = AtomicBool::new(false);
-static MP: [AtomicU8; 2] = [const { AtomicU8::new(0) }; 2];
+static MP: [AtomicU8; 3] = [const { AtomicU8::new(0) }; 3];
+/// PS/2 fare tekerlekli: paket dört bayt.
+static WHEELED: AtomicBool = AtomicBool::new(false);
 static MI: AtomicUsize = AtomicUsize::new(0);
 
 // Tarama kodu 0x02..=0x0D, 0x10..=0x1B, 0x1E..=0x29, 0x2B, 0x2C..=0x35, 0x56
@@ -93,11 +96,21 @@ pub fn init() {
     data(cfg);
     cmd(0xAE);
     cmd(0xA8);
-    for c in [0xF6, 0xF4] {
+    let aux = |c| {
         cmd(0xD4);
         data(c);
-        reply();
+        reply()
+    };
+    if aux(0xF6) == Some(0xFA) {
+        // Tekerlek ancak bu hız dizisinden sonra bildirilir; fare o zaman kendini 3 diye tanıtır.
+        for c in [0xF3, 200, 0xF3, 100, 0xF3, 80] {
+            aux(c);
+        }
+        WHEELED.store(aux(0xF2) == Some(0xFA) && reply() == Some(3), Relaxed);
+        aux(0xF3);
+        aux(100);
     }
+    aux(0xF4);
     data(0xF4);
     reply();
 }
@@ -118,18 +131,26 @@ fn mouse_byte(b: u8) {
     if i == 0 && b & 8 == 0 {
         return; // eşzaman kaydı
     }
-    if i < 2 {
+    let last = if WHEELED.load(Relaxed) { 3 } else { 2 };
+    if i < last {
         MP[i].store(b, Relaxed);
         MI.store(i + 1, Relaxed);
         return;
     }
     MI.store(0, Relaxed);
     let f = MP[0].load(Relaxed) as i32;
+    let y = if last == 3 {
+        // Alt dört bit adım, aşağı artı; üstünde kimi farelerde ek düğmeler durur.
+        wheel(((b << 4) as i8 >> 4) as i32);
+        MP[2].load(Relaxed)
+    } else {
+        b
+    };
     if f & 0xC0 != 0 {
         return;
     }
     let dx = MP[1].load(Relaxed) as i32 - (f << 4 & 0x100);
-    let dy = b as i32 - (f << 3 & 0x100);
+    let dy = y as i32 - (f << 3 & 0x100);
     move_mouse(dx, -dy, f as u8);
 }
 
@@ -140,11 +161,14 @@ pub enum Input {
     Key { ix: usize, press: bool, repeat: bool, key: u32 },
     /// Düğmeler değişti; yer, değiştiği andaki yerdir.
     Mouse { x: usize, y: usize, buttons: u8 },
+    /// Tekerlek döndü; aşağı artı.
+    Wheel { x: usize, y: usize, by: i8 },
 }
 
 const PRESS: u64 = 1 << 40;
 const REPEAT: u64 = 1 << 41;
 const MOUSE: u64 = 1 << 42;
+const WHEEL: u64 = 1 << 43;
 
 fn push(v: u64, spare: usize) {
     let h = HEAD.load(Relaxed);
@@ -161,12 +185,11 @@ pub fn next() -> Option<Input> {
     }
     let v = BUF[t % N].load(Relaxed);
     TAIL.store(t.wrapping_add(1), Release);
-    Some(if v & MOUSE != 0 {
-        Input::Mouse {
-            x: (v >> 8 & 0xFFF) as usize,
-            y: (v >> 20 & 0xFFF) as usize,
-            buttons: v as u8,
-        }
+    let (x, y) = ((v >> 8 & 0xFFF) as usize, (v >> 20 & 0xFFF) as usize);
+    Some(if v & WHEEL != 0 {
+        Input::Wheel { x, y, by: v as i8 }
+    } else if v & MOUSE != 0 {
+        Input::Mouse { x, y, buttons: v as u8 }
     } else {
         Input::Key {
             ix: (v >> 32 & 0xFF) as usize,
@@ -201,9 +224,17 @@ pub fn usb_mouse(dx: i32, dy: i32, buttons: u8) {
     move_mouse(dx, dy, buttons);
 }
 
+/// Tekerlek adımı, aşağı artı. Yalnız kesmeden. Halka doluysa atılır; düğme bırakmalarına yer kalır.
+pub fn wheel(by: i32) {
+    if by != 0 {
+        let (x, y) = (MOUSE_X.load(Relaxed) as u64, MOUSE_Y.load(Relaxed) as u64);
+        push(WHEEL | y << 20 | x << 8 | by.clamp(-127, 127) as i8 as u8 as u64, SPARE);
+    }
+}
+
 fn move_mouse(dx: i32, dy: i32, buttons: u8) {
-    let x = (MOUSE_X.load(Relaxed) + dx).clamp(0, 639);
-    let y = (MOUSE_Y.load(Relaxed) + dy).clamp(0, 479);
+    let x = (MOUSE_X.load(Relaxed) + dx).clamp(0, gfx::w() as i32 - 1);
+    let y = (MOUSE_Y.load(Relaxed) + dy).clamp(0, gfx::h() as i32 - 1);
     MOUSE_X.store(x, Relaxed);
     MOUSE_Y.store(y, Relaxed);
     let buttons = buttons & 7;

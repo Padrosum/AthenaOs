@@ -1,7 +1,7 @@
 //! Metin editörü. `Ed` verilen hücre dikdörtgenine çizer, tuşları tek tek alır ve genel durum
 //! tutmaz; `run` onun penceresinin görevidir. F5, programı ayrı bir pencerede çalıştırır.
 use crate::belge::light;
-use crate::gfx::{COLS, Cell, glyph};
+use crate::gfx::{Cell, cols, glyph};
 use crate::global::Global;
 use crate::pencere::{self, Outcome, Rect};
 use crate::{arch, gorev, heap, kbd};
@@ -65,6 +65,8 @@ pub struct Ed {
     top: usize,
     left: usize,
     rows: usize,
+    /// Tekerlekle kaydırıldı: imleç görünmese de görünüm, tuşa ya da tıklamaya dek yerinde kalır.
+    loose: bool,
     /// `states[i]`: i. satırın başındaki renklendirme durumu. Değişen satırdan sonrası atılır.
     states: Vec<renk::State>,
     kinds: Vec<Kind>,
@@ -160,6 +162,7 @@ impl Ed {
             top: 0,
             left: 0,
             rows: 1,
+            loose: false,
             states: Vec::new(),
             kinds: Vec::new(),
             msg: String::new(),
@@ -225,7 +228,16 @@ impl Ed {
         }
     }
 
+    /// Görünümü kaydırır, imleç yerinde kalır; `by` aşağı artı.
+    pub fn wheel(&mut self, by: i32) {
+        let n = by.unsigned_abs() as usize * pencere::WHEEL_LINES;
+        let max = self.buf.lines().len().saturating_sub(self.rows).max(self.top);
+        self.top = if by > 0 { (self.top + n).min(max) } else { self.top.saturating_sub(n) };
+        self.loose = true;
+    }
+
     pub fn key(&mut self, k: u32, clip: &mut Option<Part>) -> Act {
+        self.loose = false;
         (self.msg, self.bad) = (String::new(), false);
         if self.ask != Ask::None {
             return self.answer(k);
@@ -361,7 +373,10 @@ impl Ed {
         let (fg, bg) = theme;
         let (lines, cur) = (self.buf.lines().len(), self.buf.cur());
         self.rows = r.h.saturating_sub(2).max(1);
-        self.top = self.top.clamp((cur.line + 1).saturating_sub(self.rows), cur.line);
+        if !self.loose {
+            self.top = self.top.clamp((cur.line + 1).saturating_sub(self.rows), cur.line);
+        }
+        self.top = self.top.min(lines - 1);
         let cx = x_of(&self.buf.lines()[cur.line].text, cur.col);
         if cx < self.left {
             // Sığıyorsa satır başı da görünsün.
@@ -380,7 +395,7 @@ impl Ed {
             self.states.push(st);
         }
 
-        let row = |y: usize| (r.y + y) * COLS + r.x..(r.y + y) * COLS + r.x + r.w;
+        let row = |y: usize| (r.y + y) * cols() + r.x..(r.y + y) * cols() + r.x + r.w;
         let mark = if self.buf.modified() { '*' } else { ' ' };
         bar(&mut cells[row(0)], &format!(" {mark} {}", self.path), bg, fg);
         let at = format!(" {}:{} / {lines} satır ", cur.line + 1, cur.col + 1);
@@ -431,7 +446,9 @@ impl Ed {
         let (f, b) = if self.bad { (15, 4) } else { (bg, fg) };
         bar(&mut cells[row(r.h - 1)], &foot, f, b);
         if self.ask == Ask::None {
-            (r.x + cx - self.left, r.y + 1 + cur.line - self.top)
+            // Görünmeyen imleç pencerenin dışına düşer, çizilmez.
+            let y = cur.line.checked_sub(self.top).filter(|y| *y < self.rows);
+            (r.x + cx - self.left, y.map_or(usize::MAX, |y| r.y + 1 + y))
         } else {
             (r.x + foot.chars().count().min(r.w - 1), r.y + r.h - 1)
         }
@@ -450,6 +467,7 @@ pub fn run(mut ed: Ed) {
         let w = pencere::cur();
         w.take_break(); // editörde kesilecek program yok
         if let Some(r) = w.report.take() {
+            ed.loose = false;
             ed.result(r);
             dirty = true;
         }
@@ -482,12 +500,18 @@ pub fn run(mut ed: Ed) {
                 Act::Run => {}
             }
         }
+        let by = w.take_wheel();
+        if by != 0 {
+            ed.wheel(by);
+            dirty = true;
+        }
         let r = Rect { x: 0, y: 0, w: w.con.w, h: w.con.h };
         let held = w.buttons & 1 != 0;
         let click = w.click.take();
         if click.is_some() || held && now - dragged >= 40 {
             let (x, y) = click.unwrap_or_else(|| w.mouse_cell());
             ed.mouse(x, y, click.is_some(), r);
+            ed.loose = false;
             (dirty, w.blink, dragged) = (true, now, now);
         }
         if core::mem::take(&mut w.resized) | core::mem::take(&mut dirty) {

@@ -82,9 +82,10 @@ WinTitle("Oyunum");  WinMax(1);             // başlık; tam pencere aç/kapa
 TaskRep;  Kill(3);                          // pencere listesi; 3 numarayı kapat
 ```
 
-`Gr*` katmanı her pencerede 640x480'dir ve sol üstü 0,0'dır; `MsX`, `MsY` aynı noktadan ölçülür. Tam
-pencerede bu, ekranın tamamıdır. Küçük pencere katmanın sol üstünden sığanı gösterir; 640x480'e göre
-yazılmış oyunun tamamını görmek için pencereyi tam yapın. Tuşlar ve fare düğmeleri yalnız odaktaki
+`Gr*` katmanı her pencerede çalışma alanı kadardır (ilk açılışta 640x480, Ayarlar > Ekran'dan büyür) ve
+sol üstü 0,0'dır; `MsX`, `MsY` aynı noktadan ölçülür. Tam pencerede bu, ekranın tamamıdır. Küçük pencere
+katmanın sol üstünden sığanı gösterir. 640x480'e göre yazılmış oyun `WinArea(640, 480);` derse büyük
+ekranda ortalanır; tamamını görmek için pencereyi tam yapın. Tuşlar ve fare düğmeleri yalnız odaktaki
 pencereye gider.
 
 Ses ortaktır: Ctrl+Alt+C ve pencere kapatma yalnız o pencerenin başlattığı sesi keser, `PlayStop`
@@ -165,8 +166,8 @@ Yeni holyp sürümü: `tools/holyp_yama.py ~/Projects/holyp`.
 
 ## Sınırlar
 
-- Yalnız UEFI. Ekran en az 640x480 ve 32 bit doğrusal olmalı; görüntü tam katla büyütülüp ortalanır. Kip
-  açılışta seçilir, sonra değişmez. Farklı çözünürlükler yalnız QEMU'da denendi.
+- Yalnız UEFI. Ekran en az 640x480 ve 32 bit doğrusal olmalı; görüntü büyütülüp ortalanır. Panelin
+  kipi açılışta seçilir, sonra değişmez; Ayarlar'daki çözünürlük, o kipin içindeki çalışma alanıdır. Farklı çözünürlükler yalnız QEMU'da denendi.
 - Belleğin sekizde biri sisteme ayrılır. Bundan fazlasını isteyen program `OutMem` hatası alır.
 - SATA, NVMe ve USB bellek sürücüleri yalnız QEMU'da denendi. 4096 bayt sektörlü SATA diskler atlanır,
   4096 bayt bloklu NVMe ve USB'de hizasız yazma reddedilir. USB bellek yalnız açılışta aranır; açıkken

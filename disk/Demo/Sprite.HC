@@ -80,6 +80,7 @@ U0 SpriteGosterisi()
 
   U8 *baslik = "Sprite gösterisi - çıkmak için bir tuşa bas";
 
+  WinArea(640, 480);
   while (!KeyScan) {
     GrRect(0, 16, 640, 464, 1);
     GrPrint(12, 24, baslik, 15);

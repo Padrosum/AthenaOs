@@ -26,6 +26,7 @@ const USAGE_KEYBOARD: u16 = 0x06;
 const USAGE_KEYPAD: u16 = 0x07;
 const USAGE_X: u16 = 0x30;
 const USAGE_Y: u16 = 0x31;
+const USAGE_WHEEL: u16 = 0x38;
 const USAGE_CAPS_LOCK_LED: u16 = 0x02;
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -75,6 +76,7 @@ pub struct ReportSpec {
     button_len: u8,
     x: Option<AxisField>,
     y: Option<AxisField>,
+    wheel: Option<AxisField>,
 }
 
 impl ReportSpec {
@@ -97,6 +99,7 @@ impl ReportSpec {
             button_len: 0,
             x: None,
             y: None,
+            wheel: None,
         }
     }
 }
@@ -130,6 +133,8 @@ pub enum MouseReport {
 pub struct DecodedReport {
     pub kbd: Option<DecodedKbd>,
     pub mouse: Option<MouseReport>,
+    /// Tekerlek adımı; ileri (yukarı) artı.
+    pub wheel: i32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -252,7 +257,9 @@ impl ReportMap {
         if kbd.is_none() && mouse.is_none() {
             return None;
         }
-        Some(DecodedReport { kbd, mouse })
+        let wheel = spec.wheel.filter(|_| mouse.is_some());
+        let wheel = wheel.and_then(|a| extract_bits(payload, a.bit_offset, a.bit_size, a.is_signed));
+        Some(DecodedReport { kbd, mouse, wheel: wheel.unwrap_or(0) })
     }
 
     fn find_or_add_report(&mut self, id: u8) -> Option<usize> {
@@ -790,7 +797,7 @@ fn handle_input(
                     }
                 }
             } else if page == PAGE_GENERIC_DESKTOP
-                && (uid == USAGE_X || uid == USAGE_Y)
+                && matches!(uid, USAGE_X | USAGE_Y | USAGE_WHEEL)
                 && (1..=32).contains(&g.report_size)
             {
                 if let Some(ri) = map.find_or_add_report(g.report_id) {
@@ -809,6 +816,8 @@ fn handle_input(
                     } else if uid == USAGE_Y && r.y.is_none() {
                         r.y = Some(axis);
                         r.has_mouse = true;
+                    } else if uid == USAGE_WHEEL && is_rel && r.wheel.is_none() {
+                        r.wheel = Some(axis);
                     }
                 }
             }

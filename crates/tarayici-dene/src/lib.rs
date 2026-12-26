@@ -199,6 +199,8 @@ pub enum Action {
     Key(u32),
     Text(String),
     MouseMove(i64, i64),
+    /// Tekerlek adımı, aşağı artı.
+    Wheel(i64),
     MouseDown(i64, i64, i64),
     MouseUp(i64, i64),
     Click(i64, i64),
@@ -216,6 +218,7 @@ pub struct MockEnv {
     pub ms_x: i64,
     pub ms_y: i64,
     pub ms_btn: i64,
+    pub ms_wheel: i64,
     pub keys: VecDeque<u32>,
     pub script: VecDeque<Action>,
     pub cur_frame: FrameSnap,
@@ -242,6 +245,7 @@ impl Default for MockEnv {
             ms_x: 0,
             ms_y: 0,
             ms_btn: 0,
+            ms_wheel: 0,
             keys: VecDeque::new(),
             script: VecDeque::new(),
             cur_frame: FrameSnap {
@@ -319,6 +323,7 @@ impl MockEnv {
                     self.keys.push_back(ch as u32);
                 }
             }
+            Action::Wheel(n) => self.ms_wheel += n,
             Action::MouseMove(x, y) => {
                 self.ms_x = x;
                 self.ms_y = y;
@@ -512,6 +517,7 @@ host! {
     "KeyDown", 1, |_, _| Ok(Value::Bool(false));
     "MsX", 0, |_, _| Ok(Value::I64(with_env(|e| e.ms_x)));
     "MsY", 0, |_, _| Ok(Value::I64(with_env(|e| e.ms_y)));
+    "MsWheel", 0, |_, _| Ok(Value::I64(with_env(|e| core::mem::take(&mut e.ms_wheel))));
     "MsBtn", 0, |_, _| Ok(Value::I64(with_env(|e| e.ms_btn)));
     "CfgGet", 1, |_, _| Ok(Value::I64(0));
     "WinW", 0, |_, _| Ok(Value::I64(with_env(|e| e.win_w)));

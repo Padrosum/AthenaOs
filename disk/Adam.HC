@@ -7,7 +7,7 @@ U0 Clear() { Cls; }
 
 U0 Ver() { "AthenaOs 0.6.0, HolyP 1.10 Veronica\n"; }
 
-// Tema, klavye ve ses; seçimler /Home'da saklanır.
+// Tema, çözünürlük, klavye ve ses; seçimler /Home'da saklanır.
 U0 Ayarlar() { CfgOpen; }
 
 U0 Uptime()
@@ -20,7 +20,7 @@ U0 Mem()
 {
   "Bellek   %d KB dolu, %d KB toplam\n", MemUsed / 1024, MemTotal / 1024;
   "RAM disk %d bayt\n", DskUsed;
-  "Ekran    %dx%d, %d kat\n", ScrW, ScrH, ScrScale;
+  "Ekran    %dx%d, %s\n", ScrW, ScrH, ScrOptName(-1);
 }
 
 // ---- Dosyalar
@@ -237,7 +237,7 @@ U0 HelpText()
   "$FG,19$Efekt$FG$    Beep;  Coin;  Jump;  Laser;  Boom;  Error;  Sweep(hz1,hz2,ms);  Snd(hz);\n";
   "$FG,19$Çizim$FG$    GrPlot GrLine GrRect GrCircle GrPrint GrSprite GrFill GrScroll\n";
   "         GrPeek GrCls GrFlip\n";
-  "$FG,19$Girdi$FG$    KeyGet KeyScan KeyDown KeyEvent MsX MsY MsBtn\n";
+  "$FG,19$Girdi$FG$    KeyGet KeyScan KeyDown KeyEvent MsX MsY MsBtn MsWheel\n";
   "$FG,19$Ağ$FG$       Web(adres);  Wget(adres,dosya);  NetRep;\n\n";
   "$FG,18$Tuşlar$FG$   Ctrl+Alt+T yeni pencere   Ctrl+Alt+X kapat   Ctrl+Alt+F tam pencere\n";
   "         Alt+Tab sonraki pencere   Ctrl+Alt+C programı kes   Ctrl+Alt+K kısayollar\n\n";

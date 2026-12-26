@@ -663,3 +663,30 @@ fn fare_tiklama_kaydirma_cubugu_capa_ve_yenile() {
     assert_eq!(last.title, "AthenaOs Tarayıcı", "[Ev] başlangıç sayfasına dönmedi");
 }
 
+
+#[test]
+fn tekerlek_sayfayi_kaydirir() {
+    let ilk_satir = |adimlar: &[i64]| {
+        let mut sayfa = String::from("<html><body>");
+        for i in 0..200 {
+            sayfa.push_str(&format!("<p>Satir{i}.</p>"));
+        }
+        sayfa.push_str("</body></html>");
+        let mut env = MockEnv::default();
+        env.add_page("http://tek.test/", FakeResp::html(sayfa));
+        env.push_wait(3);
+        for n in adimlar {
+            env.script.push_back(Action::Wheel(*n));
+            env.push_wait(2);
+        }
+        env.push_key(KEY_ESC);
+        let r = run_browser(env, r#"U8 *TrIlkUrl = "http://tek.test/";"#).unwrap();
+        let yazi = r.env.last_frame().unwrap().all_text();
+        (0..200).find(|i| yazi.contains(&format!("Satir{i}."))).unwrap()
+    };
+    assert_eq!(ilk_satir(&[]), 0);
+    let asagi = ilk_satir(&[4]);
+    assert!(asagi > 0);
+    assert!(ilk_satir(&[4, -2]) < asagi);
+    assert_eq!(ilk_satir(&[4, -50]), 0);
+}

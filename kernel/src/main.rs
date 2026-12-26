@@ -254,11 +254,13 @@ fn run(s: &mut holyp::ReplSession, src: &str) {
 /// Çalıştırır ve programın bıraktığını toparlar: ton, renk, elle yenileme, bekleyen kesme.
 fn eval(s: &mut holyp::ReplSession, src: &str) -> holyp::Result<String> {
     let http = net::istemci::isaret();
+    pencere::cur().take_wheel(); // önceki programdan kalan
     let r = s.eval(src);
     let w = pencere::cur();
     ses::tone_off_of(w.id);
     con::reset_color();
     w.manual = false;
+    w.area = None;
     w.take_break();
     con::fresh_line();
     hstd::kalici::sync(false);
@@ -393,8 +395,8 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
         impl Write for Screen {
             fn write_str(&mut self, s: &str) -> core::fmt::Result {
                 for c in s.chars() {
-                    if c == '\n' || self.0 >= gfx::COLS - 2 {
-                        (self.0, self.1) = (2, (self.1 + 1).min(gfx::ROWS - 1));
+                    if c == '\n' || self.0 >= gfx::cols() - 2 {
+                        (self.0, self.1) = (2, (self.1 + 1).min(gfx::rows() - 1));
                     }
                     if c != '\n' {
                         let mut b = [0; 4];

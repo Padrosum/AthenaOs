@@ -152,6 +152,11 @@ mod tests {
         // 12 bit paketleme: dx = 0xFFB -> byte1=0xFB, byte2_lo=0xF; dy = 0x12C -> byte2_hi=0xC, byte3=0x12
         let r2 = map.decode(&[0x02, 0x03, 0xFB, 0xCF, 0x12, 0x00]).unwrap();
         assert_eq!(r2.mouse, Some(MouseReport::Relative { dx: -5, dy: 300, buttons: 0x03 }));
+        assert_eq!(r2.wheel, 0);
+        let geri = map.decode(&[0x02, 0x00, 0, 0, 0, 0xFE]).unwrap();
+        assert_eq!(geri.wheel, -2);
+        // Tekerlek baytı gelmeyen kısa rapor fareyi durdurmaz.
+        assert_eq!(map.decode(&[0x02, 0x00, 0, 0, 0]).unwrap().wheel, 0);
     }
 
     #[test]

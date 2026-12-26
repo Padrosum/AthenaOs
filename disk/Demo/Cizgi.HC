@@ -5,6 +5,7 @@ U0 Cizgi()
   I64 a1 = 5, b1 = 3, a2 = -4, b2 = 6;
   I64 c = 0, i = 0;
 
+  WinArea(640, 480);
   GrRect(0, 16, 640, 464, 0);
   while (!KeyScan) {
     x1 += a1; y1 += b1; x2 += a2; y2 += b2;

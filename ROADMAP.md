@@ -54,6 +54,8 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 - USB klavye ve fare (xHCI + HID) yazıldı, QEMU'da hub ve tak-çıkar ile sınandı.
 - HD Audio yazıldı, QEMU'da sınandı; gerçek ses kartında denenmedi.
 - Farklı ekran kipleri yazıldı, QEMU'da 1366x768'den 3840x2160'a kadar sınandı.
+- Çözünürlük seçimi (Ayarlar > Ekran): klasik 640x480 ya da ekranı dolduran alanlar; QEMU'da sınandı.
+- Fare tekerleği (PS/2 ve USB): kabuk, editör, belgeler, `pvim`, tarayıcı; QEMU'da sınandı.
 - Gerçek diskler: AHCI, NVMe ve USB bellek yazıldı, QEMU'da sınandı.
 - **Bitti:** ISO USB bellekten en az iki farklı bilgisayarda açılıyor, yazılıyor ve kapanıyor.
 

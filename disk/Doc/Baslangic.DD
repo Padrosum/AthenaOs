@@ -11,7 +11,7 @@ Ya da şu düğmeleri dene: $BT,"Selam ver",LM="\"Merhaba dünya!\\n\";"$  $BT,"
 Bir örnek oyun: $BT,"Yılan",LM="#include \"/Demo/Yilan.HC\";"$  $LK,"kodunu oku",A="FA:/Demo/Yilan.HC"$
 Takılan bir programı $FG,19$Ctrl+Alt+C$FG$ keser.
 
-Renkleri, klavyeyi ve sesi değiştir: $BT,"Ayarlar",LM="Ayarlar;"$
+Renkleri, çözünürlüğü, klavyeyi ve sesi değiştir: $BT,"Ayarlar",LM="Ayarlar;"$
 
 $FG,18$Programlamayı öğren$FG$
 Hiç kod yazmadıysan buradan başla: $LK,"HolyP dersleri",A="FI:/Doc/Dersler.DD"$

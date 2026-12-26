@@ -1,6 +1,6 @@
 //! Belge penceresi (`.DD` ve düz metin). `Belge` verilen hücre dikdörtgenine çizer, tuşları ve
 //! fare tıklamalarını işler; `run` onun penceresinin görevidir.
-use crate::gfx::{BAR_TEXT, COLS, Cell, GROUND, HEAD, LINK, TEXT, UNDERLINE, glyph};
+use crate::gfx::{BAR_TEXT, Cell, GROUND, HEAD, LINK, TEXT, UNDERLINE, cols, glyph};
 use crate::pencere::{self, Rect};
 use crate::{arch, gorev, heap, kbd};
 use alloc::collections::VecDeque;
@@ -554,7 +554,7 @@ impl Belge {
         }
         let (fg, bg) = theme;
         let blank = Cell { ch: b' ', fg, bg };
-        let row = |y: usize| (r.y + y) * COLS + r.x..(r.y + y) * COLS + r.x + r.w;
+        let row = |y: usize| (r.y + y) * cols() + r.x..(r.y + y) * cols() + r.x + r.w;
 
         for y in 0..self.rows {
             let out = &mut cells[row(y)];
@@ -661,6 +661,13 @@ pub fn run(mut b: Belge) {
                     Err(e) => b.warn(&e),
                 },
             }
+        }
+
+        let by = pencere::cur().take_wheel();
+        if by != 0 {
+            let n = by.unsigned_abs() as usize * pencere::WHEEL_LINES;
+            b.top = if by > 0 { (b.top + n).min(b.max_top()) } else { b.top.saturating_sub(n) };
+            dirty = true;
         }
 
         if let Some((x, y)) = pencere::cur().click.take() {

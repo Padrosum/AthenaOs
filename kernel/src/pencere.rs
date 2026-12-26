@@ -4,13 +4,14 @@
 //! yalnız ona gider, odağı yitiren pencere basılı her tuş için bir bırakma olayı alır.
 //!
 //! Tam pencere tek pencereli günlerdeki gibi görünür: metni çerçevenin içindedir, `Gr*` ise bütün
-//! ekrana (640x480, sol üst 0,0) çizer. Küçük pencerede hem metin hem çizim çerçevenin içinden
-//! başlar. Çizim katmanı hep 640x480'dir, küçük pencere sol üstünden sığanı gösterir.
+//! ekrana (sol üst 0,0) çizer. Küçük pencerede hem metin hem çizim çerçevenin içinden
+//! başlar. Çizim katmanı hep çalışma alanı kadardır (`gfx::w`), küçük pencere sol
+//! üstünden sığanı gösterir.
 //!
 //! `Gr*` katmana, ekran ise `front`tan çizilir: `GrFlip` kullanan programın yarım karesi görünmez.
 use crate::belge::{self, Belge};
 use crate::ed::{self, Ed};
-use crate::gfx::{self, BAR, BAR_TEXT, COLS, Cell, GROUND, Layer, NO_LAYER, Placed, ROWS, TEXT, glyph};
+use crate::gfx::{self, BAR, BAR_TEXT, Cell, GROUND, Layer, NO_LAYER, Placed, TEXT, cols, glyph, rows};
 use crate::global::Global;
 use crate::gorev::{self, Task};
 use crate::kbd::{self, Input};
@@ -29,13 +30,21 @@ const MIN_W: usize = 16;
 const MIN_H: usize = 6;
 /// Durum çubuğundaki düğmeler ve sütunları.
 const SETTINGS: &str = " Ayarlar ";
-const SETTINGS_AT: usize = NAME_AT - 10;
+fn settings_at() -> usize {
+    name_at() - 10
+}
 const HELP: &str = " Yardım ";
-const HELP_AT: usize = KEYS_AT - 9;
+fn help_at() -> usize {
+    keys_at() - 9
+}
 const KEYS: &str = " Kısayollar ";
-const KEYS_AT: usize = SETTINGS_AT - 13;
+fn keys_at() -> usize {
+    settings_at() - 13
+}
 const NAME: &str = " AthenaOs ";
-const NAME_AT: usize = COLS - NAME.len();
+fn name_at() -> usize {
+    cols() - NAME.len()
+}
 /// Yeni pencereden sonra boş kalması gereken bellek.
 const SPARE: usize = 8 << 20;
 /// Okunmamış tuş ve olay sınırı.
@@ -47,6 +56,8 @@ const FLIP_MS: u64 = 8;
 /// Metin seçimi sürüklenirken kenar dışında ilk kaydırma gecikmesi ve adımı (ms).
 const SEL_SCROLL_DELAY: u64 = 150;
 const SEL_SCROLL_MS: u64 = 50;
+/// Tekerleğin bir adımında kayan satır.
+pub const WHEEL_LINES: usize = 3;
 
 /// Hücre cinsinden alan.
 #[derive(Clone, Copy, PartialEq)]
@@ -57,9 +68,15 @@ pub struct Rect {
     pub h: usize,
 }
 
-const FULL: Rect = Rect { x: 0, y: 1, w: COLS, h: ROWS - 1 };
-const LEFT: Rect = Rect { w: COLS / 2, ..FULL };
-const RIGHT: Rect = Rect { x: COLS / 2, ..LEFT };
+fn full() -> Rect {
+    Rect { x: 0, y: 1, w: cols(), h: rows() - 1 }
+}
+fn left() -> Rect {
+    Rect { w: cols() / 2, ..full() }
+}
+fn right() -> Rect {
+    Rect { x: cols() / 2, w: cols() - cols() / 2, ..full() }
+}
 
 impl Rect {
     fn has(&self, x: usize, y: usize) -> bool {
@@ -70,7 +87,7 @@ impl Rect {
     }
 }
 
-/// Pencerenin ekrana çıkacak metni; satırlar `COLS` aralıklıdır.
+/// Pencerenin ekrana çıkacak metni; satırlar `cols()` aralıklıdır.
 pub struct View {
     pub cells: Vec<Cell>,
     pub cursor: Option<(usize, usize)>,
@@ -84,6 +101,8 @@ pub struct Win {
     pub title: String,
     rect: Rect,
     full: bool,
+    /// Tam pencerede programın istediği alan (`WinArea`); ortalanır, çevresi siyah kalır.
+    pub area: Option<(usize, usize)>,
     /// Yanına pencere açılsın diye yarıya çekildi; tek kalınca yeniden büyür.
     shrunk: bool,
     pub con: con::Con,
@@ -100,6 +119,8 @@ pub struct Win {
     pub buttons: u8,
     /// Son basmanın metin hücresi; kısa tıklama da kaçmasın diye saklanır.
     pub click: Option<(usize, usize)>,
+    /// Okunmamış tekerlek adımı, aşağı artı.
+    wheel: i32,
     /// Orta düğmeyle kabuk satırına yapıştırma isteği.
     pub paste_req: bool,
     brk: bool,
@@ -204,25 +225,36 @@ impl Win {
     }
 
     fn frame(&self) -> Rect {
-        if self.full { FULL } else { self.rect }
+        if self.full { full() } else { self.rect }
+    }
+    /// Tam penceredeki programın istediği alan, ekran ondan büyükse.
+    fn canvas(&self) -> Option<(usize, usize)> {
+        let (w, h) = self.area.filter(|_| self.full)?;
+        let (w, h) = (w.min(gfx::w()), h.min(gfx::h()));
+        ((w, h) != (gfx::w(), gfx::h())).then_some((w, h))
     }
     /// Çizim katmanının sol üst hücresi.
     fn origin(&self) -> (usize, usize) {
         let r = self.rect.inside();
-        if self.full { (0, 0) } else { (r.x, r.y) }
+        match self.canvas() {
+            _ if !self.full => (r.x, r.y),
+            Some((w, h)) => ((cols() - w.div_ceil(8)) / 2, (rows() - h.div_ceil(8)) / 2),
+            None => (0, 0),
+        }
     }
     /// Programın çizebildiği görünür alan, piksel.
     pub fn size(&self) -> (usize, usize) {
         let r = self.rect.inside();
-        if self.full { (gfx::W, gfx::H) } else { (r.w * 8, r.h * 8) }
+        if self.full { self.canvas().unwrap_or((gfx::w(), gfx::h())) } else { (r.w * 8, r.h * 8) }
     }
-    /// Fare, `Gr*` koordinatlarında; pencere dışındaysa da 640x480 içinde kalır.
+    /// Fare, `Gr*` koordinatlarında; pencere dışındaysa da katmanın içinde kalır.
     pub fn mouse(&self) -> (i64, i64) {
         let (x, y) = self.origin();
+        let (w, h) = self.canvas().unwrap_or((gfx::w(), gfx::h()));
         let at = |v: i32, o: usize, max: usize| (v as i64 - o as i64 * 8).clamp(0, max as i64 - 1);
         (
-            at(kbd::MOUSE_X.load(Relaxed), x, gfx::W),
-            at(kbd::MOUSE_Y.load(Relaxed), y, gfx::H),
+            at(kbd::MOUSE_X.load(Relaxed), x, w),
+            at(kbd::MOUSE_Y.load(Relaxed), y, h),
         )
     }
     /// Farenin metin hücresi; üstte ve solda 0'da kalır.
@@ -293,6 +325,9 @@ impl Win {
         self.buttons = 0;
         self.wake();
     }
+    pub fn take_wheel(&mut self) -> i32 {
+        core::mem::take(&mut self.wheel)
+    }
     pub fn next_event(&mut self) -> u16 {
         self.events.pop_front().unwrap_or(0)
     }
@@ -326,7 +361,7 @@ impl Win {
         let [tl, tr, bl, br, hor, ver] = line.map(|c| Cell { ch: glyph(c), fg, bg });
         let inner = r.inside();
         for y in 0..r.h {
-            let at = (r.y + y) * COLS + r.x;
+            let at = (r.y + y) * cols() + r.x;
             let (a, m, b) = match y {
                 0 => (tl, hor, tr),
                 _ if y == r.h - 1 => (bl, hor, br),
@@ -338,7 +373,7 @@ impl Win {
             if y == 0 || y == r.h - 1 {
                 row[1..r.w - 1].fill(m);
             } else {
-                row[1..r.w - 1].copy_from_slice(&self.view.cells[(y - 1) * COLS..][..inner.w]);
+                row[1..r.w - 1].copy_from_slice(&self.view.cells[(y - 1) * cols()..][..inner.w]);
             }
             let owner = &mut g.owner[at..at + r.w];
             owner.fill(NO_LAYER);
@@ -347,6 +382,14 @@ impl Win {
             }
         }
         if self.full && self.front.used {
+            if let Some((w, h)) = self.canvas() {
+                let (x, y) = self.origin();
+                g.cells.fill(Cell { ch: b' ', fg: 15, bg: 0 });
+                for line in g.owner.chunks_exact_mut(cols()).skip(y).take(h.div_ceil(8)) {
+                    line[x..x + w.div_ceil(8)].fill(index);
+                }
+                return;
+            }
             g.owner.fill(index);
         }
         let mut title = format!(" {} ", self.title);
@@ -373,7 +416,7 @@ enum Place {
 
 /// Açanın karşı yarısı; orası tam o boyda doluysa birer kademe aşağısı.
 fn beside(r: Rect) -> Rect {
-    let mut to = if r.x + r.w / 2 < COLS / 2 { RIGHT } else { LEFT };
+    let mut to = if r.x + r.w / 2 < cols() / 2 { right() } else { left() };
     while to.h > MIN_H + 2 && WINS.get().iter().any(|w| !w.full && w.rect == to) {
         (to.y, to.h) = (to.y + 2, to.h - 2);
     }
@@ -383,24 +426,26 @@ fn beside(r: Rect) -> Rect {
 /// Pencereyi, içinde `body` çalışan bir görevle açar. `draws`: çizim katmanı da olsun.
 fn open(title: &str, place: Place, draws: bool, body: Box<dyn FnOnce()>) -> Result<&'static mut Win, String> {
     static NEXT_ID: AtomicU64 = AtomicU64::new(1);
-    let full = || String::from("Pencere için bellek yetmiyor");
+    let no_mem = || String::from("Pencere için bellek yetmiyor");
     if WINS.get().len() >= MAX {
         return Err(format!("En çok {MAX} pencere açılabilir"));
     }
-    if heap::HEAP.free() < SPARE + gorev::STACK {
-        return Err(full());
+    let layers = if draws { 2 * gfx::w() * gfx::h() } else { 0 };
+    if heap::HEAP.free() < SPARE + gorev::STACK + layers {
+        return Err(no_mem());
     }
     let layer = || if draws { Layer::new() } else { Some(Layer::empty()) };
-    let (layer, front) = layer().zip(layer()).ok_or_else(full)?;
-    let task = Task::new(body).ok_or_else(full)?;
+    let (layer, front) = layer().zip(layer()).ok_or_else(no_mem)?;
+    let task = Task::new(body).ok_or_else(no_mem)?;
     let mut w = Win {
         id: NEXT_ID.fetch_add(1, Relaxed) as u32,
         title: title.into(),
-        rect: LEFT,
+        rect: left(),
         full: true,
+        area: None,
         shrunk: false,
         con: con::Con::new((TEXT, GROUND)),
-        view: View { cells: vec![Cell { ch: b' ', fg: TEXT, bg: GROUND }; COLS * ROWS], cursor: None },
+        view: View { cells: vec![Cell { ch: b' ', fg: TEXT, bg: GROUND }; cols() * rows()], cursor: None },
         layer,
         front,
         manual: false,
@@ -410,6 +455,7 @@ fn open(title: &str, place: Place, draws: bool, body: Box<dyn FnOnce()>) -> Resu
         told: [false; 256],
         buttons: 0,
         click: None,
+        wheel: 0,
         paste_req: false,
         brk: false,
         closing: false,
@@ -430,7 +476,7 @@ fn open(title: &str, place: Place, draws: bool, body: Box<dyn FnOnce()>) -> Resu
     if !WINS.get().is_empty() {
         let me = cur();
         if me.full && place == Place::Beside {
-            (me.full, me.rect, me.shrunk) = (false, LEFT, true);
+            (me.full, me.rect, me.shrunk) = (false, left(), true);
             me.layout();
         }
         w.con = con::Con::new(me.con.theme);
@@ -596,6 +642,60 @@ pub fn set_full(w: &mut Win, on: bool) {
     }
 }
 
+/// Çalışma alanını değiştirir; açık pencereler yeni boya orantılı yerleşir, çizimleri kalır.
+/// Bellek yetmiyorsa hiçbir şey değişmez.
+pub fn set_screen(m: &gfx::Mode) -> Result<(), String> {
+    if m.id == gfx::mode() {
+        return Ok(());
+    }
+    let no_mem = || String::from("Bu çözünürlük için bellek yetmiyor");
+    let wins = WINS.get();
+    let drawing = wins.iter().filter(|w| !w.layer.px.is_empty()).count();
+    // Ekranın kendi tamponları alanın iki katından biraz çok tutar.
+    if heap::HEAP.free() < SPARE + (2 * drawing + 3) * m.w * m.h {
+        return Err(no_mem());
+    }
+    let mut layers = Vec::with_capacity(wins.len());
+    for w in wins.iter() {
+        layers.push(w.layer.resized(m).zip(w.front.resized(m)).ok_or_else(no_mem)?);
+    }
+    let (old_w, old_h) = (gfx::w(), gfx::h());
+    let (old_left, old_right) = (left(), right());
+    if !gfx::resize(m) {
+        return Err(no_mem());
+    }
+    // Durum çubuğu payı olan ilk satır yerinde kalır.
+    let col = |x: usize| x * cols() / (old_w / 8);
+    let row = |y: usize| 1 + (y - 1) * (rows() - 1) / (old_h / 8 - 1);
+    for (w, (layer, front)) in wins.iter_mut().zip(layers) {
+        (w.layer, w.front) = (layer, front);
+        w.view.cells = vec![Cell { ch: b' ', fg: TEXT, bg: GROUND }; cols() * rows()];
+        w.view.cursor = None;
+        w.rect = match w.rect {
+            r if r == old_left => left(),
+            r if r == old_right => right(),
+            r => {
+                let (x, y) = (col(r.x).min(cols() - MIN_W), row(r.y).min(rows() - MIN_H));
+                let (to_x, to_y) = (col(r.x + r.w), row(r.y + r.h));
+                Rect { x, y, w: (to_x - x).max(MIN_W), h: (to_y - y).max(MIN_H) }
+            }
+        };
+        w.layout();
+        // Editör ve belge kendi görevinde çizer; kareyi kendi basan programın metni burada yenilenir.
+        if w.doc.is_none() && w.belge.is_none() {
+            w.con.render(&mut w.view);
+        }
+    }
+    let scale = |a: &core::sync::atomic::AtomicI32, new: usize, old: usize| {
+        a.store((a.load(Relaxed).max(0) as usize * new / old).min(new - 1) as i32, Relaxed);
+    };
+    scale(&kbd::MOUSE_X, gfx::w(), old_w);
+    scale(&kbd::MOUSE_Y, gfx::h(), old_h);
+    let mouse = MOUSE.get();
+    (mouse.drag, mouse.sel) = (None, None);
+    Ok(())
+}
+
 /// Kaydedilmemiş metni olan editör var mı?
 pub fn unsaved() -> bool {
     WINS.get().iter().any(|w| w.unsaved)
@@ -675,6 +775,24 @@ fn mouse_cell() -> (usize, usize) {
     (v(&kbd::MOUSE_X), v(&kbd::MOUSE_Y))
 }
 
+/// Hücrenin üstündeki pencere.
+fn under(x: usize, y: usize) -> Option<&'static mut Win> {
+    let hit = |w: &&mut Box<Win>| w.frame().has(x, y) || w.full && w.front.used;
+    WINS.get().iter_mut().rev().find(hit).map(|w| &mut **w)
+}
+
+/// Farenin altındaki pencereyi kaydırır; odak değişmez.
+fn mouse_wheel(x: usize, y: usize, by: i32) {
+    let Some(w) = under(x, y) else { return };
+    if w.can_select() {
+        let c = &mut w.con;
+        let n = by.unsigned_abs() as usize * WHEEL_LINES;
+        c.scroll = if by > 0 { c.scroll.saturating_sub(n) } else { (c.scroll + n).min(c.max_scroll()) };
+    }
+    w.wheel = (w.wheel + by).clamp(-1000, 1000);
+    w.wake();
+}
+
 fn mouse_buttons(px: usize, py: usize, b: u8) {
     // `raise`, `drag_to` ve `sel_drag` da MOUSE'a bakar; başvuru her seferinde yeniden alınır.
     let was = core::mem::replace(&mut MOUSE.get().buttons, b);
@@ -690,22 +808,21 @@ fn mouse_buttons(px: usize, py: usize, b: u8) {
         let (x, y) = (px / 8, py / 8);
         // Tam ekran çizen programın altında çubuk görünmez.
         let bar = y == 0 && !(top().full && top().front.used);
-        if bar && (SETTINGS_AT..NAME_AT - 1).contains(&x) {
+        if bar && (settings_at()..name_at() - 1).contains(&x) {
             settings();
             return;
         }
-        if bar && (KEYS_AT..SETTINGS_AT - 1).contains(&x) {
+        if bar && (keys_at()..settings_at() - 1).contains(&x) {
             shortcuts();
             return;
         }
-        if bar && (HELP_AT..KEYS_AT - 1).contains(&x) {
+        if bar && (help_at()..keys_at() - 1).contains(&x) {
             if let Err(e) = document("/Doc/Baslangic.DD", None) {
                 notice(&e);
             }
             return;
         }
-        let hit = |w: &&Box<Win>| w.frame().has(x, y) || w.full && w.front.used;
-        let Some(id) = WINS.get().iter().rev().find(hit).map(|w| w.id) else { return };
+        let Some(id) = under(x, y).map(|w| w.id) else { return };
         raise(id);
         let alone = WINS.get().len() == 1;
         let w = top();
@@ -811,8 +928,8 @@ fn drag_to(x: usize, y: usize) {
     let mut r = w.rect;
     match d.part {
         Part::Title => {
-            r.x = x.saturating_sub(d.dx).min(COLS - r.w);
-            r.y = y.saturating_sub(d.dy).clamp(1, ROWS - r.h);
+            r.x = x.saturating_sub(d.dx).min(cols() - r.w);
+            r.y = y.saturating_sub(d.dy).clamp(1, rows() - r.h);
         }
         Part::Edge { left, right, bottom } => {
             let end = r.x + r.w;
@@ -821,10 +938,10 @@ fn drag_to(x: usize, y: usize) {
                 r.w = end - r.x;
             }
             if right {
-                r.w = (x + 1).saturating_sub(r.x).max(MIN_W).min(COLS - r.x);
+                r.w = (x + 1).saturating_sub(r.x).max(MIN_W).min(cols() - r.x);
             }
             if bottom {
-                r.h = (y + 1).saturating_sub(r.y).max(MIN_H).min(ROWS - r.y);
+                r.h = (y + 1).saturating_sub(r.y).max(MIN_H).min(rows() - r.y);
             }
         }
         _ => {}
@@ -844,6 +961,7 @@ fn input() {
                 }
             }
             Input::Mouse { x, y, buttons } => mouse_buttons(x, y, buttons),
+            Input::Wheel { x, y, by } => mouse_wheel(x / 8, y / 8, by as i32),
         }
     }
     let (x, y) = mouse_cell();
@@ -877,13 +995,13 @@ pub fn draw() {
     let last = wins.len() - 1;
     g.owner.fill(NO_LAYER);
     g.cells.fill(Cell { ch: glyph('░'), fg: TEXT, bg: GROUND });
-    g.text(0, 0, &format!("{:<COLS$}", status(now)), BAR_TEXT, BAR);
+    g.text(0, 0, &format!("{:<1$}", status(now), cols()), BAR_TEXT, BAR);
     let quiet = now >= NOTICE.get().1; // bildirim bütün çubuğu kullanır
     if quiet {
-        g.text(HELP_AT, 0, HELP, BAR, BAR_TEXT);
-        g.text(KEYS_AT, 0, KEYS, BAR, BAR_TEXT);
-        g.text(SETTINGS_AT, 0, SETTINGS, BAR, BAR_TEXT);
-        g.text(NAME_AT, 0, NAME, BAR_TEXT, BAR);
+        g.text(help_at(), 0, HELP, BAR, BAR_TEXT);
+        g.text(keys_at(), 0, KEYS, BAR, BAR_TEXT);
+        g.text(settings_at(), 0, SETTINGS, BAR, BAR_TEXT);
+        g.text(name_at(), 0, NAME, BAR_TEXT, BAR);
     }
     // En üstteki tam pencerenin altındakiler görünmez.
     let base = wins.iter().rposition(|w| w.full).unwrap_or(0);
@@ -895,7 +1013,9 @@ pub fn draw() {
     }
     let w = &wins[last];
     let r = w.frame().inside();
-    g.cursor = w.view.cursor.filter(|(x, y)| *x < r.w && *y < r.h).map(|(x, y)| (r.x + x, r.y + y));
+    // Ortalanmış alanın siyah çevresinde kabuğun imleci görünmesin.
+    let bare = w.front.used && w.canvas().is_some();
+    g.cursor = w.view.cursor.filter(|(x, y)| !bare && *x < r.w && *y < r.h).map(|(x, y)| (r.x + x, r.y + y));
     let layers: Vec<_> = wins
         .iter()
         .map(|w| {
@@ -1000,7 +1120,7 @@ fn remove(id: u32) {
     wins.retain(|w| w.id != id);
     if let [w] = &mut wins[..]
         && w.shrunk
-        && w.rect == LEFT
+        && w.rect == left()
     {
         set_full(w, true);
     }
