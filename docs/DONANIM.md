@@ -11,12 +11,12 @@ Aşağıdaki sürücüler QEMU'da sınandı, gerçek bilgisayar denemesi sürüy
 | Ağ: virtio-net, e1000, e1000e | Var |
 | Ses: PC hoparlörü, HD Audio | Var |
 | I2C dokunmatik yüzey | Yok |
-| Wi-Fi: MediaTek MT7921 | WPA2/WPA3 ile bağlanma; sahte kartla sınandı. Gerçek kartta yalnız el sıkışma (`WifiTest(1)`) görüldü |
+| Wi-Fi: MediaTek MT7921 | Var (WPA2/WPA3); gerçek kartta internete bağlandı |
 | Realtek ağ, öteki Wi-Fi kartları | Yok |
 
 ## ThinkPad E16 Gen 1 (AMD, 21JT)
 
-Linux'tan okunan donanım listesine göre beklenen; henüz üzerinde açılmadı.
+Sistem bu bilgisayarda USB'den açıldı. "Çalışıyor" yazmayan satırlar donanım listesine göre beklenendir.
 
 | Parça | Beklenen |
 |---|---|
@@ -25,7 +25,8 @@ Linux'tan okunan donanım listesine göre beklenen; henüz üzerinde açılmadı
 | 1920x1200 ekran | 2 kat büyütme, kenarlarda siyah boşluk |
 | Micron NVMe SSD | Dokunulmaz |
 | Touchpad (Synaptics, I2C) | Çalışmaz; TrackPoint ya da USB fare kullan |
-| Kablolu ağ (Realtek 8168), Wi-Fi (MediaTek 7921) | Çalışmaz: bu bilgisayarda internet yok |
+| Wi-Fi (MediaTek 7921) | Çalışıyor: 26 Aralık 2026'da internete bağlandı |
+| Kablolu ağ (Realtek 8168) | Çalışmaz, sürücüsü yok |
 | Ses (AMD HD Audio) | Belirsiz |
 
 Açılış: F12 ile önyükleme menüsü, USB belleği seç. Secure Boot kapalı olmalı.
