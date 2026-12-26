@@ -20,6 +20,7 @@ mod global;
 mod gorev;
 mod hda;
 mod heap;
+mod ipucu;
 mod kbd;
 mod net;
 mod nvme;
@@ -147,30 +148,31 @@ fn quote(s: &str) -> String {
     alloc::format!("\"{s}\"")
 }
 
+const ALONE: [(&str, &str); 6] = [
+    ("exit", "exit"),
+    ("clear", "Clear;"),
+    ("help", "Help;"),
+    ("ayarlar", "Ayarlar;"),
+    ("shutdown", "ShutDown;"),
+    ("wifi", "Wifi;"),
+];
+const WITH_ARG: [(&str, &str); 10] = [
+    ("cd", "Cd"),
+    ("ls", "Ls"),
+    ("pwd", "Pwd"),
+    ("cat", "Type"),
+    ("mkdir", "NewDir"),
+    ("rm", "Rm"),
+    ("ed", "Ed"),
+    ("pvim", "Pvim"),
+    ("web", "Web"),
+    ("pkg", "Pkg"),
+];
+
 /// Kabuğa HolyP yerine yazılabilen kısa komutlar. Tek başına yazılan ilk altısında harf boyu
 /// önemsizdir. Ötekiler `cd Demo` biçimindedir: satırın kalanı olduğu gibi tek dosya adı ya da adrestir.
 /// `exit` pencereyi kapatır; programların içindeki `Exit` bundan etkilenmez.
 fn shell_word(src: &str) -> Option<String> {
-    const ALONE: [(&str, &str); 6] = [
-        ("exit", "exit"),
-        ("clear", "Clear;"),
-        ("help", "Help;"),
-        ("ayarlar", "Ayarlar;"),
-        ("shutdown", "ShutDown;"),
-        ("wifi", "Wifi;"),
-    ];
-    const WITH_ARG: [(&str, &str); 10] = [
-        ("cd", "Cd"),
-        ("ls", "Ls"),
-        ("pwd", "Pwd"),
-        ("cat", "Type"),
-        ("mkdir", "NewDir"),
-        ("rm", "Rm"),
-        ("ed", "Ed"),
-        ("pvim", "Pvim"),
-        ("web", "Web"),
-        ("pkg", "Pkg"),
-    ];
     let line = src.trim().trim_end_matches(';').trim_end();
     let word = line.strip_suffix("()").unwrap_or(line);
     if let Some((_, cmd)) = ALONE.iter().find(|(k, _)| word.eq_ignore_ascii_case(k)) {
@@ -197,7 +199,7 @@ pub fn shell(first: String) {
     let adam = eval(&mut s, "#include \"/Adam.HC\"");
     pencere::cur().con.muted = false;
     if let Err(e) = adam {
-        print_error(&e);
+        print_error(&e, &s, "");
         rescue();
     }
     if !first.is_empty() {
@@ -254,7 +256,7 @@ fn run(s: &mut holyp::ReplSession, src: &str) {
             con::print("$FG$\n");
         }
         Ok(_) => {}
-        Err(e) => print_error(&e),
+        Err(e) => print_error(&e, s, src),
     }
 }
 
@@ -290,10 +292,19 @@ fn eval(s: &mut holyp::ReplSession, src: &str) -> holyp::Result<String> {
     }
 }
 
-fn print_error(e: &holyp::Error) {
-    con::set_fg(4);
-    con::print_raw(&alloc::format!("{e}\n"));
-    con::reset_color();
+/// `satir`: kabuğa yazılan metin; dosyadan çalışan programda boş.
+fn print_error(e: &holyp::Error, s: &holyp::ReplSession, satir: &str) {
+    let i = ipucu::bul(s, satir, e);
+    if !matches!(i, Some(ipucu::Ipucu::Komut(_))) {
+        con::set_fg(4);
+        con::print_raw(&alloc::format!("{e}\n"));
+        con::reset_color();
+    }
+    if let Some(ipucu::Ipucu::Komut(m) | ipucu::Ipucu::Ek(m)) = i {
+        con::print("$FG,18$İpucu:$FG$ ");
+        con::print_raw(&m);
+        con::print("\n");
+    }
 }
 
 /// Editörün F5'i: dosya, kabuk komutları yüklü yeni bir oturumda çalışır. Kabuğun tanımlarını
@@ -304,12 +315,12 @@ fn run_file(path: &str) -> holyp::Result<()> {
     let adam = eval(&mut s, "#include \"/Adam.HC\";");
     pencere::cur().con.muted = false;
     if let Err(e) = adam {
-        print_error(&e);
+        print_error(&e, &s, "");
         rescue();
     }
     let r = eval(&mut s, &alloc::format!("#include {};", quote(path)));
     if let Err(e) = &r {
-        print_error(e);
+        print_error(e, &s, "");
     }
     net::istemci::kapat_pencerenin(pencere::cur().id, 0);
     r.map(|_| ())

@@ -2,6 +2,8 @@
 #![no_std]
 extern crate alloc;
 
+pub mod oneri;
+
 use alloc::collections::VecDeque;
 use alloc::string::String;
 use alloc::vec::Vec;

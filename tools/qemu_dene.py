@@ -284,8 +284,32 @@ def komutlar(vm):
     vm.case("Color hatalı", "Color(3,3);", "iki farklı renk")
     vm.case("Color", "Color(14,1);", no=["error"])
     vm.case("Help", "HelpText;", "Ctrl+Alt+K kısayollar")
+    ipucu(vm)
     vm.shot("5-tema")
     vm.case("Color geri", "Color(1,15);", no=["error"])
+
+
+def ipucu(vm):
+    """Yanlış yazılan satırda doğru komut, yakın ad ya da işlevin kullanımı."""
+    for satir, want in (("open Ayarlar.HC", "Şunu dene:  ed Ayarlar.HC"), ("vim /Home/k.txt", "Şunu dene:  pvim /Home/k.txt"),
+                        ("cd..", "Şunu dene:  cd .."), ("clera", "Şunu dene:  clear"), ("mkdri Yeni", "Şunu dene:  mkdir Yeni"),
+                        ("cp a b", 'Şunu dene:  Cp("a", "b");')):
+        vm.case(f"ipucu: {satir}", satir, "diye bir komut yok", want, no=["error"])
+    for satir, *want in (("GrPlot;", "error: too few", "Kullanım:  GrPlot(x, y,", "/Doc/Cizim.DD"), ('Cp("a");', "Kullanım:  Cp(U8 *src, U8 *dst)"),
+                         ("WinMax;", "Kullanım:  WinMax(tam)"), ("GrPolt(1,2,3);", "error: undefined", "demek istedin:  GrPlot(x, y,"),
+                         ("ver;", "demek istedin:  Ver;"), ("I64 q = Tikcs;", "demek istedin:  Ticks")):
+        vm.case(f"ipucu: {satir}", satir, *want)
+    # Yakını olmayan ad, sözdizimi hatası ve kendi değişkeni için ipucu uydurulmaz.
+    vm.case("ipucu yok: uzak ad", "zzqqxx;", "error: undefined", no=["İpucu"])
+    vm.case("ipucu yok: sözdizimi", "I64 2x;", "error", no=["İpucu"])
+    vm.case("kendi adı", 'I64 top = 5; top; "%d\\n", top;', "5\n", no=["İpucu", "error"])
+    vm.shot("5-ipucu")
+    belge = "".join(p.read_text() for p in sorted((ROOT / "disk/Doc").glob("*.DD")))
+    belge = re.sub(r"\$[A-Z]+[^$\n]*\$", "", belge)
+    eksik = [ad for ad, n in re.findall(r'^    "(\w+)", ([1-9]\d*), ', (ROOT / "kernel/src/api.rs").read_text(), re.M)
+             if not any(len(p.split(",")) == int(n) and all(re.fullmatch(r"\s*[^\W\d][\w ]*", a) for a in p.split(","))
+                        for p in re.findall(rf"\b{ad}\(([^)\n]*)\)", belge))]
+    vm.denetle("her çekirdek işlevinin imzası belgede", not eksik, str(eksik))
 
 
 def ses(vm):
@@ -2543,6 +2567,26 @@ def wifi(r):
             vm.case(f"parola dosyası kapalı: {ad_}", satir, no=["dogru", "Ev Ağı"])
         kapat(vm)
 
+    def kablo(vm):
+        """Kablolu kart Wi-Fi ile birlikte: kablo takılıyken o, çekilince kayıtlı Wi-Fi ağı kullanılır."""
+        sn = AgSunucu(pathlib.Path(tempfile.mkdtemp(dir=d)))
+        vm.case("yardımcı", WB + """
+I64 Icinde(U8 *h, U8 *n) { I64 i, j; for (i = 0; h[i]; i++) { j = 0; while (n[j] && h[i+j] == n[j]) j++; if (!n[j]) return 1; } return 0; }
+U0 Kart(U8 *ad) { I64 s = Ticks + 30000; while (Ticks < s && !(NetUp && Icinde(NetInfo, ad))) Sleep(50); NetRep; }""", no=["error"])
+        vm.case("kablolu kart", 'Kart("Adres   10.0.3.");', "Kart    e1000e", "Kablo   takılı", "Adres   10.0.3.15/24", t=45)
+        wbek(vm, "kablo takılıyken Wi-Fi", 'WifiConn("Ev Ağı","dogru parola");', "5 <Bağlandı> <Ev Ağı>")
+        vm.case("öncelik kabloda", "Sleep(1500); NetRep;", "Kart    e1000e", "Öteki   mt7921 (Wi-Fi): Bağlandı", "Adres   10.0.3.15/24")
+        # İlk kablosuz kalışta kayıtlı ağ kendiliğinden aranır.
+        vm.case("Wi-Fi kapatmak", "WifiOff; I64 t=Ticks+5000; while(WifiState&&Ticks<t) Sleep(20); Sleep(1500); NetRep;", "Kart    e1000e", "Öteki   mt7921 (Wi-Fi): Kapalı", "Adres   10.0.3.15/24", t=20)
+        for i in (1, 2):
+            vm("set_link", name="kablo", up=False)
+            vm.case(f"kablo çekildi {i}", 'Kart("Adres   10.0.2.");', "Kart    mt7921 (Wi-Fi)", "Öteki   e1000e: kablo takılı değil", "Adres   10.0.2.15/24", t=45)
+            vm.case(f"Wi-Fi'den indirme {i}", f'Wget("http://10.0.2.2:{sn.kapi}/latin5","/Home/w{i}.txt");', f"/Home/w{i}.txt: ", " bayt", t=30)
+            vm("set_link", name="kablo", up=True)
+            vm.case(f"kablo takıldı {i}", 'Kart("Adres   10.0.3.");', "Kart    e1000e", "Adres   10.0.3.15/24", t=45)
+            vm.case(f"kablodan indirme {i}", f'Wget("http://10.0.3.2:{sn.kapi}/latin5","/Home/k{i}.txt");', f"/Home/k{i}.txt: ", " bayt", t=30)
+        kapat(vm)
+
     def olu(vm):
         """Yanıt vermeyen kart: 6 GB bellekte DMA 4 GB altında kalır, bekleme sınırlıdır, sistem sürer."""
         for i in (1, 2):
@@ -2552,12 +2596,16 @@ def wifi(r):
 
     with tempfile.TemporaryDirectory(prefix="rt-wifi-") as d:
         tam, bos = pathlib.Path(d) / "tam.img", pathlib.Path(d) / "bos.img"
-        with concurrent.futures.ThreadPoolExecutor(6) as ex:
+        with concurrent.futures.ThreadPoolExecutor(7) as ex:
             list(ex.map(lambda f: f(), (lambda: imaj(tam), lambda: imaj(bos, ATHENA_FIRMWARE="/yok"))))
-            isler = [ex.submit(biri, "wifi-sahte", tam, sahte), ex.submit(biri, "wifi-dosyasiz", bos, dosyasiz),
-                     ex.submit(biri, "wifi-bagli", tam, bagli, *AGLI),
-                     ex.submit(biri, "wifi-wpa3", tam, wpa3, *AGLI), ex.submit(biri, "wifi-ayar", tam, wayar, *AGLI),
-                     ex.submit(biri, "wifi-olu", tam, olu, "-device", "edu", bellek="6G")]
+            alt = os.environ.get("ALT", "").split()  # yalnız adı verilenler, ör. GRUP=wifi ALT=wifi-kablo
+            isler = [ex.submit(biri, *a, **k) for a, k in (
+                (("wifi-sahte", tam, sahte), {}), (("wifi-dosyasiz", bos, dosyasiz), {}),
+                (("wifi-bagli", tam, bagli, *AGLI), {}), (("wifi-wpa3", tam, wpa3, *AGLI), {}),
+                (("wifi-ayar", tam, wayar, *AGLI), {}),
+                (("wifi-kablo", tam, kablo, *AGLI, "-netdev", "user,id=kab,net=10.0.3.0/24",
+                  "-device", "e1000e,netdev=kab,id=kablo,romfile="), {}),
+                (("wifi-olu", tam, olu, "-device", "edu"), {"bellek": "6G"})) if not alt or a[0] in alt]
             for alt in [i.result() for i in isler]:
                 r.fails += alt.fails
                 r.lines += alt.lines

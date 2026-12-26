@@ -7,7 +7,7 @@ Renkler: 0 siyah, 1 mavi, 2 yeşil, 3 camgöbeği, 4 kırmızı, 5 mor, 6 kahver
 $FG,18$Pencerede çizim$FG$
 Tam pencerede (0,0) ekranın köşesidir ve katmanın hepsi görünür. Küçük pencerede (0,0) çerçevenin içinden başlar. Yalnız katmanın sol üstünden sığan kadarı görünür. Tamamını görmek için pencereyi $FG,19$Ctrl+Alt+F$FG$ ile ya da programdan $FG,19$WinMax(1);$FG$ ile tam yap. $FG,19$WinW$FG$ ve $FG,19$WinH$FG$ görünen alanın enini ve boyunu verir.
 $HL,1$  "%d x %d nokta\n", WinW, WinH;$HL,0$
-Sabit boyda yazılan oyun başta $FG,19$WinArea(640, 480);$FG$ derse tam pencerede o boyda ve ortada çizilir, çevresi siyah kalır. Program bitince kalkar.
+Sabit boyda yazılan oyun başta $FG,19$WinArea(en, boy);$FG$ derse, ör. WinArea(640, 480);, tam pencerede o boyda ve ortada çizilir, çevresi siyah kalır. Program bitince kalkar.
 
 $FG,18$Çizim$FG$
 $FG,19$GrPlot(x, y, renk)$FG$ tek nokta. $FG,19$GrLine(x1, y1, x2, y2, renk)$FG$ çizgi.

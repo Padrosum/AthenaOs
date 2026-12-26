@@ -2,7 +2,7 @@
 """holyp kaynaklarını crates/holyp içine alır ve çekirdek yamalarını uygular.
 
 Kullanım: tools/holyp_yama.py ~/Projects/holyp
-lib.rs, include.rs ve host.rs bize aittir, bunlara dokunmaz.
+lib.rs, include.rs, host.rs ve yardim.rs bize aittir, bunlara dokunmaz.
 Yukarı akışta yamalanan bir yer değişmişse sessizce geçmez, durur.
 """
 import pathlib, re, shutil, sys
@@ -362,6 +362,7 @@ cut("repl", "                    let Some(src) =\n", "                    for it
                     };
                     let inc = crate::parse_source(&inc.src, &inc.key)?;
 ''')
+sub("repl", "    sticky: Vec<Item>,\n", "    pub(crate) sticky: Vec<Item>,\n")
 cut("repl", "pub fn run_repl(", "fn balanced(", "")
 sub("repl", "fn balanced(", "pub fn balanced(")
 sub("repl", "use std::io::{BufRead, Write};\n", "")

@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 pub struct ReplSession {
-    sticky: Vec<Item>,
+    pub(crate) sticky: Vec<Item>,
     vm: Vm,
     capture: bool,
     /// Son derlemenin tuttuğu bellek; saklanan tanımlar her satırda yeniden derlenir.

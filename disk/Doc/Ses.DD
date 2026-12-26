@@ -21,10 +21,10 @@ $HL,1$  Snd(440);
 
 $FG,18$Müzik$FG$
 $FG,19$Play(yazı)$FG$ notaları sıraya koyar ve hemen döner. Müzik arkada çalar.
-$HL,1$  Tempo(150);             // dakikada dörtlük sayısı, 20-600
+$HL,1$  Tempo(150);             // Tempo(hiz): dakikada dörtlük sayısı, 20-600
   Play("4qCDEFGAB5C");
   PlayWait;               // bitene kadar bekle$HL,0$
-$FG,19$PlayStop$FG$ müziği ve efektleri keser. $FG,19$Playing$FG$ müzik sürüyor mu diye sorar. $FG,19$Mute(1)$FG$ sesi kapatır, $FG,19$Mute(0)$FG$ açar.
+$FG,19$PlayStop$FG$ müziği ve efektleri keser. $FG,19$Playing$FG$ müzik sürüyor mu diye sorar. $FG,19$Mute(kapali)$FG$: 1 sesi kapatır, 0 açar.
 $HL,1$  Play("4wCCCC");
   "%d\n", Playing;        // 1: çalıyor
   PlayStop;

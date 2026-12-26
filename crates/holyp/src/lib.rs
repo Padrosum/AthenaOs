@@ -20,6 +20,7 @@ mod runtime;
 mod token;
 mod value;
 mod vm;
+pub mod yardim;
 
 use std::collections::HashSet;
 use std::prelude::*;

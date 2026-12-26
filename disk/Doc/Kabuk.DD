@@ -28,13 +28,13 @@ Her pencerenin kendi HolyP oturumu, yazısı, geçmişi ve çizimi vardır. Biri
 
 Fareyle: tıkladığın pencere öne gelir. Başlığından tutup taşırsın. Yan ve alt kenardan boyunu değiştirirsin. $FG,19$[X]$FG$ kapatır. Kaydedilmemiş editör kapanmadan önce sorar.
 
-$FG,19$Spawn(komut, ad)$FG$ yeni uçbirim açar, komutu orada çalıştırır ve pencerenin numarasını verir. İkisi de yazılmayabilir. (Bunu $FG,19$WinOpen$FG$ ile yapar.) $FG,19$TaskRep;$FG$ pencereleri listeler. $FG,19$Kill(no)$FG$ o numaralı pencereyi, $FG,19$WinClose;$FG$ programın kendi penceresini kapatır.
+$FG,19$Spawn(komut, ad)$FG$ yeni uçbirim açar, komutu orada çalıştırır ve pencerenin numarasını verir. İkisi de yazılmayabilir. (Bunu $FG,19$WinOpen(komut, ad)$FG$ ile yapar.) $FG,19$TaskRep;$FG$ pencereleri listeler. $FG,19$Kill(no)$FG$ o numaralı pencereyi, $FG,19$WinClose;$FG$ programın kendi penceresini kapatır.
 $HL,1$  I64 no = Spawn("\"Selam\\n\";", "Deneme");
   Sleep(1500);
   TaskRep;
   Kill(no);
   WinMax(1);$HL,0$
-$FG,19$WinTitle(ad)$FG$ kendi pencerenin başlığını değiştirir. $FG,19$WinMax(1)$FG$ tam pencere yapar, $FG,19$WinMax(0)$FG$ küçültür. $FG,19$WinW$FG$, $FG,19$WinH$FG$ çizilebilen alanı nokta olarak verir.
+$FG,19$WinTitle(ad)$FG$ kendi pencerenin başlığını değiştirir. $FG,19$WinMax(tam)$FG$: 1 tam pencere yapar, 0 küçültür. $FG,19$WinW$FG$, $FG,19$WinH$FG$ çizilebilen alanı nokta olarak verir.
 $HL,1$  WinTitle("Oyunum");
   WinMax(0);
   "%d x %d\n", WinW, WinH;
@@ -57,7 +57,7 @@ $HL,1$  Ayarlar;
   "Kalıcı disk: %d\n", HomeDsk;$HL,0$
 $FG,19$History;$FG$ yazdığın komutları listeler.
 $HL,1$  History;$HL,0$
-$FG,19$KbdUS(1);$FG$ ABD klavyesine, $FG,19$KbdUS(0);$FG$ Türkçe Q'ya geçer; saklanmaz, kalıcısı Ayarlar'dadır.
+$FG,19$KbdUS(abd)$FG$: 1 ABD klavyesine, 0 Türkçe Q'ya geçer; saklanmaz, kalıcısı Ayarlar'dadır.
 $HL,1$  KbdUS(1);
   KbdUS(0);$HL,0$
 $FG,19$Date;$FG$ tarihi ve saati yazar. $FG,19$Uptime;$FG$ açık kalma süresini. $FG,19$Ticks$FG$ açılıştan beri geçen milisaniyedir.

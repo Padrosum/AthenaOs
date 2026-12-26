@@ -62,7 +62,8 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 ### 0.8 Ağ ve tarayıcı
 - Ağ kartları: virtio-net, e1000 ve e1000e (QEMU ve virt-manager). TCP/IP, DHCP, DNS, HTTP, HTTPS.
 - Wi-Fi (MT7921): WPA2/WPA3 ile bağlanma ve Ayarlar > Wi-Fi yazıldı; ThinkPad E16 Gen 1'de internete bağlandı.
-  Kablolu Realtek 8168 ayrı iş.
+- Kablolu Realtek RTL8168g/8168h yazıldı; sahte kartla sınandı, gerçek kartta denenmedi.
+- Kablo ile Wi-Fi arasında kendiliğinden geçiş; QEMU'da sınandı.
 - Yazıldı: kart sürücüleri, TCP/IP, HTTP ve HTTPS, `Wget`; QEMU'da sınandı.
 - Yazıldı: HolyP tarayıcısı (bağlantı, geri, form, arama; JavaScript yok). QEMU'da Vikipedi ve DuckDuckGo ile sınandı.
 - HolyPKG: `pkg` ile paket arama, kurma, güncelleme, silme; QEMU'da sınandı. Program yetkileri ve paket imzası yok.
@@ -76,6 +77,9 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 - Sistemdeki bütün değişiklikler (yalnız `/Home` değil) USB'de kalır; yeni sürüm onları silmez, `FileReset` ilk hâline döndürür.
 - `pvim`: vim benzeri editör, HolyP ile.
 - **Bitti:** Gerçek bir bilgisayarda USB'den açılıp değiştirilen bir dosya yeniden açılışta duruyor.
+
+### Düzenleme turu
+- Yanlış yazılan komutta doğrusu, eksik parametrede işlevin kullanımı gösterilir (`Kullanım: GrPlot(x, y, renk)`).
 
 ### 1.0
 Yukarıdakiler sınanmış, Türkçe kullanım kılavuzu ve HolyP başlangıç dersi sistemin içinde.
