@@ -11,7 +11,7 @@ Aşağıdaki sürücüler QEMU'da sınandı, gerçek bilgisayar denemesi sürüy
 | Ağ: virtio-net, e1000, e1000e | Var |
 | Ses: PC hoparlörü, HD Audio | Var |
 | I2C dokunmatik yüzey | Yok |
-| Wi-Fi: MediaTek MT7921 | Deneme: firmware yükleme ve tarama (`WifiTest`); gerçek kartta denenmedi, ağa bağlanmaz |
+| Wi-Fi: MediaTek MT7921 | WPA2/WPA3 ile bağlanma; sahte kartla sınandı. Gerçek kartta yalnız el sıkışma (`WifiTest(1)`) görüldü |
 | Realtek ağ, öteki Wi-Fi kartları | Yok |
 
 ## ThinkPad E16 Gen 1 (AMD, 21JT)

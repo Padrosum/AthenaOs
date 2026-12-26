@@ -147,16 +147,17 @@ fn quote(s: &str) -> String {
     alloc::format!("\"{s}\"")
 }
 
-/// Kabuğa HolyP yerine yazılabilen kısa komutlar. Tek başına yazılan ilk beşinde harf boyu
+/// Kabuğa HolyP yerine yazılabilen kısa komutlar. Tek başına yazılan ilk altısında harf boyu
 /// önemsizdir. Ötekiler `cd Demo` biçimindedir: satırın kalanı olduğu gibi tek dosya adı ya da adrestir.
 /// `exit` pencereyi kapatır; programların içindeki `Exit` bundan etkilenmez.
 fn shell_word(src: &str) -> Option<String> {
-    const ALONE: [(&str, &str); 5] = [
+    const ALONE: [(&str, &str); 6] = [
         ("exit", "exit"),
         ("clear", "Clear;"),
         ("help", "Help;"),
         ("ayarlar", "Ayarlar;"),
         ("shutdown", "ShutDown;"),
+        ("wifi", "Wifi;"),
     ];
     const WITH_ARG: [(&str, &str); 9] = [
         ("cd", "Cd"),

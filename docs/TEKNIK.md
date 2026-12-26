@@ -105,19 +105,27 @@ PlayWait; PlayStop; Mute(1);
 
 ## Ağ
 
-### Wi-Fi (MT7921, deneme)
+### Wi-Fi (MT7921)
 
-`WifiTest(1);` kartla el sıkışır, `WifiTest(2);` firmware'i yükleyip MAC adresini okur, `WifiTest(3);`
-çevredeki ağları yalnız dinleyerek listeler. Her aşama kartı sıfırlayıp geri bırakır; sonuç ekrana ve
-`/Home/Wifi.txt` dosyasına yazılır (ağ adları ve MAC'in son yarısı yalnız ekranda kalır ya da hiç yazılmaz).
-Ağa bağlanma henüz yok.
+Kullanım `disk/Doc/Ag.DD`'de. Katmanlar:
 
-Sürücü `crates/mt76`dadır: [LeandrOS](https://github.com/forain/leandros)'tan alındı, o da Linux'un mt76
-sürücüsünden çevirmiş (BSD-3-Clause-Clear, `crates/mt76/LICENSE.mt76`); sınamaları ve
-`kernel/src/net/mt7921.rs`in uyarlandığı dosya GPL-3.0'dır. Firmware kapalıdır, depoda ve çekirdekte
-durmaz: `tools/kurulum.rb` onu Linux'taki linux-firmware paketinden belleğin EFI bölümüne kopyalar.
+| Yer | İş |
+|---|---|
+| `crates/mt76` | Kart: firmware, MCU komutları, tarama, istasyon (`sta.rs`) |
+| `crates/wifi80211` | 802.11: çerçeveler, WPA2/WPA3 el sıkışması, bağlanma sırası |
+| `kernel/src/net/mt7921.rs` | PCI, DMA belleği, `WifiTest` |
+| `kernel/src/net/wifi.rs` | Radyonun görevi, kayıtlı ağlar, ağ yığınının gördüğü kart |
 
-QEMU bu kartı taklit etmez. Sahte kartla sınamak için:
+İlk ikisi [LeandrOS](https://github.com/forain/leandros)'tan alındı (`aadc1e7`). `crates/mt76` Linux'un mt76 sürücüsünden
+çevrilmiştir (BSD-3-Clause-Clear, `crates/mt76/LICENSE.mt76`); `crates/wifi80211`, sınamalar ve `mt7921.rs`in
+uyarlandığı dosya GPL-3.0'dır. Firmware kapalıdır, depoda ve çekirdekte durmaz: `tools/kurulum.rb` onu
+Linux'taki linux-firmware paketinden belleğin EFI bölümüne kopyalar.
+
+Radyo yalnız istenince ya da kayıtlı bir ağ varsa açılır. Kart tek görevindir; ötekiler istek bırakır.
+Yok: Wi-Fi 6 hızları, 6 GHz, 160 MHz, bağlıyken tarama, güç tasarrufu, kablolu kartla birlikte çalışma.
+
+QEMU bu kartı taklit etmez. `wifi-sim` çekirdeğinde sahte kart, sahte bir erişim noktası üzerinden QEMU'nun
+virtio ağ kartına köprülenir (`wifi_sahte.rs`); şifreleme kartın işi olduğu için orada yapılmış sayılır:
 
 ```bash
 CARGO_TARGET_DIR=target/wifi-sim cargo cekirdek --features wifi-sim

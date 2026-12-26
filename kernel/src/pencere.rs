@@ -1093,6 +1093,8 @@ pub fn run() -> ! {
         }
         // Ağ görevleri bir vuruşluk dilim alır: arkada inen dosya oyunu yavaşlatmasın.
         let now = arch::ticks();
+        net::wifi::tur(now, next(now).min(now + 1));
+        let now = arch::ticks();
         let busy = net::istemci::tur(now, next(now).min(now + 1));
         let now = arch::ticks();
         let Some(w) = pick(now, last) else {

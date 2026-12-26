@@ -16,3 +16,7 @@ pub mod op;
 pub mod regs;
 /// Sahte kart ve hava: sınamalar ve çekirdeğin `wifi-sim` özelliği için; kullanılmazsa derlemeye girmez.
 pub mod sim;
+pub mod sta;
+
+// `sta.rs` bunları özgün adlarıyla arar.
+use wifi80211::{iwl_sae, wifi_crypto, wifi_frame, wifi_ht, wifi_sta};

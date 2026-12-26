@@ -4,6 +4,9 @@ pub mod istemci;
 pub mod mt7921;
 mod rastgele;
 mod virtio;
+pub mod wifi;
+#[cfg(feature = "wifi-sim")]
+mod wifi_sahte;
 pub mod yigin;
 
 use crate::arch;
@@ -32,6 +35,10 @@ pub trait Nic {
 
 /// Desteklenen ilk ağ kartını bulur ve başlatır; virtio önceliklidir.
 pub fn find() -> Option<Box<dyn Nic>> {
+    // Sahte Wi-Fi kartı virtio kartını kendisi kullanır.
+    if cfg!(feature = "wifi-sim") {
+        return None;
+    }
     let devs = pci::scan();
     virtio::find(&devs).or_else(|| e1000::find(&devs))
 }

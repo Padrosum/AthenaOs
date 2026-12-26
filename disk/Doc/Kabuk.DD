@@ -51,7 +51,7 @@ $HL,1$  Clear;
 $FG,19$Color(yazı, zemin)$FG$ iki farklı renk ister: 0-15 sabit renkler, 16-22 tema renkleri.
 $HL,1$  Color(14, 1);      // lacivert üstüne sarı
   Color(16, 17);     // temaya dön$HL,0$
-$FG,19$Ayarlar;$FG$ renk temasını, çözünürlüğü, klavyeyi ve sesi değiştiren pencereyi açar; üst çubuktaki $FG,19$Ayarlar$FG$ düğmesi de aynı işi görür. Seçimler /Home/Ayarlar.txt dosyasında saklanır. Programdan: $FG,19$CfgGet(ad)$FG$ okur, $FG,19$CfgSet(ad, değer)$FG$ değiştirir ve saklar. Adlar: "tema" (0 bordo, 1 gece bordosu, 2 TempleOS mavisi), "klavye" (0 Türkçe, 1 ABD), "ses" (0 kapalı, 1 açık), "cozunurluk" (0 klasik 640x480; ötekiler ekrana göre değişir). $FG,19$CfgOpen;$FG$ pencerenin kendisini açar. $FG,19$HomeDsk$FG$ kalıcı bir disk bağlıysa TRUE olur.
+$FG,19$Ayarlar;$FG$ renk temasını, çözünürlüğü, klavyeyi, sesi ve Wi-Fi'yi değiştiren pencereyi açar; üst çubuktaki $FG,19$Ayarlar$FG$ düğmesi de aynı işi görür. Seçimler /Home/Ayarlar.txt dosyasında saklanır. Programdan: $FG,19$CfgGet(ad)$FG$ okur, $FG,19$CfgSet(ad, değer)$FG$ değiştirir ve saklar. Adlar: "tema" (0 bordo, 1 gece bordosu, 2 TempleOS mavisi), "klavye" (0 Türkçe, 1 ABD), "ses" (0 kapalı, 1 açık), "cozunurluk" (0 klasik 640x480; ötekiler ekrana göre değişir). $FG,19$CfgOpen;$FG$ pencerenin kendisini açar. $FG,19$HomeDsk$FG$ kalıcı bir disk bağlıysa TRUE olur.
 $HL,1$  Ayarlar;
   "Tema: %d\n", CfgGet("tema");
   "Kalıcı disk: %d\n", HomeDsk;$HL,0$

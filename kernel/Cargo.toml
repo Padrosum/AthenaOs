@@ -26,6 +26,7 @@ hda-kodek = { path = "../crates/hda" }
 metin = { path = "../crates/metin" }
 usbbellek = { path = "../crates/usbbellek" }
 mt76 = { path = "../crates/mt76" }
+wifi80211 = { path = "../crates/wifi80211" }
 hid = { path = "../crates/hid" }
 uefi = "0.35"
 http = { path = "../crates/http" }

@@ -218,6 +218,19 @@ U0 Wget(U8 *url, U8 *file)
   HttpClose(h);
 }
 
+// Durumu ve bulunan ağları yazar; radyo kapalıysa açar ve aramayı bekler. Ctrl+Alt+C keser.
+U0 Wifi()
+{
+  I64 son = Ticks + 30000;
+  if ((!WifiState || WifiState == 2) && !WifiScan) {
+    "%s\n", WifiMsg;
+    return;
+  }
+  while ((WifiState == 1 || WifiState == 3 || WifiState == 2 && !WifiCnt) && Ticks < son) Sleep(50);
+  WifiRep;
+  "Bağlanmak: Ayarlar > Wi-Fi  ya da  WifiConn(\"ad\", \"parola\");\n";
+}
+
 U0 HelpText()
 {
   "$FG,18$Kısa komutlar$FG$  tırnaksız ve noktalı virgülsüz yazılır\n";
@@ -226,7 +239,7 @@ U0 HelpText()
   "  cat dosya    içeriğini göster   rm dosya  sil\n";
   "  ed dosya     editör             pvim dosya  vim benzeri editör\n";
   "  web adres    internet tarayıcısı\n";
-  "  help  ayarlar  clear  exit  shutdown\n\n";
+  "  help  ayarlar  wifi  clear  exit  shutdown\n\n";
   "$FG,18$HolyP$FG$  yazdığın öteki her satır derlenip çalışır\n";
   "  \"Merhaba %%d\\n\", 6*7;       #include \"Yilan.HC\"\n\n";
   "$FG,19$Dosya$FG$    Tree;  Find(\"*.HC\");  Write(d,yazı);  Append(d,yazı);  Cp(d,d2);\n";
@@ -238,7 +251,7 @@ U0 HelpText()
   "$FG,19$Çizim$FG$    GrPlot GrLine GrRect GrCircle GrPrint GrSprite GrFill GrScroll\n";
   "         GrPeek GrCls GrFlip\n";
   "$FG,19$Girdi$FG$    KeyGet KeyScan KeyDown KeyEvent MsX MsY MsBtn MsWheel\n";
-  "$FG,19$Ağ$FG$       Web(adres);  Wget(adres,dosya);  NetRep;\n\n";
+  "$FG,19$Ağ$FG$       Web(adres);  Wget(adres,dosya);  NetRep;  WifiConn(ad,parola);\n\n";
   "$FG,18$Tuşlar$FG$   Ctrl+Alt+T yeni pencere   Ctrl+Alt+X kapat   Ctrl+Alt+F tam pencere\n";
   "         Alt+Tab sonraki pencere   Ctrl+Alt+C programı kes   Ctrl+Alt+K kısayollar\n\n";
   "Ayrıntı ve dersler: $FG,18$help$FG$ yaz ya da üstteki Yardım düğmesine tıkla.\n";

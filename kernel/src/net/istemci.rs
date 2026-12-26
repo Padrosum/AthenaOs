@@ -97,7 +97,7 @@ pub fn ac(pencere: u32, url: &str, govde: String, tur: String) -> i64 {
     let post = (!govde.is_empty()).then_some((govde, tur));
     let r = Adres::coz(url).map_err(String::from).and_then(|a| {
         if !yigin::var() {
-            return Err("Ağ kartı yok".into());
+            return Err(yigin::kartsiz());
         }
         let yer = heap::HEAP.free() > gorev::STACK + (8 << 20);
         let is = Box::new(move || {

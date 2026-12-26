@@ -1,0 +1,7 @@
+[package]
+name = "wifi80211"
+description = "802.11 istasyon kuralları: çerçeveler, WPA2/WPA3 el sıkışması, HT/VHT"
+version.workspace = true
+edition = "2021"
+# LeandrOS'tan; orada yalnız GPL-3.0 metni var, "veya sonrası" yazmıyor.
+license = "GPL-3.0-only"

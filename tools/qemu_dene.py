@@ -2062,7 +2062,7 @@ def ayarlar(r):
             tus(vm, "down", "ret")
             time.sleep(0.2)
             vm.shot("y2-gece")
-            tikla(vm, 328 + 160, 16 + 12)
+            tikla(vm, 328 + 120, 16 + 12)
             time.sleep(0.2)
             vm.shot("y3-klavye")
             tikla(vm, 328 + 60, 16 + 78)  # ABD
@@ -2072,6 +2072,12 @@ def ayarlar(r):
             tus(vm, "right")
             time.sleep(0.2)
             vm.shot("y4-ses")
+            tus(vm, "right")
+            time.sleep(0.2)
+            vm.shot("y4b-wifi-yok")
+            tus(vm, "ret")  # kart yok: açılmaz, nedenini yazar
+            time.sleep(0.2)
+            vm.shot("y4c-wifi-yok")
             tus(vm, "right")
             time.sleep(0.2)
             vm.shot("y5-sistem")
@@ -2421,6 +2427,7 @@ def wifi(r):
     with makine(r, "wifi-yok") as vm:
         vm.case("kart yok", "WifiTest(1);", "MT7921 kartı bulunamadı", "Günlük: /Home/Wifi.txt")
         vm.case("olmayan aşama", "WifiTest(4);", "aşama 1, 2 ya da 3 olmalı")
+        vm.case("kartsız wifi", "wifi", "MT7921 kartı bulunamadı")
     efi = ROOT / "target/wifi-sim/x86_64-unknown-uefi/release/athenaos.efi"
     if not efi.exists():
         return r.say("ATLANDI sahte kart: CARGO_TARGET_DIR=target/wifi-sim cargo cekirdek --features wifi-sim")
@@ -2450,6 +2457,87 @@ def wifi(r):
     def dosyasiz(vm):
         vm.case("firmware yoksa söyler", "WifiTest(2);", "firmware dosyaları bellekte yok", "aşama 2 OLMADI")
 
+    def wbek(vm, ad, satir, *want, **kw):
+        # Radyo arkada çalışır; durum oturunca yazılır.
+        vm.case(ad, satir + ' Wb; "%d <%s> <%s>\\n", WifiState, WifiMsg, WifiName(-1);', *want, **{"t": 60, **kw})
+
+    AGLI = ("-netdev", "user,id=ag", "-device", "virtio-net-pci,netdev=ag,romfile=")
+    WB = "U0 Wb() { I64 s=Ticks+40000; Sleep(100); while((WifiState==1||WifiState==3||WifiState==4)&&Ticks<s) Sleep(20); }"
+
+    def bagli(vm):
+        """Kaydetme, parola, DHCP ve HTTP: sahte erişim noktasından QEMU'nun ağına."""
+        sn = AgSunucu(pathlib.Path(tempfile.mkdtemp(dir=d)))
+        u = f"http://10.0.2.2:{sn.kapi}"
+        vm.case("yardımcı", WB, no=["error"])
+        vm.case("wifi komutu", "wifi", "4 ağ bulundu", "Ev Ağı  (WPA2)", "Yeni WPA3  (WPA3)", "Kafe  (açık)", "Komşu $FG,4$", t=60)
+        wbek(vm, "yanlış parola", 'WifiConn("Ev Ağı","yanlis parola");', "2 <Parola yanlış olabilir", "<>")
+        wbek(vm, "kısa parola", 'WifiConn("Ev Ağı","kisa");', "2 <Parola en az 8")
+        wbek(vm, "olmayan ağ", 'WifiConn("Yok","dogru parola");', "2 <Ağ bulunamadı>")
+        wbek(vm, "açık ağa parola", 'WifiConn("Kafe","dogru parola");', "2 <Bu ağ şifresiz")
+        vm.case("bağlı değilken istek", f'Wget("{u}/5mb","/Home/b.bin");', "İndirilemedi: Wi-Fi bağlı değil", t=20)
+        wbek(vm, "WPA2", 'WifiConn("Ev Ağı","dogru parola");', "5 <Bağlandı> <Ev Ağı>")
+        vm.case("adres", 'I64 t=Ticks+12000; while(!NetUp&&Ticks<t) Sleep(20); NetRep;', "mt7921 (Wi-Fi)", "Wi-Fi   Bağlandı", "Adres   10.0.2.15/24", t=15)
+        vm.case("5 MB indirme", f'Wget("{u}/5mb","/Home/b.bin");', "/Home/b.bin: 5242880 bayt", t=60)
+        ms = re.findall(r"5242880 bayt, (\d+) ms", vm.out())
+        vm.say(f"ölçüm  5 MB {ms} ms (sahte kart)")
+        vm.case("bağlıyken WifiTest", "WifiTest(1);", "Wi-Fi açık")
+        vm.case("bağlıyken arama", '"%d <%s>\\n", WifiScan, WifiMsg;', "0 <Bağlıyken tarama yapılmaz")
+        # Nokta susar: sinyal kaybı, sonra kendiliğinden yeniden bağlanma.
+        vm("set_link", name="ag", up=False)
+        vm.case("sinyal kaybı", 't=Ticks+20000; while(WifiState==5&&Ticks<t) Sleep(20); "%d\\n", WifiState==5;', "0\n", t=30)
+        vm("set_link", name="ag", up=True)
+        vm.case("yeniden bağlandı", 't=Ticks+40000; while(WifiState!=5&&Ticks<t) Sleep(20); "%d <%s>\\n", WifiState, WifiName(-1);', "5 <Ev Ağı>", t=60)
+        kapat(vm)
+
+    def wpa3(vm):
+        """WPA3, kesme ve kapatma; günlük ve sahte kartın kendi denetimi."""
+        sn = AgSunucu(pathlib.Path(tempfile.mkdtemp(dir=d)))
+        u = f"http://10.0.2.2:{sn.kapi}"
+        vm.case("yardımcı", WB, no=["error"])
+        wbek(vm, "WPA3", 'I64 t; WifiConn("Yeni WPA3","dogru parola");', "5 <Bağlandı> <Yeni WPA3>")
+        vm.case("WPA3 adres", 't=Ticks+12000; Sleep(700); while(!NetUp&&Ticks<t) Sleep(20); NetRep;', "Adres   10.0.2.15/24", t=15)
+        vm.case("WPA3 üzerinden istek", f'Wget("{u}/latin5","/Home/l.txt");', "/Home/l.txt: ", " bayt", t=30)
+        wbek(vm, "WPA3 yanlış parola", 'WifiConn("Yeni WPA3","yanlis parola");', "2 <", no=["5 <"])
+        wbek(vm, "kesmek", "WifiConn(\"Ev Ağı\",\"dogru parola\"); Wb; WifiLeave; Sleep(300);", "2 <Bağlı değil>")
+        vm.case("günlükte ad ve parola yok", 'Type("/Home/WifiGunluk.txt");', "firmware çalışıyor", "Bağlandı", no=["Ev Ağı", "parola\n", "dogru", "YANLIŞ KULLANILDI"])
+        wbek(vm, "kapatmak", 'WifiOff; t=Ticks+5000; while(WifiState&&Ticks<t) Sleep(20);', "0 <Kapalı>")
+        vm.case("sahte kart doğru kullanıldı", 'Type("/Home/WifiGunluk.txt");', "sahte kart: hata yok", "kart geri bırakıldı: Ok", no=["YANLIŞ"])
+        vm.case("kapalıyken WifiTest", "WifiTest(1);", "aşama 1 TAMAM", t=20)
+        vm.case("unutmak", 'WifiForget("Yeni WPA3"); WifiForget("Ev Ağı"); Type("/Home/WifiAglar.txt");', no=["dogru"])
+
+    def wayar(vm):
+        """Ayarlar'dan: aç, ağı seç, parolayı yaz."""
+        vm.type("ayarlar\n")
+        time.sleep(1)
+        tus(vm, "right", "right", "right", "right")
+        time.sleep(0.3)
+        vm.shot("w1-kapali")
+        tus(vm, "left", "right", "right", "left")  # çıkıp iki yandan geri dönmek
+        time.sleep(0.3)
+        tus(vm, "ret")
+        time.sleep(4)
+        vm.shot("w2-liste")
+        tus(vm, "down", "ret")
+        vm.type("dogru pqrola")
+        tus(vm, *["backspace"] * 5)
+        vm.type("arola")
+        time.sleep(0.2)
+        vm.shot("w3-parola")
+        tus(vm, "tab")
+        time.sleep(0.2)
+        vm.shot("w4-gizli")
+        tus(vm, "ret")
+        time.sleep(3)
+        tus(vm, "right", "left")
+        time.sleep(0.3)
+        vm.shot("w5-bagli")
+        vm.denetle("sekmeye geri dönmek", "error" not in vm.out(), vm.out()[-400:])
+        tus(vm, "esc")
+        time.sleep(0.5)
+        vm.case("Ayarlar'dan bağlandı", '"%d <%s>\\n", WifiState, WifiName(-1);', "5 <Ev Ağı>")
+        vm.case("kaydedildi", 'Type("/Home/WifiAglar.txt");', "Ev Ağı\tdogru parola")
+        kapat(vm)
+
     def olu(vm):
         """Yanıt vermeyen kart: 6 GB bellekte DMA 4 GB altında kalır, bekleme sınırlıdır, sistem sürer."""
         for i in (1, 2):
@@ -2459,9 +2547,11 @@ def wifi(r):
 
     with tempfile.TemporaryDirectory(prefix="rt-wifi-") as d:
         tam, bos = pathlib.Path(d) / "tam.img", pathlib.Path(d) / "bos.img"
-        with concurrent.futures.ThreadPoolExecutor(3) as ex:
+        with concurrent.futures.ThreadPoolExecutor(6) as ex:
             list(ex.map(lambda f: f(), (lambda: imaj(tam), lambda: imaj(bos, ATHENA_FIRMWARE="/yok"))))
             isler = [ex.submit(biri, "wifi-sahte", tam, sahte), ex.submit(biri, "wifi-dosyasiz", bos, dosyasiz),
+                     ex.submit(biri, "wifi-bagli", tam, bagli, *AGLI),
+                     ex.submit(biri, "wifi-wpa3", tam, wpa3, *AGLI), ex.submit(biri, "wifi-ayar", tam, wayar, *AGLI),
                      ex.submit(biri, "wifi-olu", tam, olu, "-device", "edu", bellek="6G")]
             for alt in [i.result() for i in isler]:
                 r.fails += alt.fails

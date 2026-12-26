@@ -1,8 +1,9 @@
 //! MediaTek MT7921 Wi-Fi: PCI, bellek ve deneme komutu. Kartın kendi mantığı `crates/mt76`dadır.
 //!
-//! Şimdilik yalnız `WifiTest(1..3)`: her aşama kartı geri bırakır, ağ yığınına bağlanmaz.
+//! [`radyo`] kartı `wifi`nin görevine verir. `WifiTest(1..3)` ise bağlanmadan tek tek dener; her
+//! aşama kartı geri bırakır.
 //! LeandrOS'un `modules/mt7921/src/pci.rs` dosyasından uyarlandı (GPL-3.0).
-use super::{rd32, wait_ms, wr32};
+use super::{rd32, wait_ms, wifi, wr32};
 use crate::dma::{self, DmaBuf};
 use crate::global::Global;
 use crate::{arch, con, ekran, gorev, pci};
@@ -140,28 +141,41 @@ fn ac(devs: &[pci::Device], a: pci::Addr) -> Result<Bar, String> {
 
 // ------------------------------------------------------------------- Deneme
 
-/// Ekrana yazar, aynısını günlüğe ekler.
-struct Rapor(String);
+/// Ekrana yazar, aynısını günlüğe ekler. Radyo görevinin penceresi yoktur, o `wifi`nin günlüğüne yazar.
+enum Rapor {
+    Ekran(String),
+    Radyo,
+}
 
 impl Rapor {
     fn yaz(&mut self, s: &str) {
+        let Self::Ekran(g) = self else { return wifi::yaz(s) };
         con::print_raw(s);
         con::print_raw("\n");
-        self.0 += s;
-        self.0.push('\n');
+        *g += s;
+        g.push('\n');
     }
+}
+
+static SURUYOR: AtomicBool = AtomicBool::new(false);
+
+/// `WifiTest` sürüyor mu?
+pub fn denemede() -> bool {
+    SURUYOR.load(Relaxed)
 }
 
 /// 1: el sıkışma ve kart kimliği. 2: firmware yükleme ve MAC adresi. 3: yalnız dinleyen tarama.
 pub fn dene(asama: i64) -> Result<(), String> {
-    static SURUYOR: AtomicBool = AtomicBool::new(false);
     if !(1..=3).contains(&asama) {
         return Err("WifiTest: aşama 1, 2 ya da 3 olmalı".into());
+    }
+    if wifi::acik() {
+        return Err("WifiTest: Wi-Fi açık; önce WifiOff; yaz".into());
     }
     if SURUYOR.swap(true, Relaxed) {
         return Err("WifiTest: başka bir deneme sürüyor".into());
     }
-    let mut r = Rapor(String::new());
+    let mut r = Rapor::Ekran(String::new());
     r.yaz(&format!("WifiTest({asama}), AthenaOs {}", env!("CARGO_PKG_VERSION")));
     let sonuc = kartla(&mut r, asama);
     r.yaz(&match &sonuc {
@@ -169,11 +183,16 @@ pub fn dene(asama: i64) -> Result<(), String> {
         Err(e) => format!("SONUÇ: aşama {asama} OLMADI: {e}"),
     });
     SURUYOR.store(false, Relaxed);
-    match hstd::fs::write(GUNLUK, r.0.into_bytes()) {
+    let Rapor::Ekran(gunluk) = r else { return Ok(()) };
+    match hstd::fs::write(GUNLUK, gunluk.into_bytes()) {
         Ok(()) => con::print_raw(&format!("Günlük: {GUNLUK}\n")),
         Err(e) => con::print_raw(&format!("Günlük yazılamadı: {e}\n")),
     }
     Ok(())
+}
+
+pub fn var() -> bool {
+    cfg!(feature = "wifi-sim") || bul().is_some()
 }
 
 fn kartla(r: &mut Rapor, asama: i64) -> Result<(), String> {
@@ -183,10 +202,45 @@ fn kartla(r: &mut Rapor, asama: i64) -> Result<(), String> {
         #[cfg(not(feature = "wifi-sim"))]
         return Err("MT7921 kartı bulunamadı".into());
     };
+    let (mut dev, firmware) = kart_ac(r, &devs, d, asama)?;
+    let sonuc = asamalar(r, &mut dev, asama, firmware);
+    // Önce DMA kesilir, tampon belleği sonra geri verilir.
+    kapat();
+    d.addr.disable_bus_master();
+    drop(dev);
+    sonuc
+}
+
+/// Radyo görevinin gövdesi: kart geri bırakılana kadar dönmez.
+pub fn radyo() -> Result<(), String> {
+    let r = &mut Rapor::Radyo;
+    let Some((devs, d)) = bul() else {
+        #[cfg(feature = "wifi-sim")]
+        {
+            let fw = firmware(r, 2)?;
+            let mem = mt76::bus::SharedMem::new(0x1000_0000, 4 << 20);
+            let bus = super::wifi_sahte::kopru(fw, mem.clone())?;
+            return wifi::calis(Dev::new(bus, mem, Layout::small()), fw).1;
+        }
+        #[cfg(not(feature = "wifi-sim"))]
+        return Err("MT7921 kartı bulunamadı".into());
+    };
+    let (dev, fw) = kart_ac(r, &devs, d, 2)?;
+    let (dev, sonuc) = wifi::calis(dev, fw);
+    kapat();
+    d.addr.disable_bus_master();
+    drop(dev);
+    sonuc
+}
+
+type Kart = Dev<Bar, PagePool<AltBellek>>;
+
+/// Kartı ve istenen aşamanın dosyalarını hazırlar; 1. aşamada DMA kapalı kalır.
+fn kart_ac(r: &mut Rapor, devs: &[pci::Device], d: pci::Device, asama: i64) -> Result<(Kart, [&'static [u8]; 2]), String> {
     let a = d.addr;
     r.yaz(&format!("Kart {:04x}:{:04x}, {:02x}:{:02x}.{}", d.vendor, d.device, a.bus, a.dev, a.func));
     let firmware = firmware(r, asama)?;
-    let bar = ac(&devs, a)?;
+    let bar = ac(devs, a)?;
     r.yaz(&format!("BAR0 {:#x}", bar.0));
     let mut bellek = PagePool::new(AltBellek(BTreeMap::new()));
     if asama > 1 {
@@ -196,13 +250,17 @@ fn kartla(r: &mut Rapor, asama: i64) -> Result<(), String> {
         *KART.get() = Some(a);
         a.enable_mmio_dma();
     }
-    let mut dev = Dev::new(bar, bellek, Layout::default());
-    let sonuc = asamalar(r, &mut dev, asama, firmware);
-    // Önce DMA kesilir, tampon belleği sonra geri verilir.
-    kapat();
-    a.disable_bus_master();
-    drop(dev);
-    sonuc
+    Ok((Dev::new(bar, bellek, Layout::default()), firmware))
+}
+
+/// Yazmaçların o anki durumu: nerede takıldığını uzaktan anlamak için.
+pub fn dokum<B: Mmio, P: DmaPool>(d: &mut Dev<B, P>, yaz: &mut dyn FnMut(&str)) {
+    for (ad, y) in [("LPCTL", regs::CONN_ON_LPCTL), ("CHIPID", regs::HW_CHIPID), ("MISC", regs::CONN_ON_MISC),
+        ("WFSYS", regs::WFSYS_SW_RST_B_REG), ("INT_STA", regs::WFDMA0_HOST_INT_STA), ("MCU_CMD", regs::MCU_CMD)] {
+        let v = d.r.rr(y);
+        yaz(&format!("  {ad:8} {v:08x}"));
+    }
+    yaz(&format!("  {:?}, bilinmeyen adres {}, assert {}", d.stats, d.r.unsupported, d.fw_assert));
 }
 
 /// Sahte kart: aynı aşamalar, `crates/mt76/src/sim.rs`e karşı.
@@ -256,13 +314,7 @@ fn firmware(r: &mut Rapor, asama: i64) -> Result<[&'static [u8]; 2], String> {
 fn asamalar<B: Mmio, P: DmaPool>(r: &mut Rapor, d: &mut Dev<B, P>, asama: i64, fw: [&[u8]; 2]) -> Result<(), String> {
     let t0 = arch::ticks();
     let sonuc = yurut(r, d, asama, fw).map_err(|e| {
-        // Hatadan hemen sonraki durum: nerede takıldığını uzaktan anlamak için.
-        for (ad, y) in [("LPCTL", regs::CONN_ON_LPCTL), ("CHIPID", regs::HW_CHIPID), ("MISC", regs::CONN_ON_MISC),
-            ("WFSYS", regs::WFSYS_SW_RST_B_REG), ("INT_STA", regs::WFDMA0_HOST_INT_STA), ("MCU_CMD", regs::MCU_CMD)] {
-            let v = d.r.rr(y);
-            r.yaz(&format!("  {ad:8} {v:08x}"));
-        }
-        r.yaz(&format!("  {:?}, bilinmeyen adres {}, assert {}", d.stats, d.r.unsupported, d.fw_assert));
+        dokum(d, &mut |s| r.yaz(s));
         format!("{e:?}")
     });
     // Birinci aşama yalnız sahibi değiştirdi; ötekilerde kart sıfırlanır ki Linux yeniden kurabilsin.

@@ -1,6 +1,6 @@
 $TX+CX,"Ağ"$
 
-Kart varsa ağ açılıştan sonra arkada kendiliğinden kurulur (DHCP). Tanınan kartlar: virtio-net, e1000, e1000e. Kart yoksa buradaki işlevler hata vermez, durumu söyler.
+Kart varsa ağ açılıştan sonra arkada kendiliğinden kurulur (DHCP). Tanınan kartlar: virtio-net, e1000, e1000e ve MT7921 (Wi-Fi). Kart yoksa buradaki işlevler hata vermez, durumu söyler.
 
 $FG,18$Bakmak ve indirmek$FG$
 $FG,19$NetRep$FG$ kartı, adresi ve DNS sunucusunu yazar.
@@ -8,9 +8,30 @@ $HL,1$  NetRep;$HL,0$
 $FG,19$Wget(adres, dosya)$FG$ indirir. $FG,19$Ctrl+Alt+C$FG$ keser.
 $HL,1$  Wget("https://example.com/", "/Home/ornek.html");$HL,0$
 
-$FG,18$Wi-Fi (deneme)$FG$
-$FG,19$WifiTest(aşama)$FG$ MediaTek MT7921 kartını dener; ağa henüz bağlanmaz. Sırayla dene: 1 kartla el sıkışır, 2 firmware'i yükler, 3 çevredeki ağları listeler. Sonuç /Home/Wifi.txt dosyasına da yazılır, ağ adları yazılmaz.
-$HL,1$  WifiTest(1);$HL,0$
+$FG,18$Wi-Fi$FG$
+Kart: MediaTek MT7921. Kablolu kart varsa Wi-Fi açılmaz. WPA2 ve WPA3 kişisel ağlara ve açık ağlara bağlanır; kurumsal ağlar, WEP ve eski WPA desteklenmez.
+En kolayı: $BT,"Ayarlar",LM="Ayarlar;"$ penceresinin Wi-Fi sekmesi. Ağı seç, Enter, parolayı yaz, Enter. Bağlanılan ağ saklanır ve sistem açılınca kendiliğinden bağlanılır.
+$FG,19$wifi$FG$ kabukta durumu ve bulunan ağları yazar.
+$HL,1$  Wifi;$HL,0$
+Parolalar /Home/WifiAglar.txt dosyasında açık yazıyla durur. Bellek şifresizse onu eline alan okuyabilir; şifreli kurulum bunu önler. $FG,19$WifiConn$FG$ ile yazdığın parola History'de de görünür.
+
+  WifiOn, WifiOff       radyoyu açar, kapatır
+  WifiScan              arar; bağlıyken aranmaz
+  WifiConn(ad, parola)  bağlanır; parola "" ise kayıtlı olan
+  WifiLeave             bağlantıyı keser
+  WifiForget(ad)        kaydı siler
+  WifiState             0 kapalı, 1 açılıyor, 2 hazır,
+                        3 arıyor, 4 bağlanıyor, 5 bağlı
+  WifiMsg               son durum ya da hata
+  WifiCnt               bulunan ağ sayısı
+  WifiName(i)           adı; -1 bağlı olunan
+  WifiSig(i)            gücü, dBm; -1 bağlı olunan
+  WifiSec(i)            0 açık, 1 WPA2, 2 WPA3, 3 desteklenmez
+  WifiKnown(ad)         kayıtlı mı?
+  WifiRep               durumu ve ağları yazar
+
+Hiçbiri beklemez. İstek alınmadıysa FALSE döner, nedeni WifiMsg'dedir.
+Olmuyorsa: /Home/WifiGunluk.txt ne olduğunu adım adım yazar; içinde ağ adı ve parola yoktur. $FG,19$WifiTest(aşama)$FG$ kartı bağlanmadan dener: 1 kartla el sıkışır, 2 firmware'i yükler, 3 çevredeki ağları listeler. Sonuç /Home/Wifi.txt'dedir. Önce $FG,19$WifiOff;$FG$ gerekir.
 
 $FG,18$Hazır mı?$FG$
 $FG,19$NetUp$FG$: adres alındıysa 1. $FG,19$NetInfo$FG$: NetRep'in yazdığı metni döndürür.

@@ -8,7 +8,7 @@ use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use alloc::vec::Vec;
 use holyp::host::HostFn;
 use net::istemci::{self, Istek};
-use net::yigin;
+use net::{wifi, yigin};
 use holyp::{Error, Result, Value, Vm};
 use Value::{Bool, I64, Nil};
 
@@ -36,6 +36,8 @@ fn before_off() -> Result<()> {
     if pencere::unsaved() && !WARNED.swap(true, Relaxed) {
         return Err(Error::msg("Editörde kaydedilmemiş metin var; kaybolmasını göze alıyorsan komutu yinele"));
     }
+    // Erişim noktasına haber verilir, kart durur; son günlük de diske yetişir.
+    wifi::kapat_bekle(1500);
     disk::before_off()
 }
 
@@ -43,6 +45,10 @@ fn before_off() -> Result<()> {
 fn istek(a: &[Value]) -> Result<&'static mut Istek> {
     let id = int(a, 0);
     istemci::bul(id).ok_or_else(|| Error::msg(format!("Http: açık istek yok: {id}")))
+}
+
+fn ag_of(i: i64) -> Option<&'static wifi::Ag> {
+    usize::try_from(i).ok().and_then(|i| wifi::aglar().get(i))
 }
 
 macro_rules! host {
@@ -239,6 +245,31 @@ host! {
     };
     // Wi-Fi kartı denemesi (1-3); sonucu ekrana ve /Home/Wifi.txt'ye yazar.
     "WifiTest", 1, |_, a| net::mt7921::dene(int(a, 0)).map(|_| Nil).map_err(Error::msg);
+    // Wi-Fi. Hiçbiri beklemez; istek alınmadıysa FALSE döner, nedeni WifiMsg'dedir. Durum WifiState ve WifiMsg'den izlenir. Sözleşme: Doc/Ag.DD.
+    "WifiOn", 0, |_, _| Ok(Bool(wifi::soyleyen(wifi::ac())));
+    "WifiOff", 0, |_, _| { wifi::kapat(); Ok(Nil) };
+    "WifiScan", 0, |_, _| Ok(Bool(wifi::soyleyen(wifi::tara())));
+    "WifiConn", 2, |vm: &mut Vm, a: &[Value]| {
+        Ok(Bool(wifi::soyleyen(wifi::baglan(&text(vm, a, 0), &text(vm, a, 1)))))
+    };
+    "WifiLeave", 0, |_, _| { wifi::birak(); Ok(Nil) };
+    "WifiForget", 1, |vm: &mut Vm, a: &[Value]| Ok(Bool(wifi::soyleyen(wifi::unut(&text(vm, a, 0)))));
+    "WifiState", 0, |_, _| Ok(I64(wifi::durum() as i64));
+    "WifiMsg", 0, |vm: &mut Vm, _: &[Value]| vm.intern_str(wifi::mesaj());
+    "WifiCnt", 0, |_, _| Ok(I64(wifi::aglar().len() as i64));
+    // -1 bağlı olunan ağ; olmayan numara "".
+    "WifiName", 1, |vm: &mut Vm, a: &[Value]| {
+        let i = int(a, 0);
+        let ad = if i == -1 { wifi::bagli_ad() } else { ag_of(i).map_or("", |g| &g.ad) };
+        vm.intern_str(ad)
+    };
+    "WifiSig", 1, |_, a| {
+        let i = int(a, 0);
+        Ok(I64(if i == -1 { wifi::sinyal() } else { ag_of(i).map_or(0, |g| g.sinyal) } as i64))
+    };
+    "WifiSec", 1, |_, a| Ok(I64(ag_of(int(a, 0)).map_or(-1, |g| g.tur as i64)));
+    "WifiKnown", 1, |vm: &mut Vm, a: &[Value]| Ok(Bool(wifi::kayitli(&text(vm, a, 0))));
+    "WifiRep", 0, |_, _| { con::print_raw(&wifi::rapor()); Ok(Nil) };
     "HttpOpen", 3, |vm: &mut Vm, a: &[Value]| {
         Ok(I64(istemci::ac(cur().id, &text(vm, a, 0), text(vm, a, 1), text(vm, a, 2))))
     };

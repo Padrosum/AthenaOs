@@ -105,6 +105,9 @@ $FG,18$Ayarlar$FG$ $AN,"ayar"$
     $FG,19$Sol, Sağ$FG$                sekme değiştir
     $FG,19$Yukarı, Aşağı$FG$           satır seç
     $FG,19$Enter$FG$                   seçileni uygula
+    $FG,19$T$FG$                       Wi-Fi sekmesinde ağları yeniden ara
+    $FG,19$U$FG$                       Wi-Fi sekmesinde seçili ağı unut
+    $FG,19$Tab$FG$                     parola yazarken göster ya da gizle
     $FG,19$Esc$FG$                     kapat
 
 
