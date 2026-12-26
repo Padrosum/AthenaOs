@@ -1,117 +1,208 @@
 # AthenaOs
 
-**TempleOs-Like İşletim Sistemi.** Rust ile sıfırdan yazıldı. Açılınca karşına bir programlama ortamı
-çıkar: yazdığın her satır [HolyP](https://github.com/padrosum/holyp) ile derlenir ve hemen çalışır. Alihan
-(Padros) yazıyor.
+**TempleOs-Like İşletim Sistemi.** USB bellekten açılan, içinde programlama ortamı, internet, oyunlar ve
+Türkçe dersler olan küçük bir işletim sistemi. Alihan (Padros) Rust ile sıfırdan yazıyor.
+
+![Kabuk ve Ayarlar yan yana](docs/ekran/kabuk.png)
+
+Eski ev bilgisayarları gibi: açarsın ve hemen program yazmaya başlarsın. Kabuğa yazdığın her satır
+[HolyP](https://github.com/padrosum/holyp) ile derlenip o anda çalışır. HolyP, TempleOS'un dili HolyC'yi
+sürdürür. Sistemin tarayıcısı, `pvim` editörü ve oyunları da bu dille yazıldı; kodları sistemin içinde durur,
+açıp okuyabilir ve değiştirebilirsin.
+
+Linux ya da Windows'un yerini tutmaz, onların programlarını çalıştırmaz. Programlama öğrenmek, oyun yazmak
+ve bir bilgisayarın içini kurcalamak içindir.
 
 | | |
 |---|---|
-| ![Kısayollar sayfası](docs/ekran/kisayollar.png) | ![Tarayıcıda Vikipedi](docs/ekran/tarayici.png) |
-| ![pvim editörü](docs/ekran/pvim.png) | ![Şifreli bellekte parola ekranı](docs/ekran/parola.png) |
+| ![Satranç paketi](docs/ekran/satranc.png) | ![İstila paketi](docs/ekran/istila.png) |
+| ![Tarayıcıda Vikipedi](docs/ekran/tarayici.png) | ![pvim editörü](docs/ekran/pvim.png) |
 
-## Neler var
+**Bu sayfada:** [Neler yapabilirsin](#neler-yapabilirsin) · [QEMU'da dene](#qemuda-dene) ·
+[USB belleğe kur](#usb-belleğe-kur) · [Açınca ne yapmalı](#açınca-ne-yapmalı) · [Paketler](#paketler) ·
+[Güncelle ve yedekle](#güncelle-ve-yedekle) · [Sık sorulanlar](#sık-sorulanlar) ·
+[Geliştirme](#geliştirme)
 
-- **HolyP kabuğu:** TempleOS'un HolyC'sini sürdüren dil, çekirdeğin içinde.
-- **USB'den çalışır:** bilgisayarın diskine kurulmaz. Yaptığın her değişiklik bellekte kalır, istersen
-  hepsi parolayla şifrelenir.
-- **Pencereler:** aynı anda sekiz program; biri takılsa da ötekiler çalışır.
-- **İki editör:** F5 ile çalıştıran `ed` ve vim benzeri `pvim`.
-- **Bağlantılı notlar:** `pvim` ile yazdığın `.DD` sayfaları fareyle tıklanarak gezilir (`:bag`, `:bak`, `gf`).
-- **İnternet:** HTTPS ve HolyP ile yazılmış bir tarayıcı (JavaScript ve resim yok).
-- **Müzik ve oyun:** nota yazımıyla müzik, 640x480 çizim, örnek oyunlar.
-- **Türkçe:** Q klavye, kılavuz ve on HolyP dersi sistemin içinde.
+## Neler yapabilirsin
+
+- **Programlama öğren:** Hiç kod yazmamış biri için on kısa Türkçe ders var. Sonunda kendi oyununu yazmış
+  olursun.
+- **Oyun ve müzik yap:** Çizim, sprite, klavye, fare ve ses işlevleri hazır. Müzik nota harfleriyle yazılır.
+- **İnternete gir:** desteklenen bir ağ kartıyla bağlan, Vikipedi gibi sade sayfaları tarayıcıda oku.
+- **Paket kur:** Satranç, resim programı, oyunlar ve başkaları tek komutla iner.
+- **Not tut:** `pvim` ile birbirine bağlı, tıklanabilir sayfalar yaz.
+- **Aynı anda birkaç iş yap:** Sekiz programa kadar pencere açılır; biri takılsa da ötekiler çalışır.
+- **Cebinde taşı:** Sistem ve dosyaların bir USB bellekte durur, istersen dosyaların parolayla şifrelenir.
 
 ## QEMU'da dene
 
+Bilgisayarına bir şey kurmadan, Linux'ta bir pencerede açmak için
+[Rust](https://rustup.rs), QEMU, OVMF (edk2), mtools, dosfstools ve ses için PipeWire gerekir. Hazır indirilecek bir sürüm henüz
+yok, sistemi kaynaktan derlersin:
+
 ```bash
+git clone https://github.com/Padrosum/AthenaOs.git
+cd AthenaOs
 rustup target add x86_64-unknown-uefi
-tools/kalici.sh        # derler ve açar; değişiklikler kalici/home.img dosyasında kalır
+tools/kalici.sh
 ```
 
-QEMU, OVMF (edk2), mtools, dosfstools ve Ruby gerekir. Öteki yollar: `tools/virt-manager.sh` makineyi
-virt-manager'a ekler, `tools/iso.sh` ISO üretir.
+Son komut sistemi derler ve açar. Yaptığın değişiklikler `kalici/home.img` dosyasında saklanır. OVMF başka
+yerdeyse yolunu `OVMF=/yol/OVMF_CODE.fd tools/kalici.sh` ile ver.
+
+`tools/virt-manager.sh` makineyi virt-manager'a ekler, `tools/iso.sh` ISO dosyası üretir.
 
 ## USB belleğe kur
+
+**Gerekenler:** UEFI ile açılan 64 bit (x86-64) bir bilgisayar, boşaltabileceğin bir USB bellek ve kurulumu
+yapacağın bir Linux. Yukarıdaki araçlara ek olarak Ruby, şifreli kurulum için cryptsetup gerekir. Donanımının
+desteklenip desteklenmediğine [docs/DONANIM.md](docs/DONANIM.md) sayfasından bak.
+
+> **Seçtiğin bellekteki her şey silinir.** Araç yalnız USB ya da çıkarılabilir diskleri kabul eder;
+> bilgisayarın kendi diski listede "dokunulmayacak" diye görünür ve bunu aşan bir seçenek yoktur.
 
 ```bash
 ruby tools/kurulum.rb kur --kuru       # önizleme, hiçbir şeyi değiştirmez
 ruby tools/kurulum.rb kur --sifreli    # kurar: belleği sorar, onay ister, parola belirletir
 ```
 
-> **Seçtiğin bellekteki her şey silinir.** Araç yalnız USB ya da çıkarılabilir diskleri kabul eder;
-> bilgisayarın kendi diski listede "dokunulmayacak" diye görünür ve bunu aşan bir seçenek yoktur.
+Şifre istemiyorsan `--sifreli` yerine `--sifresiz` yaz. Aracı `sudo` ile başlatma, yönetici iznini gerektiğinde
+kendisi ister. QEMU'daki dosyalarını da taşımak için AthenaOs'u kapatıp `--veri kalici/home.img` ekle.
 
-Aracı `sudo` ile başlatma, yazacağı zaman kendisi sorar. QEMU'daki dosyalarını da taşımak için AthenaOs'u
-kapatıp `--veri kalici/home.img` ekle.
+**Açmak için:**
 
-**Açmak için:** belleği takılı bırak, bilgisayarı yeniden başlat, önyükleme menüsünden (ThinkPad'de F12)
-USB belleği seç. Secure Boot kapalı olmalı.
+1. BIOS ayarlarından Secure Boot'u kapat.
+2. Belleği takılı bırakıp bilgisayarı yeniden başlat.
+3. Önyükleme menüsünü aç (ThinkPad'de F12) ve USB belleği seç.
+4. Şifreli kurduysan parolanı yaz.
 
-**Bilgisayarın diski:** AthenaOs USB'den açıldığında dahili diskleri hiç aramaz, denetleyicilerini bile
-kurmaz.
+AthenaOs USB'den açıldığında bilgisayarın kendi disklerine hiç dokunmaz. Belleği çıkarıp yeniden başlatınca
+eski sistemin olduğu gibi gelir. Windows'ta BitLocker açıksa, Secure Boot'u kapatmadan önce kurtarma anahtarını
+yanına al: Windows sonraki açılışta onu sorabilir.
 
-### Şifreleme
+## Açınca ne yapmalı
 
-Dosyaların durduğu bölüm standart LUKS2'dir (AES-256-XTS, anahtar Argon2id ile). Parola her açılışta
-sorulur. Linux da aynı parolayla açar:
+| Yaz | Ne olur |
+|---|---|
+| `help` | Kılavuz ve dersler açılır |
+| `"Merhaba %d\n", 6 * 7;` | İlk programın: satır hemen çalışır |
+| `ls`, `cd Demo`, `cat Fib.HC` | Dosyalarda gezersin |
+| `#include "/Demo/Yilan.HC"` | Yılan oyunu açılır |
+| `ed Oyun.HC` | Editör; F5 kaydedip çalıştırır |
+| `pvim not.txt` | vim benzeri editör |
+| `ayarlar` | Tema, ekran, klavye, ses ve Wi-Fi |
+| `web tr.wikipedia.org` | Tarayıcı |
+| `shutdown` | Kaydeder ve kapatır |
 
-```bash
-sudo cryptsetup open /dev/sdX1 athena && sudo mount /dev/mapper/athena /mnt
+| Tuş | İş |
+|---|---|
+| Ctrl+Alt+K | Bütün kısayollar |
+| Ctrl+Alt+T | Yeni pencere |
+| Alt+Tab | Pencere değiştir |
+| Ctrl+Alt+F | Tam ekran, geri al |
+| Ctrl+Alt+C | Takılan programı kes |
+| Ctrl+Alt+X | Pencereyi kapat |
+
+**Wi-Fi:** `ayarlar` yazıp Wi-Fi sekmesinden ağını seç. Bağlandığın ağ hatırlanır. Şimdilik yalnız MediaTek
+MT7921 kartı desteklenir; kartın firmware'ini kurulum aracı Linux'undan belleğe kopyalar.
+
+## Paketler
+
+[HolyPKG](https://github.com/Padrosum/HolyPKG), AthenaOs'un paket deposudur. İnternete bağlıyken kabukta:
+
+```
+pkg ara            paketleri listeler
+pkg kur satranc    kurar
+pkg ac satranc     açar
+pkg guncelle       kurulu paketleri yeniler
+pkg sil satranc    kaldırır
 ```
 
-- Parolayı unutursan dosyalar geri gelmez, kurtarma yolu yoktur.
-- Şifrelenen dosyalarındır. Sistemin kendisi (EFI bölümü) açıktır: belleği eline geçiren biri onu
-  değiştirebilir. Bellek bir süre başkasında kaldıysa `guncelle` ile sistemi yeniden yaz.
-- Kurulum belleğin tamamını silerek doldurmaz; boş alanda, önceden orada duran dosyaların izi kalabilir.
+| Paket | Ne yapar |
+|---|---|
+| `satranc` | Bilgisayara karşı satranç, üç zorluk |
+| `istila` | Uzaylı gemilerini vur |
+| `bloklar` | Düşen blokları yerleştir |
+| `mayin` | Mayın tarlası |
+| `yasam` | Conway'in Yaşam Oyunu |
+| `ressam` | Fareyle 16 renkli resim |
+| `piyano` | Klavyeyle çalınan piyano |
+| `viki` | Vikipedi'de ara, özetini oku |
+| `saat` | Akrepli yelkovanlı saat |
+| `zar` | Zar atar |
 
-### Sonrası
+Paketleri Alihan inceleyip ekler. Yine de bir paket, açtığında dosyalarını okuyabilir ve internete
+bağlanabilir. Kendi programını eklemek için HolyPKG sayfasına bak.
+
+## Güncelle ve yedekle
+
+Belleği Linux'a tak ve AthenaOs klasöründe çalıştır:
 
 ```bash
-ruby tools/kurulum.rb guncelle                     # yeni sürüm; dosyaların kalır, parola istemez
+git pull
+ruby tools/kurulum.rb guncelle                     # yeni sürüm; dosyaların kalır
+```
+
+`guncelle` sözcüğünü unutma: komutsuz çalıştırırsan yeni kurulum başlar. Paketler için buna gerek yok, onları
+AthenaOs'un içinde `pkg guncelle` yeniler.
+
+`/dev/sdX` yerine kendi belleğini yaz; adını `ruby tools/kurulum.rb liste` gösterir:
+
+```bash
 ruby tools/kurulum.rb yedekle /dev/sdX yedek/      # dosyaları boş bir klasöre kopyalar
 ruby tools/kurulum.rb geri-yukle /dev/sdX yedek/   # geri koyar
 ruby tools/kurulum.rb denetle /dev/sdX             # belleği ve sistemi denetler
 ruby tools/kurulum.rb dene /dev/sdX                # QEMU'da açar, belleğe yazmaz
 ```
 
-Bütün seçenekler: `ruby tools/kurulum.rb yardim`. Hangi donanımın çalıştığı:
-[docs/DONANIM.md](docs/DONANIM.md).
+## Sık sorulanlar
 
-## İlk adımlar
+**Bilgisayarımdaki Windows ya da Linux'a zarar verir mi?**
+USB'den açıldığında dahili disklerin denetleyicilerini bile kurmaz, onlara yazamaz.
 
-| Yaz | Ne olur |
-|---|---|
-| `help` | Kılavuz ve dersler açılır |
-| `ls`, `cd Demo`, `cat Fib.HC` | Dosyalarda gezersin |
-| `pvim not.txt` | vim benzeri editör |
-| `web tr.wikipedia.org` | Tarayıcı |
-| `"Merhaba %d\n", 6 * 7;` | HolyP: her satır hemen çalışır |
-| `ayarlar` | Tema, klavye, ses |
-| `shutdown` | Kaydeder ve kapatır |
+**Hangi bilgisayarlarda çalışıyor?**
+Şimdiye dek tek bir gerçek bilgisayarda, ThinkPad E16 Gen 1'de (AMD) açıldı ve Wi-Fi ile internete bağlandı.
+Klavye ve fare için PS/2 ve USB sürücüleri var; dizüstülerin I2C dokunmatik yüzeyi çalışmaz, USB fare
+gerekebilir. Ayrıntı: [docs/DONANIM.md](docs/DONANIM.md).
 
-Bütün tuşlar üst çubuktaki **Kısayollar**'da ya da **Ctrl+Alt+K**'da. Bozduğun bir sistem dosyasını
-`FileReset("/Adam.HC");` ilk hâline döndürür.
+**Bir sistem dosyasını bozdum, ne yapayım?**
+`FileReset("/Adam.HC");` o dosyayı ilk hâline döndürür. Kendi dosyaların durur.
 
-## Bilmen gerekenler
+**YouTube açılır mı?**
+Hayır. Tarayıcı JavaScript çalıştırmaz, resim ve video göstermez.
 
-- Yalnız UEFI bilgisayarlarda açılır.
-- Sistem ve sürücüler şimdiye dek yalnız QEMU'da denendi.
-- Bellek koruması yoktur (TempleOS gibi).
-- HTTPS sertifikaları denetlenir ama şifreleme kitaplıklarının bir bölümü bağımsız denetimden geçmedi;
-  bankacılık ya da önemli parolalar için kullanma.
+**Parolalarım güvende mi?**
+Bankacılık ya da önemli parolalar için kullanma. HTTPS sertifikaları denetlenir, ama şifreleme
+kitaplıklarının bir bölümü bağımsız denetimden geçmedi. Programlar da birbirinden yalıtılmaz.
 
-Ayrıntılar, sınırların tamamı ve kodun yapısı: [docs/TEKNIK.md](docs/TEKNIK.md). Sıradaki işler:
-[ROADMAP.md](ROADMAP.md).
+**Şifreli bellek neyi korur?**
+Dosyalarını. Bölüm standart LUKS2'dir (AES-256-XTS, Argon2id), Linux da aynı parolayla açar:
+
+```bash
+sudo cryptsetup open /dev/sdX1 athena && sudo mount /dev/mapper/athena /mnt
+```
+
+- Parolayı unutursan dosyalar geri gelmez, kurtarma yolu yoktur.
+- Sistemin kendisi (EFI bölümü) şifresizdir, belleği eline geçiren biri onu değiştirebilir. Bellek bir süre
+  başkasında kaldıysa `guncelle` ile sistemi yeniden yaz.
+- Kurulum belleğin tamamını silerek doldurmaz; boş alanda eski dosyaların izi kalabilir.
 
 ## Geliştirme
 
 ```bash
 cargo cekirdek                         # çekirdeği derler
-cargo test                             # kasaların sınamaları
+cargo test                             # birim sınamaları
 tools/qemu_dene.py                     # QEMU'da açar, klavyeden yazar, çıktıyı denetler
 GRUP=kurulum,web tools/qemu_dene.py    # yalnız bu gruplar
 ruby tools/kurulum_test.rb             # kurulum aracı; gerçek aygıta dokunmaz
 ```
+
+- [docs/TEKNIK.md](docs/TEKNIK.md): sistemin yapısı ve sınırların tamamı
+- [docs/DONANIM.md](docs/DONANIM.md): desteklenen donanım
+- [ROADMAP.md](ROADMAP.md): bitenler ve sıradakiler
+
+Hata bulursan [bildir](https://github.com/Padrosum/AthenaOs/issues): ne yazdığını, ne olduğunu ve
+bilgisayarının modelini ekle.
 
 ## Lisans
 
