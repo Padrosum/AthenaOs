@@ -2,7 +2,7 @@ import { defineConfig } from "astro/config";
 import react from "@astrojs/react";
 
 export default defineConfig({
-  site: "https://padrosum.github.io",
+  site: "https://padrosum.uk",
   base: "/AthenaOs",
   trailingSlash: "always",
   integrations: [react()],
