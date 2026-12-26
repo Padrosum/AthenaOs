@@ -1,6 +1,7 @@
 # Donanım
 
-Aşağıdaki sürücüler QEMU'da sınandı, gerçek bilgisayar denemesi sürüyor.
+Aşağıdaki sürücüler QEMU'da sınandı. Gerçek donanımda yalnız bir bilgisayarda, ThinkPad E16 Gen 1'de denendi.
+Başka bir bilgisayarda denersen sonucu [bildir](https://github.com/Padrosum/AthenaOs/issues).
 
 | Parça | Durum |
 |---|---|
@@ -12,22 +13,22 @@ Aşağıdaki sürücüler QEMU'da sınandı, gerçek bilgisayar denemesi sürüy
 | Ses: PC hoparlörü, HD Audio | Var |
 | I2C dokunmatik yüzey | Yok |
 | Wi-Fi: MediaTek MT7921 | Var (WPA2/WPA3); gerçek kartta internete bağlandı |
-| Ağ: Realtek RTL8168g/8168h | Yazıldı; yalnız sahte kartla sınandı |
+| Ağ: Realtek RTL8168g/8168h | Var; ThinkPad E16 Gen 1'de denendi |
 | Öteki Realtek ağ ve Wi-Fi kartları | Yok |
 
 ## ThinkPad E16 Gen 1 (AMD, 21JT)
 
-Sistem bu bilgisayarda USB'den açıldı. "Çalışıyor" yazmayan satırlar donanım listesine göre beklenendir.
+Sistem bu bilgisayarda USB'den açıldı ve özellikleri denendi (26 Aralık 2026).
 
-| Parça | Beklenen |
+| Parça | Durum |
 |---|---|
-| Klavye, TrackPoint | Çalışmalı (PS/2) |
-| USB bellek, USB alıcılı klavye ve fare | Çalışmalı (AMD xHCI) |
+| Klavye, TrackPoint | Çalışıyor (PS/2) |
+| USB bellek, USB alıcılı klavye ve fare | Çalışıyor (AMD xHCI) |
 | 1920x1200 ekran | 2 kat büyütme, kenarlarda siyah boşluk |
 | Micron NVMe SSD | Dokunulmaz |
 | Touchpad (Synaptics, I2C) | Çalışmaz; TrackPoint ya da USB fare kullan |
 | Wi-Fi (MediaTek 7921) | Çalışıyor: 26 Aralık 2026'da internete bağlandı |
-| Kablolu ağ (Realtek 8168h) | Sürücüsü yazıldı, gerçek kartta denenmedi |
-| Ses (AMD HD Audio) | Belirsiz |
+| Kablolu ağ (Realtek 8168h) | Denendi |
+| Ses (AMD HD Audio) | Denendi |
 
 Açılış: F12 ile önyükleme menüsü, USB belleği seç. Secure Boot kapalı olmalı.

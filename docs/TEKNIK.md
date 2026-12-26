@@ -223,13 +223,13 @@ Yeni holyp sürümü: `tools/holyp_yama.py ~/Projects/holyp`.
 - Yalnız UEFI. Ekran en az 640x480 ve 32 bit doğrusal olmalı; görüntü büyütülüp ortalanır. Panelin
   kipi açılışta seçilir, sonra değişmez; Ayarlar'daki çözünürlük, o kipin içindeki çalışma alanıdır. Farklı çözünürlükler yalnız QEMU'da denendi.
 - Belleğin sekizde biri sisteme ayrılır. Bundan fazlasını isteyen program `OutMem` hatası alır.
-- SATA, NVMe ve USB bellek sürücüleri yalnız QEMU'da denendi. 4096 bayt sektörlü SATA diskler atlanır,
+- SATA ve NVMe sürücüleri yalnız QEMU'da denendi; USB bellek ThinkPad E16'da da çalışıyor. 4096 bayt sektörlü SATA diskler atlanır,
   4096 bayt bloklu NVMe ve USB'de hizasız yazma reddedilir. USB bellek yalnız açılışta aranır; açıkken
   çıkarılırsa dosyalar yazılamaz, yeniden başlatmak gerekir.
 - Dosya sistemi yalnız FAT32'dir.
 - Şifreli bölümde yalnız `aes-xts-plain64` (512 bit anahtar, 512 bayt sektör) açılır. XTS içeriği gizler ama
   değiştirildiğini fark ettirmez. EFI bölümü şifresizdir. Anahtar, sistem açıkken bellekte durur.
-- Klavye ve fare PS/2 ya da USB'dir (xHCI, hub arkası dahil). USB yalnız QEMU'da denendi; yalnız EHCI/OHCI/UHCI
+- Klavye ve fare PS/2 ya da USB'dir (xHCI, hub arkası dahil). Yalnız EHCI/OHCI/UHCI
   denetleyicisi olan eski bilgisayarlarda USB klavye çalışmaz.
 - Aynı anda tek nota çıkar. Ses HD Audio kartından, o yoksa PC hoparlöründen gelir.
 - HTTPS'e para ya da parola emanet etme. rustls 2020'de bağımsız denetimden geçti, RustCrypto'nun yalnız
@@ -239,7 +239,7 @@ Yeni holyp sürümü: `tools/holyp_yama.py ~/Projects/holyp`.
   yükseltilir.
 - Sertifika tarihi bilgisayarın saatine göre denetlenir ve saat UTC sayılır; yerel saatli makinede saat
   farkı kadar kayar. İşlemcide RDRAND yoksa HTTPS açılmaz.
-- Ağ kartları yalnız QEMU'da denendi. IPv6, HTTP/2, çerez, vekil sunucu ve Türkçe harfli alan adı yoktur.
+- Gerçek donanımda yalnız ThinkPad E16'nın kartları (RTL8168h, MT7921) denendi. IPv6, HTTP/2, çerez, vekil sunucu ve Türkçe harfli alan adı yoktur.
 - Tek işlemci çekirdeği; görevler iş birliklidir, büyük bir dosya derlenirken ötekiler bekler. HolyP bayt koduyla çalışır, JIT yoktur; satır içi assembly yoktur.
 - Bellek koruması yoktur (TempleOS gibi), ama HolyP işaretçileri VM içinde denetlenir.
 - QEMU 11 + OVMF, ATA/SATA diskte çekirdeğe gelmeden takılabiliyor; betikler bu yüzden virtio kullanır.

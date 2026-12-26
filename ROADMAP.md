@@ -52,17 +52,17 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 
 ### 0.7 Gerçek bilgisayar
 - USB klavye ve fare (xHCI + HID) yazıldı, QEMU'da hub ve tak-çıkar ile sınandı.
-- HD Audio yazıldı, QEMU'da sınandı; gerçek ses kartında denenmedi.
+- HD Audio yazıldı, QEMU'da sınandı; ThinkPad E16 Gen 1'de denendi.
 - Farklı ekran kipleri yazıldı, QEMU'da 1366x768'den 3840x2160'a kadar sınandı.
 - Çözünürlük seçimi (Ayarlar > Ekran): klasik 640x480 ya da ekranı dolduran alanlar; QEMU'da sınandı.
 - Fare tekerleği (PS/2 ve USB): kabuk, editör, belgeler, `pvim`, tarayıcı; QEMU'da sınandı.
 - Gerçek diskler: AHCI, NVMe ve USB bellek yazıldı, QEMU'da sınandı.
-- **Bitti:** ISO USB bellekten en az iki farklı bilgisayarda açılıyor, yazılıyor ve kapanıyor.
+- **Bitti:** ISO USB bellekten en az iki farklı bilgisayarda açılıyor, yazılıyor ve kapanıyor. (İkinci bilgisayar için kullanıcı bildirimi bekleniyor.)
 
 ### 0.8 Ağ ve tarayıcı
 - Ağ kartları: virtio-net, e1000 ve e1000e (QEMU ve virt-manager). TCP/IP, DHCP, DNS, HTTP, HTTPS.
 - Wi-Fi (MT7921): WPA2/WPA3 ile bağlanma ve Ayarlar > Wi-Fi yazıldı; ThinkPad E16 Gen 1'de internete bağlandı.
-- Kablolu Realtek RTL8168g/8168h yazıldı; sahte kartla sınandı, gerçek kartta denenmedi.
+- Kablolu Realtek RTL8168g/8168h yazıldı; ThinkPad E16 Gen 1'de denendi.
 - Kablo ile Wi-Fi arasında kendiliğinden geçiş; QEMU'da sınandı.
 - Yazıldı: kart sürücüleri, TCP/IP, HTTP ve HTTPS, `Wget`; QEMU'da sınandı.
 - Yazıldı: HolyP tarayıcısı (bağlantı, geri, form, arama; JavaScript yok). QEMU'da Vikipedi ve DuckDuckGo ile sınandı.
@@ -70,7 +70,7 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 - **Bitti:** virt-manager'daki makinede Vikipedi'de bir sayfa açılıp bağlantısına tıklanabiliyor.
 
 ### 0.9 USB'den çalışan sistem
-Üçü de yazıldı ve QEMU'da sınandı; gerçek bilgisayar denemesi bekliyor.
+Yazıldı, QEMU'da sınandı, ThinkPad E16 Gen 1'de denendi. İlk indirilebilir sürüm: 0.9.0 (ISO ve USB imajı, `tools/surum.sh`).
 - `tools/kurulum.rb` USB belleğe kurar, günceller, yedekler.
 - Bellekteki dosyalar istenirse LUKS2 ile şifrelenir; açılışta parola sorulur.
 - USB'den açılınca dahili disklere dokunulmaz.

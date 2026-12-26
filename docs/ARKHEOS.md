@@ -1,6 +1,6 @@
 # Arkheos
 
-> 26 Aralık 2026'da yazıldı, QEMU'da sınandı; gerçek bilgisayarda denenmedi. İşlevlerin tam listesi ve dersler
+> 26 Aralık 2026'da yazıldı, QEMU'da ve gerçek bilgisayarda (ThinkPad E16 Gen 1) denendi. İşlevlerin tam listesi ve dersler
 > sistemin içindedir: `help` > Arkheos (`disk/Doc/Arkheos.DD`).
 
 Arkheos, AthenaOs'un betik dilidir: Linux'ta Bash ne işe yararsa burada o işe yarar. Dosyaları toplu taşımak,
@@ -129,5 +129,5 @@ bellek başvuru sayımıyla temizlenir. Değerler kopya anlamlı olduğundan dö
    internet. Sınaması: `GRUP=arkheos,arkheos2,arkheos3 tools/qemu_dene.py`.
 3. **Öğretici ve paket** (bitti): sekiz ders, başvuru sayfası, `/Demo/Arkheos` araçları; her örnek QEMU'da çalışır
    (`GRUP=ders`). Dahili araçlar `/Arac` klasöründedir (`gorev`, `yedek`); oradaki her betik kabukta adıyla çalışır. HolyPKG `.motorice` kabul eder; örnek paketler `gunluk` ve `sayac`.
-4. **Kullanım** (sırada): gerçek bilgisayarda deneme ve eksiklerin araçlar yazıldıkça eklenmesi. Aday işler:
+4. **Kullanım** (sırada): eksiklerin araçlar yazıldıkça eklenmesi. Aday işler:
    Sekme ile işlev adı tamamlama, açılışta kendiliğinden çalışan betik.

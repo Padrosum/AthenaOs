@@ -337,9 +337,9 @@ def ses(vm):
     vm.say(f"{'tamam ' if ok else 'HATA  '} hoparlör kaydı {got if not ok else ''}")
 
 
-def linux(*cmd, girdi=None):
+def linux(*cmd, girdi=None, cwd=None):
     """Linux tarafı araçları; uzun Türkçe adlar için mtools UTF-8 yerel ayar ister."""
-    return subprocess.run(cmd, input=girdi, capture_output=True, encoding="utf-8", errors="replace",
+    return subprocess.run(cmd, input=girdi, cwd=cwd, capture_output=True, encoding="utf-8", errors="replace",
                           env={**os.environ, "LC_ALL": "C.UTF-8"}, timeout=60)
 
 
@@ -2951,6 +2951,46 @@ def arkheos3(r):
             kapat(vm)
 
 
+def surum(r):
+    """Yayımlanacak dosyalar (SURUM=klasör): ISO CD ve USB'den, USB imajı USB'den açılır; imajda dosyalar kalır."""
+    k = pathlib.Path(os.environ["SURUM"]).resolve()
+    c = linux("sha256sum", "-c", "SHA256SUMS", cwd=k)
+    r.denetle("SHA256SUMS", c.returncode == 0, c.stdout + c.stderr)
+    cd = next(k.glob("*.iso"))
+    no = cd.stem.split("-")[1]
+
+    def usb(dosya):
+        return ["-device", "qemu-xhci,id=x", "-drive", f"if=none,id=s,format=raw,file={dosya}", "-device", "usb-storage,drive=s,bus=x.0,bootindex=0"]
+    with tempfile.TemporaryDirectory(prefix="rt-surum-") as d:
+        d = pathlib.Path(d)
+        # Gerçek bellek imajdan büyüktür; sonundaki boşluk açılışı bozmamalı.
+        for kaynak, ad in ((cd, "iso.img"), (None, "usb.img")):
+            with (d / ad).open("wb") as f:
+                subprocess.run(["cat", kaynak] if kaynak else ["xz", "-dc", next(k.glob("*.img.xz"))], stdout=f, check=True)
+                f.truncate(1 << 30)
+        cdrom = ["-device", "virtio-scsi-pci", "-drive", f"if=none,id=cd,media=cdrom,readonly=on,file={cd}", "-device", "scsi-cd,drive=cd"]
+        for ad, ek in (("iso-cd", cdrom), ("iso-usb", usb(d / "iso.img"))):
+            with makine(r, ad, ek=ek, esp=False, dene=5) as vm:
+                vm.case("sürüm", "Ver;", f"AthenaOs {no}")
+                vm.case("geçici", "DskInfo;", no=["Kalıcı disk: ATHENAOS"])
+                vm.case("araç", "gorev", "Yapılacak iş yok")
+                kapat(vm)
+        for i in range(2):
+            with makine(r, f"usb-{i + 1}", ek=usb(d / "usb.img"), esp=False, dene=5) as vm:
+                vm.case("sürüm", "Ver;", f"AthenaOs {no}")
+                vm.case("kalıcı", "DskInfo;", "Kalıcı disk: ATHENAOS")
+                if i:
+                    vm.case("görev duruyor", "gorev", "1. deneme işi")
+                else:
+                    vm.case("boş geliyor", "ls /Home", no=["Gorev.txt"])
+                    vm.shot("surum-usb")
+                    vm.case("görev", "gorev ekle deneme işi", "1. deneme işi")
+                kapat(vm)
+        # Yazılmış belleği kurulum aracı tanımalı: sonraki sürüm `guncelle` ile gelir.
+        c = linux("ruby", str(ROOT / "tools/kurulum.rb"), "denetle", str(d / "usb.img"))
+        r.denetle("kurulum aracı imajı tanıyor", c.returncode == 0, c.stdout + c.stderr)
+
+
 def pkg(r):
     """HolyPKG: kurma, gerekler, güncelleme, silme; bozuk özet, kötü ad, eksik dosya kurulmaz."""
     depo = {}
@@ -3158,7 +3198,7 @@ def ag_kart(r, d, net):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3)
+    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -3180,6 +3220,8 @@ jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("cozunurluk", cozunurluk), ("tekerlek", tekerlek), ("bellek", bellek)]
 jobs += [("ders", ders)]
 jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("wifi", wifi), ("kurulum", kurulum), ("pvim", pvim), ("pkg", pkg), ("arkheos", arkheos), ("arkheos2", arkheos2), ("arkheos3", arkheos3)]
+if os.environ.get("SURUM"):
+    jobs += [("surum", surum)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
 with concurrent.futures.ThreadPoolExecutor(len(jobs)) as ex:

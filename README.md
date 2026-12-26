@@ -18,7 +18,7 @@ ve bir bilgisayarın içini kurcalamak içindir.
 | ![Satranç paketi](docs/ekran/satranc.png) | ![İstila paketi](docs/ekran/istila.png) |
 | ![Tarayıcıda Vikipedi](docs/ekran/tarayici.png) | ![pvim editörü](docs/ekran/pvim.png) |
 
-**Bu sayfada:** [Neler yapabilirsin](#neler-yapabilirsin) · [QEMU'da dene](#qemuda-dene) ·
+**Bu sayfada:** [Neler yapabilirsin](#neler-yapabilirsin) · [İndir](#indir) · [QEMU'da dene](#qemuda-dene) ·
 [USB belleğe kur](#usb-belleğe-kur) · [Açınca ne yapmalı](#açınca-ne-yapmalı) · [Paketler](#paketler) ·
 [Güncelle ve yedekle](#güncelle-ve-yedekle) · [Sık sorulanlar](#sık-sorulanlar) ·
 [Geliştirme](#geliştirme)
@@ -34,11 +34,36 @@ ve bir bilgisayarın içini kurcalamak içindir.
 - **Aynı anda birkaç iş yap:** Sekiz programa kadar pencere açılır; biri takılsa da ötekiler çalışır.
 - **Cebinde taşı:** Sistem ve dosyaların bir USB bellekte durur, istersen dosyaların parolayla şifrelenir.
 
+## İndir
+
+Derlemene gerek yok: [son sürüm](https://github.com/Padrosum/AthenaOs/releases/latest).
+
+| Dosya | Ne için |
+|---|---|
+| `AthenaOs-0.9.0-usb.img.xz` | USB bellek. Dosyaların ve ayarların bellekte kalır, Wi-Fi firmware'i içindedir |
+| `AthenaOs-0.9.0.iso` | Sanal makine ya da kısa deneme. Yaptıkların kapatınca silinir |
+
+**USB belleğe yazmak** (512 MB ya da büyük; **bellekteki her şey silinir**):
+
+- Windows, macOS, Linux: [balenaEtcher](https://etcher.balena.io) ile `.img.xz` dosyasını seç, belleğe yaz. Rufus da olur.
+- Linux'ta komutla: belleğin adını `lsblk` ile bul, `sdX` yerine onu yaz. Yanlış ad yanlış diski siler:
+  `xz -dc AthenaOs-0.9.0-usb.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync`
+
+Sonra [açmak için](#usb-belleğe-kur) adımlarını izle. Hazır imaj şifresizdir ve dosyaların için yaklaşık 445 MB yer
+ayırır. Şifreli ya da daha büyük alan için aşağıdaki kurulum aracını kullan.
+
+**Sanal makinede:** makineyi UEFI (OVMF) ile kur, Secure Boot'u kapat, en az 512 MB bellek ver, ISO'yu tak. QEMU ile:
+
+```bash
+qemu-system-x86_64 -M q35 -enable-kvm -cpu host -m 1G -vga std -nic user,model=virtio-net-pci \
+  -drive if=pflash,format=raw,readonly=on,file=/usr/share/edk2/x64/OVMF_CODE.4m.fd -cdrom AthenaOs-0.9.0.iso
+```
+
 ## QEMU'da dene
 
 Bilgisayarına bir şey kurmadan, Linux'ta bir pencerede açmak için
-[Rust](https://rustup.rs), QEMU, OVMF (edk2), mtools, dosfstools ve ses için PipeWire gerekir. Hazır indirilecek bir sürüm henüz
-yok, sistemi kaynaktan derlersin:
+[Rust](https://rustup.rs), QEMU, OVMF (edk2), mtools, dosfstools ve ses için PipeWire gerekir. Sistem
+kaynaktan derlenir:
 
 ```bash
 git clone https://github.com/Padrosum/AthenaOs.git
@@ -50,7 +75,7 @@ tools/kalici.sh
 Son komut sistemi derler ve açar. Yaptığın değişiklikler `kalici/home.img` dosyasında saklanır. OVMF başka
 yerdeyse yolunu `OVMF=/yol/OVMF_CODE.fd tools/kalici.sh` ile ver.
 
-`tools/virt-manager.sh` makineyi virt-manager'a ekler, `tools/iso.sh` ISO dosyası üretir.
+`tools/virt-manager.sh` makineyi virt-manager'a ekler, `tools/iso.sh` ISO dosyası üretir. Yayımlanan dosyaları `tools/surum.sh` hazırlar.
 
 ## USB belleğe kur
 
@@ -225,5 +250,6 @@ bilgisayarının modelini ekle.
 ## Lisans
 
 GPL-3.0-or-later (HolyP ile aynı). Yazı tipi TempleOS'un `FontStd.HC` dosyasındandır, kamu malıdır. Dış
-kitaplıkların lisansları GPL-3.0 ile uyumludur. Tarayıcı görüntüsündeki yazı
+kitaplıkların lisansları GPL-3.0 ile uyumludur; metinleri her sürümün `LISANSLAR.txt` dosyasındadır. USB imajındaki MediaTek
+Wi-Fi firmware'i ayrı bir yazılımdır, kendi lisansıyla gelir. Tarayıcı görüntüsündeki yazı
 [Vikipedi](https://tr.wikipedia.org/wiki/TempleOS)'dendir (CC BY-SA 4.0).
