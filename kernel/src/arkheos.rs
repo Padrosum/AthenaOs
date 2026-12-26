@@ -206,7 +206,7 @@ fn kaynak(komut: &[Parca]) -> Is<String> {
     let ham: String = komut.iter().map(|p| &*p.metin).collect();
     let bas = komut.first().filter(|p| !p.deger).map_or("", |p| p.metin.trim_start());
     let ilk = bas.split([' ', ';']).next().unwrap_or("");
-    let kisa = ALONE.iter().chain(&WITH_ARG).any(|k| k.0 == ilk) || betik_mi(ilk);
+    let kisa = ALONE.iter().chain(&WITH_ARG).any(|k| k.0 == ilk) || betik_mi(ilk) || crate::arac(ilk).is_some();
     if ilk == "exit" {
         return Err("`$ exit` betikte olmaz; bitirmek için `çık` yaz".into());
     }
@@ -327,7 +327,13 @@ fn kabuk() -> holyp::Result<()> {
             continue;
         };
         let bos = l.trim().is_empty();
-        buf.push_str(&l);
+        // Kabukta `ls`, `cd Demo` gibi komutlar `$` istemez.
+        let ilk = l.trim().split([' ', ';']).next().unwrap_or("");
+        let kisa = ALONE.iter().chain(&WITH_ARG).any(|k| k.0 == ilk) || crate::arac(ilk).is_some();
+        if buf.is_empty() && kisa && ilk != "exit" && ilk != "arkheos" && crate::shell_word(&l).is_some() {
+            buf.push_str("$ ");
+        }
+        buf.push_str(if buf.is_empty() && ilk == "exit" { "çık" } else { &l });
         buf.push('\n');
         match y.satir(&buf) {
             // Boş satır yarım bloğu bitirir, hatayı gösterir.

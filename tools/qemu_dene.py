@@ -1899,8 +1899,8 @@ def belge2(vm):
     vm.case("HelpText", "HelpText;", "Ctrl+Alt+C")
     adim(vm, "Help belge açıyor", lambda: vm.type("Help;\n"), "[Belge] açıldı: /Doc/Baslangic.DD")
     vm.shot("b5-help")
-    # Selam, Ses, Yılan, kodu, Ayarlar, Dersler: altıncı öğe ders listesidir.
-    adim(vm, "Help'ten derslere", lambda: tus(vm, *["tab"] * 6, "ret"), "[Belge] açıldı: /Doc/Dersler.DD")
+    # Giriş, Selam, Ses, Yılan, kodu, Ayarlar, Dersler: yedinci öğe ders listesidir.
+    adim(vm, "Help'ten derslere", lambda: tus(vm, *["tab"] * 7, "ret"), "[Belge] açıldı: /Doc/Dersler.DD")
     adim(vm, "yedinci ders", lambda: tus(vm, *["tab"] * 7, "ret"), "[Belge] açıldı: /Doc/Ders7.DD")
     vm.shot("b6-ders")
     adim(vm, "başa dönüş", lambda: tus(vm, "backspace", "backspace"), "[Belge] geri: /Doc/Baslangic.DD")
@@ -2827,7 +2827,7 @@ def arkheos(r):
                 ("hesap", "6 * 7", "42\n"), ("değişken", "x = 5", "ark> "), ("kalıcı", "yaz x + 1", "6\n"),
                 ("devam satırı", "her i içinde 1..2", "... "), ("gövde", "yaz i * 100", "... "), ("son", "son", "100\n200\n"),
                 ("hata sürdürür", "yaz zürafa", "Hata: "), ("hatadan sonra", "yaz x", "5\n"), ("Türkçe", '"ısı".büyük', "ISI"),
-                ("kabuk komutu", "$ pwd", "/"), ("öneri", "eger x", "eğer")):
+                ("kabuk komutu", "$ pwd", "/"), ("$ istemez", "ls /Demo", "Fib.HC"), ("clear", "clear", "ark> "), ("tırnak ipucu", "yaz merhaba", "tırnak"), ("öneri", "eger x", "eğer")):
                 adim(vm, f"kabuk: {ad}", lambda: vm.type(satir + "\n"), *bek)
             adim(vm, "kabuk: sonsuz döngü kesilir", lambda: (vm.type("iken doğru\nson\n"), time.sleep(0.5), tus(vm, "ctrl-alt-c")), "ark> ")
             adim(vm, "kabuk: kesmeden sonra", lambda: vm.type("yaz 40 + 2\n"), "42\n")
@@ -2872,18 +2872,21 @@ def arkheos2(r):
             vm.case("Yedekle", "arkheos /Demo/Arkheos/Yedekle", "not1.txt (4 bayt)", "1 dosya /Home/Yedek")
             vm.case("yedek", "cat /Home/Yedek/not1.txt", "bir\n")
             vm.case("Buyuk", "arkheos /Demo/Arkheos/Buyuk /Doc 3", "dosya, toplam", t=20, no=["Hata"])
-            g = "arkheos /Demo/Arkheos/Gorev"
+            g = "gorev"
             vm.case("Gorev boş", g, "Yapılacak iş yok")
             vm.case("Gorev ekle", g + " ekle süt al", "1. süt al")
             vm.case("Gorev ekle 2", g + " ekle çiçek sula", "2. çiçek sula")
             vm.case("Gorev bitti", g + " bitti 1", "Bitti: süt al", "1. çiçek sula")
             vm.case("Gorev hatası", g + " bitti 9", "Bu numarada iş yok")
+            vm.case("Gorev yardımı", g + " x", "2. işi siler")
+            vm.case("gorev değişkeni", "I64 gorev = 5;")
+            vm.case("gorev değişken olarak", "gorev + 1", "ans=6")
             # İnternet
             vm.case("ağ", "I64 i; for (i = 0; i < 800 && !NetUp; i++) Sleep(10); \"NetUp %d\\n\", NetUp;", "NetUp 1", t=12)
             vm.case("indir", f"arkheos indiren http://10.0.2.2:{port}/var", "10\n", t=15, no=["Hata"])
             vm.case("indir 404", f"arkheos indiren http://10.0.2.2:{port}/yok", "Sunucu 404", t=15)
             # Editör: renk, F5, hata yeri
-            vm.type('Ed("/Demo/Arkheos/Gorev.motorice");\n')
+            vm.type('Ed("/Arac/gorev.motorice");\n')
             time.sleep(0.6)
             vm.shot("ark-editor")
             tus(vm, "esc")
@@ -2897,6 +2900,54 @@ def arkheos2(r):
             vm.shot("ark-f5")
             tus(vm, "esc")
             time.sleep(0.3)
+            kapat(vm)
+
+
+def arkheos3(r):
+    """`yedek` aracı ve Giriş rehberindeki komutlar."""
+    with ark_diski() as (img, _):
+        with makine(r, "arkheos3", img) as vm:
+            vm.istem = "/Home> "
+            vm.case("sınama klasörü", "cd /Home")
+            # Yedek: al, boz, geri getir, sil. /Home/Yedek kendi içine kopyalanmaz.
+            def e_h(ad, satir, tus_, *want, **kw):
+                def yap():
+                    n = len(vm.out())
+                    vm.type(satir + "\n")
+                    vm.wait("(e/h)", n, 10)
+                    vm.type(tus_ + "\n")
+                vm.check(ad, yap, *want, t=15, **kw)
+            vm.case("yedek yok", "yedek liste", "Yedek yok")
+            vm.case("yedek hazırlık", 'NewDir("/Home/Alt"); Write("/Home/Alt/x.txt", "ilk"); Write("/Home/not1.txt", "eski");')
+            vm.case("yedek al", "yedek al", "dosya yedeklendi: /Home/Yedek/20", t=15, no=["Atlandı", "Hata"])
+            vm.case("yedek bozma", 'Write("/Home/Alt/x.txt", "bozuk"); Rm("/Home/not1.txt"); Write("/Home/yeni.txt", "yeni");')
+            time.sleep(1.1)
+            vm.case("yedek al 2", "yedek al", "dosya yedeklendi", t=15, no=["Hata"])
+            vm.case("yedek liste", "yedek liste", "1. 20", "2. 20", no=["3. "])
+            e_h("yedek hayır", "yedek yukle 2", "h", "Yüklenmedi")
+            vm.case("dokunulmadı", "cat /Home/Alt/x.txt", "bozuk")
+            e_h("yedek yukle", "yedek yukle 2", "e", "dosya geri yüklendi", no=["Atlandı", "Hata"])
+            vm.case("geri geldi", "cat /Home/Alt/x.txt", "ilk")
+            vm.case("silinen geldi", "cat /Home/not1.txt", "eski")
+            vm.case("yeni duruyor", "cat /Home/yeni.txt", "yeni")
+            e_h("yedek sil", "yedek sil 1", "e", "Silindi: 20", no=["Hata"])
+            vm.case("bir yedek kaldı", "yedek liste", "1. 20", no=["2. 20"])
+            vm.case("yedek kötü no", "yedek yukle 9", "Yedeğin numarasını yaz")
+            vm.shot("ark-yedek")
+            # Rehberdeki kabuk komutları yazıldığı gibi
+            for i, (satir, *bek) in enumerate((("cd /",), ("ls", "Demo"), ("cd Demo",), ("cat Fib.HC", "Fib"), ("cd ..",), ("cd",), ("mkdir Notlar",), ("rm eski.txt", "eski.txt"),
+                                              ('Write("Selam.HC", "\\"Merhaba HC\\\\n\\";");',), ('#include "Selam.HC"', "Merhaba HC"),
+                                              ('Write("Selam.motorice", "yaz \\"Merhaba ARK\\"");',), ("Selam.motorice", "Merhaba ARK"),
+                                              ('Write("Notum.DD", "$$FG,4$$Kirmizi$$FG$$\\n");',))):
+                vm.istem = "/> " if i in (0, 1, 4) else "/Demo> " if i in (2, 3) else "/Home> "
+                vm.case(f"rehber: {satir}", satir, *bek, no=["error"])
+            adim(vm, "rehber: belge", lambda: vm.type('DocOpen("Notum.DD");\n'), "[Belge] açıldı: /Home/Notum.DD")
+            tus(vm, "esc")
+            adim(vm, "giris", lambda: vm.type("giris\n"), "[Belge] açıldı: /Doc/Giris.DD")
+            vm.shot("ark-giris")
+            tus(vm, "pgdn")
+            vm.shot("ark-giris2")
+            tus(vm, "esc")
             kapat(vm)
 
 
@@ -3107,7 +3158,7 @@ def ag_kart(r, d, net):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2)
+    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -3128,7 +3179,7 @@ jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("cozunurluk", cozunurluk), ("tekerlek", tekerlek), ("bellek", bellek)]
 jobs += [("ders", ders)]
-jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("wifi", wifi), ("kurulum", kurulum), ("pvim", pvim), ("pkg", pkg), ("arkheos", arkheos), ("arkheos2", arkheos2)]
+jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("wifi", wifi), ("kurulum", kurulum), ("pvim", pvim), ("pkg", pkg), ("arkheos", arkheos), ("arkheos2", arkheos2), ("arkheos3", arkheos3)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
 with concurrent.futures.ThreadPoolExecutor(len(jobs)) as ex:

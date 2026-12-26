@@ -120,7 +120,7 @@ son
 ```
 
 `arkheos Buyukler` ile çalışır, `arkheos` tek başına kabuğunu açar. Sekiz derslik öğretici sistemin içinde:
-`help` > Arkheos. Tasarımı: [docs/ARKHEOS.md](docs/ARKHEOS.md).
+`help` > Arkheos. Hazır araçlar: `gorev` (yapılacaklar listesi) ve `yedek` (`/Home` yedeği). Tasarımı: [docs/ARKHEOS.md](docs/ARKHEOS.md).
 
 ## Paketler
 
@@ -146,6 +146,8 @@ pkg sil satranc    kaldırır
 | `viki` | Vikipedi'de ara, özetini oku |
 | `saat` | Akrepli yelkovanlı saat |
 | `zar` | Zar atar |
+| `gunluk` | Tarihli günlük tutar |
+| `sayac` | Metindeki satır ve sözcükleri sayar |
 
 Paketleri Alihan inceleyip ekler. Yine de bir paket, açtığında dosyalarını okuyabilir ve internete
 bağlanabilir. Kendi programını eklemek için HolyPKG sayfasına bak.

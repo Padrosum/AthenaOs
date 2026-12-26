@@ -1,0 +1,112 @@
+# /Home klasörünü /Home/Yedek içinde tarihli bir klasöre kopyalar.
+#   yedek al           yeni yedek
+#   yedek liste        yedekler, en yenisi 1
+#   yedek yukle 1      yedeği geri getirir, önce sorar
+#   yedek sil 2        yedeği siler, önce sorar
+# Yedek aynı diskte durur: yanlış silmeye karşı korur, diskin bozulmasına karşı korumaz.
+ev = "/Home"
+kök = "/Home/Yedek"
+
+# Klasörü alt klasörleriyle kopyalar; [kopyalanan, atlanan] verir.
+işlev aktar(kaynak, hedef)
+  tamam = 0
+  atlanan = 0
+  klasör_aç hedef
+  her d içinde dosyalar(kaynak)
+    dene
+      kopyala d.yol, "#{hedef}/#{d.ad}"
+      tamam += 1
+    kurtar h
+      yaz "Atlandı: #{h}"
+      atlanan += 1
+    son
+  son
+  her k içinde klasörler(kaynak)
+    eğer k.yol != kök
+      alt = aktar(k.yol, "#{hedef}/#{k.ad}")
+      tamam += alt[0]
+      atlanan += alt[1]
+    son
+  son
+  [tamam, atlanan]
+son
+
+işlev temizle(klasör)
+  her d içinde dosyalar(klasör)
+    sil d.yol
+  son
+  her k içinde klasörler(klasör)
+    temizle k.yol
+  son
+  sil klasör
+son
+
+işlev iki(sayı)
+  ("0" + sayı.yazıya)[-2..-1]
+son
+
+işlev yedekler
+  eğer değil var_mı(kök)
+    döndür []
+  son
+  # Yalnız bu aracın açtığı klasörler: 2026-12-26-193405
+  adlar = klasörler(kök).dönüştür yap |k| k.ad son
+  bizim = adlar.seç yap |a| a.boy == 17 ve a.böl("-").boy == 4 son
+  bizim.sırala.ters
+son
+
+işlev seçilen(hangi)
+  hepsi = yedekler()
+  no = (hangi veya "").sayıya
+  eğer no == boş veya değil no.tam_sayı_mı veya no < 1 veya no > hepsi.boy
+    hata "Yedeğin numarasını yaz. Numaralar: yedek liste"
+  son
+  hepsi[no - 1]
+son
+
+işlev onay(soru)
+  (sor("#{soru} (e/h) ") veya "").kırp.küçük == "e"
+son
+
+komut = argümanlar[0] veya "yardım"
+
+eğer komut == "al"
+  z = şimdi()
+  ad = "#{z.yıl}-#{iki(z.ay)}-#{iki(z.gün)}-#{iki(z.saat)}#{iki(z.dakika)}#{iki(z.saniye)}"
+  sonuç = aktar(ev, "#{kök}/#{ad}")
+  yaz "#{sonuç[0]} dosya yedeklendi: #{kök}/#{ad}"
+  eğer sonuç[1] > 0
+    yaz "#{sonuç[1]} dosya yedeğe girmedi."
+  son
+yoksa eğer komut == "liste"
+  hepsi = yedekler()
+  eğer hepsi.boş_mu
+    yaz "Yedek yok. Almak için: yedek al"
+  son
+  her sıra, ad içinde hepsi
+    içi = tüm_dosyalar("#{kök}/#{ad}")
+    yaz "#{sıra + 1}. #{ad}  #{içi.boy} dosya"
+  son
+yoksa eğer komut == "yukle" veya komut == "yükle"
+  ad = seçilen(argümanlar[1])
+  yaz "Aynı adlı dosyaların yerine #{ad} yedeğindekiler geçer. Ötekilere dokunulmaz."
+  eğer onay("Geri yüklensin mi?")
+    sonuç = aktar("#{kök}/#{ad}", ev)
+    yaz "#{sonuç[0]} dosya geri yüklendi."
+  yoksa
+    yaz "Yüklenmedi."
+  son
+yoksa eğer komut == "sil"
+  ad = seçilen(argümanlar[1])
+  eğer onay("#{ad} yedeği silinsin mi?")
+    temizle "#{kök}/#{ad}"
+    yaz "Silindi: #{ad}"
+  yoksa
+    yaz "Silinmedi."
+  son
+yoksa
+  yaz "yedek al         /Home klasörünü kopyalar"
+  yaz "yedek liste      yedekleri gösterir"
+  yaz "yedek yukle 1    1. yedeği geri getirir"
+  yaz "yedek sil 2      2. yedeği siler"
+son

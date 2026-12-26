@@ -16,13 +16,15 @@ $HL,1$  işler = ["süt al"]
     işler.ekle sözler[1..-1].birleştir(" ")
   son
   yaz işler$HL,0$
-Sonunda listeyi kaydet ve numaralayarak yaz. Aracın tamamı /Demo/Arkheos/Gorev.motorice dosyasında. Kabukta dene:
-  arkheos /Demo/Arkheos/Gorev ekle süt al
-  arkheos /Demo/Arkheos/Gorev bitti 1
+Sonunda listeyi kaydet ve numaralayarak yaz. Aracın tamamı /Arac/gorev.motorice dosyasında. Kabukta dene:
+  gorev ekle süt al
+  gorev bitti 1
 
-Kendi kopyanı yapmak için: $FG,19$Cp("/Demo/Arkheos/Gorev.motorice", "/Home/Gorev.motorice");$FG$
+Kendi kopyanı yapmak için: $FG,19$Cp("/Arac/gorev.motorice", "/Home/Gorev.motorice");$FG$
 
-$BT,"Çalıştır",LM="Arkheos(\"/Demo/Arkheos/Gorev.motorice\");"$  $LK,"Kodu aç",A="FA:/Demo/Arkheos/Gorev.motorice"$
+/Arac klasörüne koyduğun her betik kabukta kendi adıyla çalışır: /Arac/selam.motorice için $FG,19$selam$FG$ yazman yeter. Dosya adı küçük İngilizce harflerle olsun.
+
+$BT,"Çalıştır",LM="Arkheos(\"/Arac/gorev.motorice\");"$  $LK,"Kodu aç",A="FA:/Arac/gorev.motorice"$
 
 $FG,18$Alıştırma$FG$
 1. $FG,19$temizle$FG$ komutu ekle: bütün işleri silsin.

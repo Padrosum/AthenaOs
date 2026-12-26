@@ -126,8 +126,8 @@ bellek başvuru sayımıyla temizlenir. Değerler kopya anlamlı olduğundan dö
 
 1. **Dil** (bitti): ayrıştırıcı, yorumlayıcı, 72 işlev, Türkçe hata ve öneriler. Sınaması: `cargo test -p arkheos`.
 2. **Sistem** (bitti): `arkheos` komutu ve kabuğu, `Ad.motorice` ile çalıştırma, `$`, F5, renklendirme, dosya ve
-   internet. Sınaması: `GRUP=arkheos,arkheos2 tools/qemu_dene.py`.
+   internet. Sınaması: `GRUP=arkheos,arkheos2,arkheos3 tools/qemu_dene.py`.
 3. **Öğretici ve paket** (bitti): sekiz ders, başvuru sayfası, `/Demo/Arkheos` araçları; her örnek QEMU'da çalışır
-   (`GRUP=ders`). HolyPKG `.motorice` kabul eder; örnek paketler `gunluk` ve `sayac`.
+   (`GRUP=ders`). Dahili araçlar `/Arac` klasöründedir (`gorev`, `yedek`); oradaki her betik kabukta adıyla çalışır. HolyPKG `.motorice` kabul eder; örnek paketler `gunluk` ve `sayac`.
 4. **Kullanım** (sırada): gerçek bilgisayarda deneme ve eksiklerin araçlar yazıldıkça eklenmesi. Aday işler:
    Sekme ile işlev adı tamamlama, açılışta kendiliğinden çalışan betik.

@@ -1,0 +1,70 @@
+$TX+CX,"5 Dakikada AthenaOs'a Giriş"$
+
+AthenaOs açılınca seni bir kabuk karşılar. $FG,19$/>$FG$ işaretinden sonra yazdığın satır, Enter'a basınca hemen çalışır. Bu sayfayı yeniden açmak için $FG,19$giris$FG$ yaz.
+
+$FG,18$1. Dosyalarda gezin$FG$
+Kabukta sırayla dene:
+  ls                   bulunduğun klasörü listeler
+  cd Demo              Demo klasörüne girer
+  cat Fib.HC           dosyanın içini gösterir
+  cd ..                bir üst klasöre çıkar
+  cd                   kendi klasörüne, /Home'a gider
+  mkdir Notlar         klasör açar
+  rm eski.txt          dosyayı siler, geri gelmez
+Yukarı ok eski komutları getirir. $FG,19$clear$FG$ ekranı temizler, $FG,19$shutdown$FG$ kapatır.
+
+Dosyalarını /Home içinde tut. Kalıcı disk takılıysa kapatınca silinmezler: $LK,"Kalıcı klasör",A="FI:/Doc/Home.DD"$
+
+$FG,18$2. Dosya türleri$FG$
+Adın sonu, dosyanın ne olduğunu söyler:
+  .HC          HolyP programı: oyun, çizim, ses
+  .DD          belge: renk, bağlantı ve düğme içerir. Bu sayfa da .DD
+  .motorice    Arkheos betiği: dosya ve metin işleri için küçük araç
+  .txt         düz yazı
+
+$FG,18$3. Düzenle$FG$
+$FG,19$ed$FG$ editörü açar. Dosya yoksa ilk kayıtta oluşur:
+  ed Selam.HC
+Editörde $FG,19$Ctrl+S$FG$ kaydeder, $FG,19$Ctrl+Z$FG$ geri alır, $FG,19$Esc$FG$ kapatır. Vim biliyorsan $FG,19$pvim Selam.HC$FG$ de olur.
+
+$FG,18$4. Çalıştır$FG$
+Editörde $FG,19$F5$FG$ üç türü de kaydedip açar: programı ve betiği çalıştırır, belgeyi gösterir. Hata varsa imleç hatanın yerine gider.
+
+$FG,19$ed$FG$ dosyayı /Home içine kaydeder. Kabuktan çalıştırmak için önce $FG,19$cd$FG$ yazıp oraya geç:
+  #include "Selam.HC"      HolyP programı
+  Selam.motorice           Arkheos betiği
+  DocOpen("Notum.DD");     belge
+
+$FG,18$5. İlk programın$FG$
+$FG,19$ed Selam.HC$FG$ yaz, editöre bunu gir ve F5'e bas:
+$HL,1$  U0 Selam(U8 *ad)
+  {
+    "Merhaba %s\n", ad;
+  }
+  Selam("dünya");$HL,0$
+Aynı işi Arkheos ile yapmak için $FG,19$ed Selam.motorice$FG$ (tek satır yeter):
+  yaz "Merhaba dünya"
+Kendi belgen için $FG,19$ed Notum.DD$FG$. Renk ve bağlantı dolar işaretleri arasına yazılır:
+  $$FG,4$$Kırmızı yazı$$FG$$ ve $$LK,"Kılavuz",A="FI:/Doc/Baslangic.DD"$$
+
+$FG,18$6. Pencereler$FG$
+  Ctrl+Alt+T     yeni uçbirim
+  Alt+Tab        sonraki pencere
+  Ctrl+Alt+F     tam ekran, geri al
+  Ctrl+Alt+X     pencereyi kapat
+  Ctrl+Alt+C     takılan programı kes
+
+$FG,18$7. Hazır araçlar$FG$
+  gorev ekle süt al      yapılacaklar listesi; $FG,19$gorev$FG$ listeler
+  yedek al               /Home klasörünün kopyasını alır
+  ayarlar                renk, çözünürlük, klavye, ses, Wi-Fi
+  web                    tarayıcı
+  pkg ara                internetten kurulabilecek programlar
+
+Şimdi dene: $BT,"Görevlerim",LM="Arkheos(\"/Arac/gorev\");"$  $BT,"Yılan oyunu",LM="#include \"/Demo/Yilan.HC\""$  $BT,"Ayarlar",LM="Ayarlar;"$
+
+$FG,18$Sırada ne var?$FG$
+  $LK,"HolyP dersleri",A="FI:/Doc/Dersler.DD"$    oyun yazmaya kadar on ders
+  $LK,"Arkheos",A="FI:/Doc/Arkheos.DD"$           küçük araçlar için sekiz ders
+  $LK,"Kısayollar",A="FI:/Doc/Kisayol.DD"$        bütün tuşlar
+  $LK,"Kılavuz",A="FI:/Doc/Baslangic.DD"$         her konunun sayfası

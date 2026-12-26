@@ -270,7 +270,7 @@ fn kullanma() {
 #[test]
 fn hatalar_yerini_soyler() {
     let e = kos(&mut Sahte::yeni(), "yaz 1\nx = 5\nyaz x + zürafa").unwrap_err();
-    assert_eq!(e, "Hata: `zürafa` diye bir değişken ya da işlev yok\n  --> /Home/T.motorice, satır 3\n3 | yaz x + zürafa\n  |         ^\n");
+    assert_eq!(e, "Hata: `zürafa` diye bir değişken ya da işlev yok\n  --> /Home/T.motorice, satır 3\n3 | yaz x + zürafa\n  |         ^\nİpucu: Metin yazmak için tırnak kullan: \"zürafa\"\n");
     olmaz("eger 1 > 2\nyaz 1\nson", "`eğer` mi demek istedin");
     olmaz("if 1\nend", "`eğer` mi demek istedin");
     olmaz("echo \"a\"", "`yaz` mi demek istedin");

@@ -17,9 +17,10 @@ $FG,18$Çalıştırmak$FG$
   arkheos Yedekle Klasor     Yedekle.motorice dosyasını çalıştırır
   Yedekle.motorice Klasor    aynısı
   ed Yedekle.motorice        editör; F5 çalıştırır
+  gorev                      /Arac/gorev.motorice; /Arac içindekiler adıyla çalışır
 Boşluklu değeri tırnağa al: arkheos Yedekle "iki kelime". HolyP'den $FG,19$Arkheos(komut)$FG$ ile çağrılır. $FG,19$Ctrl+Alt+C$FG$ keser.
 
-Hazır araçlar: $LK,"Yedekle",A="FA:/Demo/Arkheos/Yedekle.motorice"$  $LK,"En büyük dosyalar",A="FA:/Demo/Arkheos/Buyuk.motorice"$  $LK,"Görev",A="FA:/Demo/Arkheos/Gorev.motorice"$
+Hazır araçlar: $LK,"Yedekle",A="FA:/Demo/Arkheos/Yedekle.motorice"$  $LK,"En büyük dosyalar",A="FA:/Demo/Arkheos/Buyuk.motorice"$  $LK,"gorev",A="FA:/Arac/gorev.motorice"$  $LK,"yedek",A="FA:/Arac/yedek.motorice"$
 
 $FG,18$Bir bakışta$FG$
 $HL,1$  sınır = 1000

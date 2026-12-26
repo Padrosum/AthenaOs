@@ -150,10 +150,12 @@ fn quote(s: &str) -> String {
     alloc::format!("\"{s}\"")
 }
 
-const ALONE: [(&str, &str); 6] = [
+const ALONE: [(&str, &str); 8] = [
     ("exit", "exit"),
     ("clear", "Clear;"),
     ("help", "Help;"),
+    ("giris", "DocOpen(\"/Doc/Giris.DD\");"),
+    ("giriş", "DocOpen(\"/Doc/Giris.DD\");"),
     ("ayarlar", "Ayarlar;"),
     ("shutdown", "ShutDown;"),
     ("wifi", "Wifi;"),
@@ -172,7 +174,14 @@ const WITH_ARG: [(&str, &str); 11] = [
     ("arkheos", "Arkheos"),
 ];
 
-/// Kabuğa HolyP yerine yazılabilen kısa komutlar. Tek başına yazılan ilk altısında harf boyu
+/// `/Arac` klasöründeki betiğin yolu: `gorev` yazılınca `/Arac/gorev.motorice` çalışır.
+fn arac(ad: &str) -> Option<String> {
+    let uygun = !ad.is_empty() && ad.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
+    let yol = alloc::format!("/Arac/{ad}{}", arkheos::UZANTI);
+    (uygun && hstd::fs::is_file(&yol)).then_some(yol)
+}
+
+/// Kabuğa HolyP yerine yazılabilen kısa komutlar. `ALONE` tek başına yazılır, harf boyu
 /// önemsizdir. Ötekiler `cd Demo` biçimindedir: satırın kalanı olduğu gibi tek dosya adı ya da adrestir.
 /// `exit` pencereyi kapatır; programların içindeki `Exit` bundan etkilenmez.
 fn shell_word(src: &str) -> Option<String> {
@@ -183,10 +192,16 @@ fn shell_word(src: &str) -> Option<String> {
     }
     let (name, arg) = line.split_once(' ').unwrap_or((word, ""));
     // `Yedekle.motorice /Home/Yedek`: betik adıyla da çalışır. Tırnaklar değerleri ayırır.
-    if name == "arkheos" || arkheos::betik_mi(name) {
-        let satir = if name == "arkheos" { arg.trim() } else { line };
-        let kod = satir.starts_with(|c| "=(+-*<>&|!?^%,[".contains(c)) || satir.contains('\n');
-        return (!kod).then(|| alloc::format!("Arkheos({});", quote(satir)));
+    let arac = arac(name);
+    if name == "arkheos" || arac.is_some() || arkheos::betik_mi(name) {
+        let kalan = arg.trim();
+        let satir = match &arac {
+            Some(yol) => alloc::format!("{yol} {kalan}"),
+            None if name == "arkheos" => kalan.into(),
+            None => line.into(),
+        };
+        let kod = kalan.starts_with(|c| "=(+-*<>&|!?^%,[".contains(c)) || satir.contains('\n');
+        return (!kod).then(|| alloc::format!("Arkheos({});", quote(&satir)));
     }
     let (_, f) = WITH_ARG.iter().find(|(k, _)| *k == name)?;
     let arg = arg.trim();

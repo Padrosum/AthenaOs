@@ -241,6 +241,8 @@ impl<'k> Yorumcu<'k> {
                 Some(i) => format!("Şunu mu demek istedin: {}", yerlesik::YERLESIK[i as usize].imza),
                 None => format!("Şunu mu demek istedin: {a}"),
             });
+        } else if !islev {
+            h = h.ipucu(format!("Metin yazmak için tırnak kullan: \"{isim}\""));
         }
         h.into()
     }
