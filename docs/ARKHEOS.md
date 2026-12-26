@@ -133,4 +133,9 @@ taşır ve bellek kendiliğinden temizlenir. İkisini aynı makineye sığdırma
 
 1. **Dil:** ayrıştırıcı ve yorumlayıcı, Linux'ta çalışır. Bitti: bu sayfadaki örnekler sınamadan geçer.
 2. **Sistem:** kabuk komutu, F5, dosya ve ağ işlevleri. Bitti: QEMU'da `.motorice` dosyası yazılıp çalıştırılır.
-3. **Belge ve paket:** `/Doc/Arkheos.DD`, üç kısa ders, HolyPKG desteği ve iki örnek paket.
+3. **Öğretici ve paket:** sistemin içinde, `help` sayfasından açılan Türkçe öğretici; başvuru sayfası
+   `/Doc/Arkheos.DD`; HolyPKG desteği ve iki örnek paket. Bitti: hiç betik yazmamış biri öğreticinin sonunda
+   kendi aracını yazmış olur; derslerdeki her örnek QEMU'da sınanır.
+
+Öğretici taslağı, her ders kısa ve denenebilir: 1. `yaz` ve değişkenler, 2. `eğer`, 3. `her` ve `iken`,
+4. dosyalar, 5. metin ve borular, 6. `$` komutları, 7. argümanlar ve hatalar, 8. kendi aracın.
