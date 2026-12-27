@@ -753,6 +753,8 @@ impl Controller {
                 serial: s.serial,
                 ctrl_id: self.id,
                 slot_id: s.slot_id,
+                vendor: s.vendor,
+                product: s.product,
                 interfaces: s.interfaces.clone(),
             });
         }

@@ -14,6 +14,7 @@ mod belge;
 mod con;
 mod disk;
 mod dma;
+mod donanim;
 mod ed;
 mod ekran;
 mod gfx;
@@ -93,6 +94,7 @@ fn main() -> Status {
         return Status::UNSUPPORTED;
     };
     acpi::init();
+    donanim::init();
     disk::find_boot();
     net::mt7921::firmware_oku();
     let mut size = 512usize << 20;
@@ -152,7 +154,7 @@ fn quote(s: &str) -> String {
     alloc::format!("\"{s}\"")
 }
 
-const ALONE: [(&str, &str); 8] = [
+const ALONE: [(&str, &str); 9] = [
     ("exit", "exit"),
     ("clear", "Clear;"),
     ("help", "Help;"),
@@ -161,6 +163,7 @@ const ALONE: [(&str, &str); 8] = [
     ("ayarlar", "Ayarlar;"),
     ("shutdown", "ShutDown;"),
     ("wifi", "Wifi;"),
+    ("rapor", "#include \"/Lib/Rapor.HC\"\nRapor;"),
 ];
 const WITH_ARG: [(&str, &str); 12] = [
     ("cd", "Cd"),

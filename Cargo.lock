@@ -96,6 +96,7 @@ dependencies = [
  "renk",
  "rtl8168",
  "sha2",
+ "smbios",
  "smoltcp",
  "tls",
  "uefi",
@@ -1129,6 +1130,10 @@ dependencies = [
  "digest",
  "rand_core",
 ]
+
+[[package]]
+name = "smbios"
+version = "0.9.1"
 
 [[package]]
 name = "smoltcp"

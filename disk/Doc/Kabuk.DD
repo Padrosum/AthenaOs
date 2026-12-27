@@ -81,6 +81,17 @@ $HL,1$  "%dx%d, %d kat\n", ScrW, ScrH, ScrScale;
   "%s\n", ScrOptName(-1);$HL,0$
 $FG,19$Reboot;$FG$ yeniden başlatır. $FG,19$ShutDown;$FG$ kapatır. İkisi de önce bekleyen dosyaları diske yazar. Editörde kaydedilmemiş metin varsa bir kez uyarır; yine istiyorsan komutu yinele.
 
+$FG,18$Donanım raporu$FG$ $AN,"rapor"$
+Kabukta $FG,19$rapor$FG$ yazınca bilgisayarın modeli, belleği, ekranı, PCI ve USB aygıtları, hangi sürücünün çalıştığı ekrana ve $FG,19$/Home/Rapor.txt$FG$ dosyasına yazılır. AthenaOs bir bilgisayarda sorun çıkarırsa bu dosyayı gönder. Parola, Wi-Fi adı, MAC ve IP adresi, seri numarası rapora girmez. Kodu: $LK,"/Lib/Rapor.HC",A="FA:/Lib/Rapor.HC"$.
+Kendi programın aynı bilgiyi okuyabilir. $FG,19$SysInfo(no)$FG$: 0 üretici, 1 ürün, 2 sürüm, 3 ve 4 anakart, 5-7 BIOS, 8 işlemci, 9 AthenaOs sürümü. $FG,19$RamTotal$FG$ takılı belleği MB olarak verir, bilinmiyorsa 0.
+$FG,19$PciCnt$FG$ PCI aygıtlarını tarar ve sayar. $FG,19$PciGet(sıra, no)$FG$: 0 üretici, 1 aygıt, 2 sınıf, 3 sürücünün durumu (0 sürücü yok, 1 çalışıyor, 2 başlatılamadı, 3 kullanılmıyor). $FG,19$PciDrv(sıra)$FG$ sürücünün adıdır. USB için $FG,19$UsbCnt$FG$ ve $FG,19$UsbGet(sıra, no)$FG$: 0 üretici, 1 ürün, 2 ve sonrası arayüz sınıfları. Olmayan sıra ya da no -1 verir.
+$HL,1$  I64 pci, adet = PciCnt;
+  "%s, %d MB\n", SysInfo(8), RamTotal;
+  for (pci = 0; pci < adet; pci++)
+    if (PciGet(pci, 3) == 1)
+      "%04x:%04x %s\n", PciGet(pci, 0), PciGet(pci, 1), PciDrv(pci);
+  "USB: %d aygıt, ilki %04x\n", UsbCnt, UsbGet(0, 0);$HL,0$
+
 $FG,18$Dosyalar$FG$ $AN,"dosya"$
 $FG,19$Cd(klasör)$FG$ pencerenin klasörünü değiştirir; istem nerede olduğunu gösterir. $FG,19$/$FG$ ile başlamayan yollar o klasörden aranır. $FG,19$Pwd;$FG$ klasörü yazar, $FG,19$NewDir(ad)$FG$ yenisini açar. Programlar $FG,19$DirSet(yol)$FG$ ve $FG,19$DirGet$FG$ kullanır.
 $HL,1$  Cd("/Demo");
@@ -91,7 +102,7 @@ $HL,1$  Cd("/Demo");
 $FG,18$Kısa komutlar$FG$ $AN,"kisa"$
 Kabukta şu komutlar tırnaksız ve noktalı virgülsüz de yazılır. Satırın kalanı dosya adıdır, boşluk içerebilir.
   cd ls pwd cat mkdir rm ed pvim web pkg arkheos
-  help giris ayarlar wifi clear exit shutdown
+  help giris ayarlar wifi rapor clear exit shutdown
   gorev (yapılacaklar listesi)   yedek (/Home yedeği)
 Örnek: $FG,19$cd Demo$FG$, $FG,19$ls$FG$, $FG,19$cat Fib.HC$FG$, $FG,19$cd ..$FG$. Yalnız $FG,19$cd$FG$ seni /Home'a götürür. Bunlar istemde geçerlidir; programın içinde HolyP biçimini yaz.
 

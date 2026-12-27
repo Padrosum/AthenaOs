@@ -22,6 +22,7 @@ redsea = { path = "../crates/redsea" }
 renk = { path = "../crates/renk" }
 doldoc = { path = "../crates/doldoc" }
 acpi-tablo = { path = "../crates/acpi" }
+smbios = { path = "../crates/smbios" }
 hda-kodek = { path = "../crates/hda" }
 metin = { path = "../crates/metin" }
 arkheos = { path = "../crates/arkheos" }

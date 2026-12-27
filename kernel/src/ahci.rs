@@ -10,7 +10,7 @@ use blok::{BlockDev, Error, Result, SECTOR, check};
 use core::hint::spin_loop;
 use core::sync::atomic::{Ordering, fence};
 
-const CLASS_AHCI: u32 = 0x010601;
+pub const CLASS_AHCI: u32 = 0x010601;
 
 const CAP: u64 = 0x00;
 const GHC: u64 = 0x04;
@@ -115,6 +115,7 @@ pub fn find() -> Vec<Box<dyn BlockDev>> {
         if d.header_type != 0 || d.addr.class() != CLASS_AHCI {
             continue;
         }
+        pci::bildir(d.addr, false);
         let Some(bar) = d.addr.mem_bars()[5] else { continue };
         let len = bar.size.min(PORT_BASE + 32 * PORT_LEN);
         if len < PORT_BASE + PORT_LEN || dma::mmio(bar.base, len).is_none() {
@@ -137,6 +138,7 @@ pub fn find() -> Vec<Box<dyn BlockDev>> {
             continue;
         }
         d.addr.enable_mmio_dma();
+        pci::bildir(d.addr, true);
         for n in 0..32 {
             let at = PORT_BASE + n * PORT_LEN;
             if implemented & 1 << n != 0

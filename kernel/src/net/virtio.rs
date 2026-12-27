@@ -336,15 +336,18 @@ pub struct VirtioNet {
     tx_free_len: usize,
 }
 
+pub fn tanir(d: &pci::Device) -> bool {
+    d.header_type == 0 && d.vendor == PCI_VENDOR_VIRTIO && matches!(d.device, PCI_DEV_NET_TRANS | PCI_DEV_NET_MODERN)
+}
+
 pub fn find(devs: &[pci::Device]) -> Option<Box<dyn Nic>> {
     for &d in devs {
-        if d.header_type != 0 || d.vendor != PCI_VENDOR_VIRTIO {
+        if !tanir(&d) {
             continue;
         }
-        if d.device != PCI_DEV_NET_MODERN && d.device != PCI_DEV_NET_TRANS {
-            continue;
-        }
-        if let Some(nic) = init_device(devs, d.addr) {
+        let nic = init_device(devs, d.addr);
+        pci::bildir(d.addr, nic.is_some());
+        if let Some(nic) = nic {
             return Some(Box::new(nic));
         }
     }

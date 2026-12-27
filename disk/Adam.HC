@@ -251,7 +251,7 @@ U0 HelpText()
   "  arkheos [betik]  Türkçe betik dili      Ad.motorice   betiği çalıştır\n";
   "  wav dosya    WAV çal            wav    sustur\n";
   "  gorev  yapılacaklar   yedek  /Home yedeği    giris  beş dakikalık rehber\n";
-  "  help  ayarlar  wifi  clear  exit  shutdown\n\n";
+  "  help  ayarlar  wifi  rapor (donanım raporu)  clear  exit  shutdown\n\n";
   "$FG,18$HolyP$FG$  yazdığın öteki her satır derlenip çalışır\n";
   "  \"Merhaba %%d\\n\", 6*7;       #include \"Yilan.HC\"\n\n";
   "$FG,19$Dosya$FG$    Tree;  Find(\"*.HC\");  Write(d,yazı);  Append(d,yazı);  Cp(d,d2);\n";

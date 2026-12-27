@@ -228,6 +228,11 @@ USB'den açıldığında dahili disklerin denetleyicilerini bile kurmaz, onlara 
 Klavye ve fare için PS/2 ve USB sürücüleri var; dizüstülerin I2C dokunmatik yüzeyi çalışmaz, USB fare
 gerekebilir. Ayrıntı: [docs/DONANIM.md](docs/DONANIM.md).
 
+**Benim bilgisayarımda bir şey çalışmıyor, nasıl bildiririm?**
+Kabukta `rapor` yaz. Donanımın ve çalışan sürücülerin listesi `/Home/Rapor.txt` dosyasına kaydedilir; dosyayı
+[bildirimine](https://github.com/Padrosum/AthenaOs/issues) ekle. İçinde parola, Wi-Fi adı, MAC ve IP adresi, seri
+numarası yoktur. (0.9.1'den sonraki sürümlerde.)
+
 **Bir sistem dosyasını bozdum, ne yapayım?**
 `FileReset("/Adam.HC");` o dosyayı ilk hâline döndürür. Kendi dosyaların durur.
 

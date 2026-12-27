@@ -4,23 +4,25 @@ use crate::arch;
 use acpi_tablo::{Io, Power, Reg};
 use core::arch::asm;
 use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use uefi::Guid;
 use uefi::table::cfg::{ACPI_GUID, ACPI2_GUID};
 
 static RSDP: AtomicU64 = AtomicU64::new(0);
 
 /// RSDP adresini saklar; `exit_boot_services` öncesi çağrılır.
 pub fn init() {
-    let addr = uefi::system::with_config_table(|t| {
-        [ACPI2_GUID, ACPI_GUID]
-            .iter()
-            .find_map(|g| t.iter().find(|e| e.guid == *g))
-            .map_or(0, |e| e.address as u64)
-    });
-    RSDP.store(addr, Relaxed);
+    RSDP.store(tablo_adresi(&[ACPI2_GUID, ACPI_GUID]), Relaxed);
+}
+
+/// UEFI tablolarından ilk bulunanın adresi, yoksa 0; `exit_boot_services` öncesi çağrılır.
+pub fn tablo_adresi(kimlikler: &[Guid]) -> u64 {
+    uefi::system::with_config_table(|t| {
+        kimlikler.iter().find_map(|g| t.iter().find(|e| e.guid == *g)).map_or(0, |e| e.address as u64)
+    })
 }
 
 /// Bellek birebir eşli; akıl dışı adresler okunmaz.
-fn phys(addr: u64, len: usize) -> Option<&'static [u8]> {
+pub fn phys(addr: u64, len: usize) -> Option<&'static [u8]> {
     if addr == 0 || addr.checked_add(len as u64)? > 1 << 46 {
         return None;
     }

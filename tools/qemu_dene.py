@@ -587,7 +587,7 @@ def sistem(r):
             vm.case("taşı", 'Mv("/Lib","/Kitap");', no=yok)
             vm.case("yeni klasör", 'MkDir("/Yeni"); Write("/Yeni/a.txt","ağaç");', no=yok)
             vm.case("ayrılmış ad", '"r=%d\\n", MkDir("/Home/sistem");', "r=-1\n")
-            vm.case("fark", '"fark=%d\\n", SysDiff;', "fark=7\n")
+            vm.case("fark", '"fark=%d\\n", SysDiff;', "fark=9\n")
             vm.case("yanlış geri alma", 'FileReset("/Yeni/a.txt");', "sistemle gelen bir yol değil")
             vm.case("boş yol", 'FileReset("");', "sistemle gelen bir yol değil")
             vm.q.kill()
@@ -597,7 +597,7 @@ def sistem(r):
         icerik(r, part, "Sistem/Yeni/a.txt", "ağaç")
         icerik(r, part, "Sistem/Kitap/Ses.HC", (ROOT / "disk/Lib/Ses.HC").read_text())
         c = linux("mtype", "-i", part, "::Sistem/.athenaos")
-        r.denetle("silinenler listesi", c.stdout.split("\n")[1:] == ["/Doc/Terry.DD", "/Lib", "/Lib/Pkg.HC", "/Lib/Ses.HC", ""], c.stdout)
+        r.denetle("silinenler listesi", c.stdout.split("\n")[1:] == ["/Doc/Terry.DD", "/Lib", "/Lib/Pkg.HC", "/Lib/Rapor.HC", "/Lib/Ses.HC", ""], c.stdout)
 
         # 3) Yeniden açılış. Lib taşındığı için Adam.HC yüklenemez; kabuk yine çalışır.
         with makine(r, "sistem-oku", img) as vm:
@@ -1715,6 +1715,69 @@ def saat(r):
         r.denetle("dosya tarihi yerel", re.search(r"2028-02-29 +7:0[56]", c.stdout), c.stdout + c.stderr)
         with makine(r, "saat2", img, ek=["-rtc", "base=2026-12-31T23:30:00"]) as vm:  # bir saat sonra
             vm.case("yeniden açılışta duruyor", "Date;", "Sal 29.02.2028 08:0")
+
+
+def donanim_raporu(r):
+    """`rapor`: model, PCI ve USB listesi, sürücü durumları; dosyada kimlik bilgisi yok."""
+    kimlik = ["-smbios", "type=0,vendor=DeneBios,version=B1.2,date=03/04/2025",
+              "-smbios", "type=1,manufacturer=DENEME,product=21JN,version=ThinkPad E16,serial=GIZLISERI,"
+                         "uuid=11111111-2222-3333-4444-555555555555,sku=GIZLISKU",
+              "-smbios", "type=2,manufacturer=KartYapan,product=K9,serial=GIZLIKART,asset=GIZLIETIKET"]
+    mac = "52:54:00:ab:cd:ef"
+    # İkinci ağ kartı boşta kalır, codec'siz ses kartı açılamaz, rtl8139'un sürücüsü yoktur.
+    dolu = [*kimlik, "-netdev", "user,id=a", "-device", f"virtio-net-pci,netdev=a,mac={mac}", "-device", "e1000e",
+            "-device", "rtl8139", "-device", "intel-hda", "-device", "qemu-xhci,id=x", "-device", "usb-kbd,bus=x.0",
+            "-device", "usb-mouse,bus=x.0", "-device", "virtio-rng-pci"]
+
+    def tam(vm_r, d):
+        img = d / "home.img"
+        part = yeni_disk(img, "64")
+        with makine(vm_r, "rapor-dolu", img, ek=dolu) as vm:
+            vm.case("rapor", "rapor", "Bilgisayar    DENEME 21JN ThinkPad E16\n", "Anakart       KartYapan K9\n",
+                    "BIOS          DeneBios B1.2 03/04/2025\n", "512 MB takılı", "Dosyalar      kalıcı diskte\n",
+                    "Kaydedildi: /Home/Rapor.txt", no=["error", "bilinmiyor"], t=15)
+            for ad, desen in {
+                "disk": r"Disk +virtio +1af4:10\d\d  virtio-blk  çalışıyor",
+                "kullanılan ağ kartı": r"Kablolu ağ +virtio +1af4:10\d\d  virtio-net  çalışıyor",
+                "boştaki ağ kartı": r"Kablolu ağ +Intel +8086:10d3  e1000e      sürücü var, kullanılmıyor",
+                "sürücüsüz kart": r"Kablolu ağ +Realtek +10ec:8139 +SÜRÜCÜ YOK",
+                "açılmayan ses": r"Ses +Intel +8086:2668  hda         BAŞLATILAMADI",
+                "xhci": r"USB +QEMU +1b36:000d  xhci        çalışıyor",
+                "ekran kartı": r"Ekran kartı +QEMU +1234:1111 +UEFI ekranı",
+                "klavye": r"0627:0001  klavye\n", "fare": r"0627:0001  fare\n",
+                "öteki aygıt": r"Öteki PCI[^\n]*\n.*1af4:10(05|44)"}.items():
+                vm.denetle(ad, re.search(desen, vm.out(), re.S if ad == "öteki aygıt" else 0), vm.out()[-2500:])
+            vm.shot("rapor-1")
+            vm.case("ikinci kez", "rapor", "Kaydedildi: /Home/Rapor.txt", no=["error"], t=15)
+            vm.case("olmayan sıra", '"%d %d %d <%s>\\n", PciGet(999, 0), PciGet(0, 9), UsbGet(-1, 0), PciDrv(-5);', "-1 -1 -1 <>\n")
+            kapat(vm)
+        c = linux("mcopy", "-i", part, "::Rapor.txt", "-")
+        vm_r.denetle("Linux dosyayı okuyor", c.stdout.startswith("AthenaOs ") and "USB aygıtları\n" in c.stdout, c.stdout + c.stderr)
+        gizli = [s for s in ("GIZLI", mac, mac.replace(":", ""), "10.0.2.", "11111111") if s.lower() in c.stdout.lower()]
+        vm_r.denetle("kimlik bilgisi yok", c.stdout and not gizli, str(gizli))
+        uzun = [s for s in c.stdout.splitlines() if len(s) > 80]
+        vm_r.denetle("satırlar 80 sütuna sığıyor", not uzun, str(uzun))
+
+    def bos(vm_r, _):
+        with makine(vm_r, "rapor-bos") as vm:
+            vm.case("aygıtsız", "rapor", "USB aygıtları\n  yok\n", "Ağ            bağlı değil", "yalnız bellekte",
+                    "dosya kapanınca silinir", no=["error"], t=15)
+
+    def usbden(vm_r, d):
+        # Kalıcı disk USB bellekte, yanında NVMe; diskin seri numarası rapora girmemeli.
+        img = d / "usb.img"
+        yeni_disk(img, "64")
+        ek = ["-device", "qemu-xhci,id=x", "-drive", f"if=none,id=u,format=raw,file={img}", "-device", "usb-storage,bus=x.0,drive=u",
+              "-drive", "if=none,id=n,format=raw,file=null-co://,file.size=64M", "-device", "nvme,serial=GIZLINVME,drive=n"]
+        with makine(vm_r, "rapor-usb", ek=ek, dene=4) as vm:
+            vm.case("USB bellek ve NVMe", "rapor", "46f4:0001  disk\n", "nvme        çalışıyor", "kalıcı diskte", no=["error", "GIZLI"], t=15)
+
+    with tempfile.TemporaryDirectory(prefix="rt-rapor-") as d, concurrent.futures.ThreadPoolExecutor(3) as ex:
+        parca = [Rapor(r.name) for _ in range(3)]
+        for p, f in [(p, ex.submit(f, p, pathlib.Path(d))) for p, f in zip(parca, (tam, bos, usbden))]:
+            f.result()
+            r.fails += p.fails
+            r.lines += p.lines
 
 
 EKRANLAR = {  # ad: (kart, beklenen en, boy, kat)
@@ -3385,7 +3448,7 @@ def ag_kart(r, d, net):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu, saat)
+    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu, saat, donanim_raporu)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -3405,7 +3468,7 @@ jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik",
 jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("cozunurluk", cozunurluk), ("tekerlek", tekerlek), ("bellek", bellek)]
-jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu), ("saat", saat)]
+jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu), ("saat", saat), ("rapor", donanim_raporu)]
 jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("wifi", wifi), ("kurulum", kurulum), ("pvim", pvim), ("pkg", pkg), ("arkheos", arkheos), ("arkheos2", arkheos2), ("arkheos3", arkheos3)]
 if os.environ.get("SURUM"):
     jobs += [("surum", surum)]

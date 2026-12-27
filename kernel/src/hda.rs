@@ -56,6 +56,9 @@ const STALL: u32 = 50;
 /// Yanıt vermeyen kartlar için init() süresinin üst sınırı, ms.
 const BUDGET: u64 = 500;
 
+/// Sınıf ve alt sınıf: HD Audio.
+pub const CLASS_HDA: u32 = 0x0403;
+
 static HZ: AtomicU32 = AtomicU32::new(0);
 /// Akış tamponu; boşsa ses kartı yoktur.
 static BUF: AtomicPtr<u32> = AtomicPtr::new(null_mut());
@@ -348,10 +351,10 @@ pub fn init() {
     let mut end = None;
     for dev in &all {
         let a = dev.addr;
-        // Sınıf 04/03: HD Audio.
-        if a.read_u16(0x0A) != 0x0403 {
+        if a.class() >> 8 != CLASS_HDA {
             continue;
         }
+        pci::bildir(a, false);
         let end = *end.get_or_insert_with(|| arch::ticks() + BUDGET);
         let name = format!("{:02x}:{:02x}.{} {:04x}:{:04x}", a.bus, a.dev, a.func, dev.vendor, dev.device);
         let Some((r, size)) = a.mem_bars()[0].and_then(|b| Some((Regs(dma::mmio(b.base, b.size)?), b.size)))
@@ -361,6 +364,7 @@ pub fn init() {
         };
         if let Some(n) = open(dev, &all, r, size, end) {
             arch::serial(&format!("hda: {name} hazır, {n} çıkış\n"));
+            pci::bildir(a, true);
             return;
         }
         // Kullanılmayan denetleyici sıfırlamada bırakılır ve belleğe erişemez.

@@ -116,9 +116,15 @@ pub fn kapat() {
     }
 }
 
+pub const AD: &str = "mt7921";
+
+pub fn tanir(d: &pci::Device) -> bool {
+    IDS.contains(&(d.vendor, d.device))
+}
+
 fn bul() -> Option<(Vec<pci::Device>, pci::Device)> {
     let devs = pci::scan();
-    let d = *devs.iter().find(|d| IDS.contains(&(d.vendor, d.device)))?;
+    let d = *devs.iter().find(|d| tanir(d))?;
     Some((devs, d))
 }
 

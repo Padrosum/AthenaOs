@@ -1,4 +1,5 @@
 //! PCI taraması (yapılandırma alanı, 0xCF8/0xCFC).
+use crate::global::Global;
 use alloc::vec::Vec;
 use core::arch::asm;
 
@@ -71,12 +72,6 @@ impl Addr {
 
     pub fn read_u8(self, offset: u8) -> u8 {
         (self.read_u32(offset) >> ((offset & 3) * 8)) as u8
-    }
-
-    /// (sınıf, alt sınıf, arayüz) üçlüsü.
-    pub fn class_code(self) -> (u8, u8, u8) {
-        let v = self.read_u32(0x08);
-        ((v >> 24) as u8, (v >> 16) as u8, (v >> 8) as u8)
     }
 
     /// Sınıf, alt sınıf ve programlama arayüzü: 0x010601 = AHCI, 0x010802 = NVMe.
@@ -261,11 +256,6 @@ pub struct Device {
 }
 
 impl Device {
-    /// (sınıf, alt sınıf, arayüz) üçlüsü.
-    pub fn class_code(self) -> (u8, u8, u8) {
-        self.addr.class_code()
-    }
-
     /// PCI-to-PCI köprüsüyse (ikincil, alt) veri yolu aralığını döner.
     pub fn bridge_buses(self) -> Option<(u8, u8)> {
         if self.header_type != 1 {
@@ -275,6 +265,22 @@ impl Device {
         let sub = self.addr.read_u8(0x1A);
         (sec != 0 && sec <= sub).then_some((sec, sub))
     }
+}
+
+static DENENEN: Global<Vec<(Addr, bool)>> = Global::new(Vec::new());
+
+/// Sürücü aygıtı açmayı denedi; `oldu` sonucudur. Donanım raporu okur.
+pub fn bildir(addr: Addr, oldu: bool) {
+    let v = DENENEN.get();
+    match v.iter_mut().find(|(a, _)| *a == addr) {
+        Some(e) => e.1 = oldu,
+        None => v.push((addr, oldu)),
+    }
+}
+
+/// Açma denemesinin sonucu; hiç denenmediyse `None`.
+pub fn denendi(addr: Addr) -> Option<bool> {
+    DENENEN.get().iter().find(|(a, _)| *a == addr).map(|e| e.1)
 }
 
 /// Bütün PCI veri yollarını, köprü arkasındakileri ve çok işlevli aygıtları tarar.

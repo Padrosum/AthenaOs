@@ -25,6 +25,7 @@ use alloc::vec::Vec;
 use core::sync::atomic::{AtomicBool, Ordering, compiler_fence};
 use ctrl::{CAPS_LED_DIRTY, CAPS_LED_ON, Controller};
 
+pub const CLASS_XHCI: u32 = 0x0C0330;
 const MAX_CONTROLLERS: usize = 8;
 /// `init()` için toplam en kötü durum zaman bütçesi (ms; ~3 sn sınırı altında).
 const INIT_BUDGET_MS: u64 = 2800;
@@ -75,6 +76,8 @@ pub struct DeviceInfo {
     pub serial: u32,
     pub ctrl_id: usize,
     pub slot_id: u8,
+    pub vendor: u16,
+    pub product: u16,
     pub interfaces: Vec<IfaceInfo>,
 }
 
@@ -132,7 +135,7 @@ pub fn init() {
     let xhci_devs: Vec<pci::Device> = devs
         .iter()
         .copied()
-        .filter(|d| d.header_type == 0 && d.class_code() == (0x0C, 0x03, 0x30))
+        .filter(|d| d.header_type == 0 && d.addr.class() == CLASS_XHCI)
         .take(MAX_CONTROLLERS)
         .collect();
 
@@ -147,7 +150,9 @@ pub fn init() {
             break;
         }
         let id = with_state(|st| st.ctrls.len());
-        if let Some(ctrl) = Controller::probe(id, &devs, d, deadline) {
+        let ctrl = Controller::probe(id, &devs, d, deadline);
+        pci::bildir(d.addr, ctrl.is_some());
+        if let Some(ctrl) = ctrl {
             with_state(|st| st.ctrls.push(ctrl));
             enum_dev::init_root_ports(id, deadline);
         }

@@ -47,6 +47,19 @@ pub fn find() -> Option<Box<dyn Nic>> {
     v.or_else(|| e1000::find(&devs)).or_else(|| rtl8168::find(&devs))
 }
 
+/// Bu ağ kartını tanıyan sürücünün adı.
+pub fn surucu_adi(d: &pci::Device) -> Option<&'static str> {
+    if virtio::tanir(d) {
+        Some("virtio-net")
+    } else if rtl8168::tanir(d) {
+        Some("rtl8168")
+    } else if mt7921::tanir(d) {
+        Some(mt7921::AD)
+    } else {
+        e1000::tanir(d).map(|e| e.1)
+    }
+}
+
 fn interrupts_enabled() -> bool {
     let rflags: u64;
     unsafe { asm!("pushfq; pop {}", out(reg) rflags, options(nomem, preserves_flags)) };

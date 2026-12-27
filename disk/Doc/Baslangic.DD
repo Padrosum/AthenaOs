@@ -29,6 +29,7 @@ $FG,18$Kılavuz$FG$
   $LK,"Kısayollar",A="FI:/Doc/Kisayol.DD"$
   $LK,"Kabuk ve dosyalar",A="FI:/Doc/Kabuk.DD"$
   $LK,"Kalıcı klasör /Home",A="FI:/Doc/Home.DD"$
+  $LK,"Donanım raporu",A="FI:/Doc/Kabuk.DD,rapor"$
   $LK,"Editör",A="FI:/Doc/Editor.DD"$  $LK,"pvim (Vim benzeri)",A="FI:/Doc/Pvim.DD"$
   $LK,"Ses ve müzik",A="FI:/Doc/Ses.DD"$
   $LK,"Çizim, klavye ve fare",A="FI:/Doc/Cizim.DD"$

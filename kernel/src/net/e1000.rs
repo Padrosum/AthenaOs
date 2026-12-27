@@ -164,15 +164,18 @@ pub struct E1000 {
     tx_bufs: Option<DmaBuf>,
 }
 
+/// e1000e mi ve adı; başka kartta `None`.
+pub fn tanir(d: &pci::Device) -> Option<(bool, &'static str)> {
+    let bizim = d.header_type == 0 && d.vendor == PCI_VENDOR_INTEL;
+    DEV_IDS.iter().find(|e| bizim && e.0 == d.device).map(|e| (e.1, e.2))
+}
+
 pub fn find(devs: &[pci::Device]) -> Option<Box<dyn Nic>> {
     for &d in devs {
-        if d.header_type != 0 || d.vendor != PCI_VENDOR_INTEL {
-            continue;
-        }
-        let Some(&(_, is_e1000e, name)) = DEV_IDS.iter().find(|&&(id, _, _)| id == d.device) else {
-            continue;
-        };
-        if let Some(nic) = init_device(devs, d.addr, is_e1000e, name) {
+        let Some((is_e1000e, name)) = tanir(&d) else { continue };
+        let nic = init_device(devs, d.addr, is_e1000e, name);
+        pci::bildir(d.addr, nic.is_some());
+        if let Some(nic) = nic {
             return Some(Box::new(nic));
         }
     }

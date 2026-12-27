@@ -1,7 +1,7 @@
 //! HolyC'den çağrılabilen çekirdek işlevleri.
 use crate::gfx::{self, TRANSPARENT};
 use crate::pencere::{self, cur};
-use crate::{arch, ayar, con, disk, gorev, goruntu, heap, kbd, net, ses, wav};
+use crate::{arch, ayar, con, disk, donanim, gorev, goruntu, heap, kbd, net, ses, wav, xhci};
 use alloc::format;
 use alloc::string::String;
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -190,6 +190,14 @@ host! {
     "Ticks", 0, |_, _| Ok(I64(arch::ticks() as i64));
     "MemUsed", 0, |_, _| Ok(I64(heap::HEAP.used() as i64));
     "MemTotal", 0, |_, _| Ok(I64(heap::HEAP.total() as i64));
+    // Donanım. PciCnt veri yolunu yeniden tarar; PciGet ve PciDrv son taramayı okur.
+    "SysInfo", 1, |vm: &mut Vm, a: &[Value]| vm.intern_str(&donanim::bilgi(int(a, 0)));
+    "RamTotal", 0, |_, _| Ok(I64(donanim::bellek_mb() as i64));
+    "PciCnt", 0, |_, _| Ok(I64(donanim::pci_say() as i64));
+    "PciGet", 2, |_, a| Ok(I64(donanim::pci_al(int(a, 0), int(a, 1))));
+    "PciDrv", 1, |vm: &mut Vm, a: &[Value]| vm.intern_str(donanim::surucu(int(a, 0)));
+    "UsbCnt", 0, |_, _| Ok(I64(xhci::devices().len() as i64));
+    "UsbGet", 2, |_, a| Ok(I64(donanim::usb_al(int(a, 0), int(a, 1))));
     "ScrW", 0, |_, _| Ok(I64(gfx::get().fb.w as i64));
     "ScrH", 0, |_, _| Ok(I64(gfx::get().fb.h as i64));
     "ScrScale", 0, |_, _| Ok(I64(gfx::get().zoom as i64 / 2));

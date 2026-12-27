@@ -56,9 +56,15 @@ struct Kart {
     kapali: bool,
 }
 
+pub fn tanir(d: &pci::Device) -> bool {
+    d.header_type == 0 && d.vendor == REALTEK && matches!(d.device, 0x8168 | 0x8161)
+}
+
 pub fn find(devs: &[pci::Device]) -> Option<Box<dyn Nic>> {
-    let d = devs.iter().find(|d| d.header_type == 0 && d.vendor == REALTEK && matches!(d.device, 0x8168 | 0x8161))?;
-    match ac(devs, d.addr) {
+    let d = devs.iter().find(|d| tanir(d))?;
+    let kart = ac(devs, d.addr);
+    pci::bildir(d.addr, kart.is_ok());
+    match kart {
         Ok(k) => Some(Box::new(k)),
         Err(e) => {
             *NEDEN.get() = format!("Realtek {:04x} açılamadı: {e}", d.device);

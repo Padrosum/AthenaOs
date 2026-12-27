@@ -99,7 +99,7 @@ Yazıldı, QEMU'da sınandı, ThinkPad E16 Gen 1'de denendi. İlk indirilebilir 
 ### 0.9.5
 Sırayla yapılır; üçü bitince yayımlanır.
 
-1. **`rapor` komutu**
+1. **`rapor` komutu** (yazıldı, `/Lib/Rapor.HC`; QEMU'da sınandı, gerçek bilgisayarda denenecek)
    - Bilgisayar modeli, işlemci, bellek, ekran, diskler, ağ ve ses kartları, USB aygıtları ve sürücülerin durumu.
    - Ekrana ve `/Home` içinde tek bir metin dosyasına yazar. Parola, Wi-Fi adı, MAC adresi ve seri numarası yazmaz.
    - **Bitti:** QEMU'daki aygıtlar raporda doğru görünüyor; ThinkPad E16'da alınan dosya Linux'ta okunuyor.

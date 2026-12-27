@@ -225,19 +225,20 @@ pub struct VirtioBlk {
 }
 
 /// Bulunan bütün virtio-blk aygıtları, PCI sırasıyla. Çalıştırılamayan aygıt atlanır.
+pub fn tanir(d: &pci::Device) -> bool {
+    d.header_type == 0 && d.vendor == PCI_VENDOR_VIRTIO && matches!(d.device, PCI_DEV_BLK_TRANS | PCI_DEV_BLK_MODERN)
+}
+
 pub fn find() -> Vec<VirtioBlk> {
     let devs = pci::scan();
     let mut out = Vec::new();
     for &d in &devs {
-        if d.header_type != 0 || d.vendor != PCI_VENDOR_VIRTIO {
+        if !tanir(&d) {
             continue;
         }
-        if d.device != PCI_DEV_BLK_TRANS && d.device != PCI_DEV_BLK_MODERN {
-            continue;
-        }
-        if let Some(blk) = init_device(&devs, d.addr) {
-            out.push(blk);
-        }
+        let blk = init_device(&devs, d.addr);
+        pci::bildir(d.addr, blk.is_some());
+        out.extend(blk);
     }
     out
 }

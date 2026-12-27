@@ -14,7 +14,7 @@ use blok::{BlockDev, Error, Result, SECTOR, check};
 use core::cell::RefCell;
 use core::sync::atomic::{Ordering, fence};
 
-const CLASS_NVME: u32 = 0x010802;
+pub const CLASS_NVME: u32 = 0x010802;
 
 const CAP: u64 = 0x00;
 const CC: u64 = 0x14;
@@ -417,6 +417,7 @@ pub fn find() -> Vec<Box<dyn BlockDev>> {
         if d.header_type != 0 || d.addr.class() != CLASS_NVME {
             continue;
         }
+        pci::bildir(d.addr, false);
         let Some(bar) = d.addr.mem_bars()[0] else { continue };
         if bar.size < DOORBELLS || dma::mmio(bar.base, DOORBELLS).is_none() {
             continue;
@@ -428,6 +429,7 @@ pub fn find() -> Vec<Box<dyn BlockDev>> {
             arch::serial("nvme: denetleyici başlatılamadı\n");
             continue;
         };
+        pci::bildir(d.addr, true);
         let ids = ctrl.namespaces();
         let ctrl = Rc::new(RefCell::new(ctrl));
         for nsid in ids {
