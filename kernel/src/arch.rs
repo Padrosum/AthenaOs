@@ -1,7 +1,7 @@
 //! x86_64 donanımı: GDT/IDT, 8259, PIT, RTC, seri port.
 use crate::global::Global;
 use core::arch::{asm, global_asm};
-use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use core::sync::atomic::{AtomicI64, AtomicU64, Ordering::Relaxed};
 
 pub fn outb(port: u16, v: u8) {
     unsafe { asm!("out dx, al", in("dx") port, in("al") v, options(nomem, nostack)) }
@@ -243,8 +243,37 @@ pub fn ticks() -> u64 {
 pub fn tsc_us(d: u64) -> u64 {
     d / TSC_PER_US.load(Relaxed)
 }
+/// UTC sayılan saat: donanım saati ile kullanıcının düzeltmesi. Donanım saati hiç değiştirilmez, onu
+/// bilgisayarın öteki sistemi de kullanır.
 pub fn unix_ms() -> i64 {
-    (BOOT_UNIX.load(Relaxed) * 1000 + ticks()) as i64
+    (BOOT_UNIX.load(Relaxed) * 1000 + ticks()) as i64 + FARK.load(Relaxed) * 1000
+}
+/// Seçilen saat diliminde duvar saati; ekranda ve dosyalarda bu görünür.
+pub fn yerel_ms() -> i64 {
+    unix_ms() + DILIM.load(Relaxed) * 60_000
+}
+/// Donanım saatine eklenen saniye ve saat dilimi, dakika. `ayar` saklar.
+pub static FARK: AtomicI64 = AtomicI64::new(0);
+pub static DILIM: AtomicI64 = AtomicI64::new(0);
+
+/// Yerel yıl, ay, gün, saat, dakika, saniye.
+pub fn yerel() -> [i64; 6] {
+    let s = yerel_ms().div_euclid(1000);
+    let ((y, m, d), t) = (civil(s.div_euclid(86400)), s.rem_euclid(86400));
+    [y, m, d, t / 3600, t / 60 % 60, t % 60]
+}
+
+/// Yerel saat verilen an olsun diye gereken `FARK`. Gün, kısa ayda ayın sonuna iner; geçersiz
+/// değerde `None`.
+pub fn fark_bul([y, m, d, h, mi, s]: [i64; 6]) -> Option<i64> {
+    let gecerli = (2000..2100).contains(&y) && (1..=12).contains(&m) && (1..=31).contains(&d);
+    if !gecerli || !(0..24).contains(&h) || !(0..60).contains(&mi) || !(0..60).contains(&s) {
+        return None;
+    }
+    let sonraki = if m == 12 { days_from_civil(y + 1, 1, 1) } else { days_from_civil(y, m + 1, 1) };
+    let gun = (days_from_civil(y, m, 1) + d - 1).min(sonraki - 1);
+    let istenen = gun * 86400 + h * 3600 + mi * 60 + s;
+    Some(FARK.load(Relaxed) + istenen - yerel_ms().div_euclid(1000))
 }
 
 fn rtc_unix() -> u64 {

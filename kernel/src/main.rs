@@ -69,7 +69,7 @@ static HAL: Hal = Hal {
             gorev::sleep_until(end);
         }
     },
-    now_ms: arch::unix_ms,
+    now_ms: arch::yerel_ms,
     interrupted: || {
         gorev::check();
         pencere::cur().take_break()

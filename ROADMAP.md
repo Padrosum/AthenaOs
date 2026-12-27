@@ -92,6 +92,10 @@ Yazıldı, QEMU'da sınandı, ThinkPad E16 Gen 1'de denendi. İlk indirilebilir 
 - `wav dosya` ve `WavPlay`: 8 kayda kadar aynı anda, notalarla karışarak çalar.
 - **Bitti:** Kaydedilen PNG Linux'ta açılıyor ve ekranla aynı; WAV'ın perdesi ses kartı kaydında doğru.
 
+### 0.9.1
+- Ekran görüntüsü, WAV ve Ayarlar > Saat: saat dilimi, tarih ve saati elle ayarlama (`TimeGet`, `TimeSet`). Donanım saatine yazılmaz; yaz saati kendiliğinden değişmez.
+- **Bitti:** Ayarlanan saat yeniden açılışta duruyor, dosya tarihleri yerel saatle yazılıyor.
+
 ### 1.0
 Yukarıdakiler sınanmış, Türkçe kullanım kılavuzu ve HolyP başlangıç dersi sistemin içinde.
 

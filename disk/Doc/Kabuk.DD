@@ -51,12 +51,16 @@ $HL,1$  Clear;
 $FG,19$Color(yazı, zemin)$FG$ iki farklı renk ister: 0-15 sabit renkler, 16-22 tema renkleri.
 $HL,1$  Color(14, 1);      // lacivert üstüne sarı
   Color(16, 17);     // temaya dön$HL,0$
-$FG,19$Ayarlar;$FG$ renk temasını, çözünürlüğü, klavyeyi, sesi ve Wi-Fi'yi değiştiren pencereyi açar; üst çubuktaki $FG,19$Ayarlar$FG$ düğmesi de aynı işi görür. Seçimler /Home/Ayarlar.txt dosyasında saklanır. Programdan: $FG,19$CfgGet(ad)$FG$ okur, $FG,19$CfgSet(ad, değer)$FG$ değiştirir ve saklar. Adlar: "tema" (0 bordo, 1 gece bordosu, 2 TempleOS mavisi), "klavye" (0 Türkçe, 1 ABD), "ses" (0 kapalı, 1 açık), "cozunurluk" (0 klasik 640x480; ötekiler ekrana göre değişir). $FG,19$CfgOpen;$FG$ pencerenin kendisini açar. $FG,19$HomeDsk$FG$ kalıcı bir disk bağlıysa TRUE olur.
+$FG,19$Ayarlar;$FG$ renk temasını, çözünürlüğü, klavyeyi, sesi, saati ve Wi-Fi'yi değiştiren pencereyi açar; üst çubuktaki $FG,19$Ayarlar$FG$ düğmesi de aynı işi görür. Seçimler /Home/Ayarlar.txt dosyasında saklanır. Programdan: $FG,19$CfgGet(ad)$FG$ okur, $FG,19$CfgSet(ad, değer)$FG$ değiştirir ve saklar. Adlar: "tema" (0 bordo, 1 gece bordosu, 2 TempleOS mavisi), "klavye" (0 Türkçe, 1 ABD), "ses" (0 kapalı, 1 açık), "cozunurluk" (0 klasik 640x480; ötekiler ekrana göre değişir), "dilim" (saat dilimi, UTC'den dakika farkı: Türkiye 180), "saatfark" (donanım saatine eklenen saniye). $FG,19$CfgOpen;$FG$ pencerenin kendisini açar. $FG,19$HomeDsk$FG$ kalıcı bir disk bağlıysa TRUE olur.
 $HL,1$  Ayarlar;
   "Tema: %d\n", CfgGet("tema");
   "Kalıcı disk: %d\n", HomeDsk;$HL,0$
 $FG,19$Print Screen$FG$ ya da $FG,19$Ctrl+Alt+S$FG$ ekranın görüntüsünü /Home/ScreenShot klasörüne PNG olarak kaydeder; dosyanın adı tarih ve saattir. Fare imleci görüntüye girmez. Programdan $FG,19$ScrShot$FG$ aynı işi yapar ve dosyanın yolunu verir.
 $HL,1$  "%s\n", ScrShot;$HL,0$
+Saat üst çubukta durur. İlk açılışta bilgisayarın donanım saatidir; Linux kurulu bilgisayarlarda bu çoğunlukla UTC'dir ve Türkiye'den 3 saat geridir. $FG,19$Ayarlar$FG$ penceresindeki Saat sekmesinden dilimini seç, saat yine yanlışsa düzelt. Yaz saati kendiliğinden değişmez. Donanım saatine dokunulmaz, düzeltme /Home/Ayarlar.txt dosyasında kalır.
+Programdan: $FG,19$TimeGet(no)$FG$ 0 yıl, 1 ay, 2 gün, 3 saat, 4 dakika, 5 saniye verir. $FG,19$TimeSet(yıl, ay, gün, saat, dakika, saniye)$FG$ saati ayarlar. $FG,19$Date;$FG$ tarihi ve saati yazar.
+$HL,1$  "%02d:%02d\n", TimeGet(3), TimeGet(4);
+  Date;$HL,0$
 $FG,19$History;$FG$ yazdığın komutları listeler.
 $HL,1$  History;$HL,0$
 $FG,19$KbdUS(abd)$FG$: 1 ABD klavyesine, 0 Türkçe Q'ya geçer; saklanmaz, kalıcısı Ayarlar'dadır.

@@ -42,14 +42,14 @@ Derlemene gerek yok: [son sürüm](https://github.com/Padrosum/AthenaOs/releases
 
 | Dosya | Ne için |
 |---|---|
-| `AthenaOs-0.9.0-usb.img.xz` | USB bellek. Dosyaların ve ayarların bellekte kalır, Wi-Fi firmware'i içindedir |
-| `AthenaOs-0.9.0.iso` | Sanal makine ya da kısa deneme. Yaptıkların kapatınca silinir |
+| `AthenaOs-0.9.1-usb.img.xz` | USB bellek. Dosyaların ve ayarların bellekte kalır, Wi-Fi firmware'i içindedir |
+| `AthenaOs-0.9.1.iso` | Sanal makine ya da kısa deneme. Yaptıkların kapatınca silinir |
 
 **USB belleğe yazmak** (512 MB ya da büyük; **bellekteki her şey silinir**):
 
 - Windows, macOS, Linux: [balenaEtcher](https://etcher.balena.io) ile `.img.xz` dosyasını seç, belleğe yaz. Rufus da olur.
 - Linux'ta komutla: belleğin adını `lsblk` ile bul, `sdX` yerine onu yaz. Yanlış ad yanlış diski siler:
-  `xz -dc AthenaOs-0.9.0-usb.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync`
+  `xz -dc AthenaOs-0.9.1-usb.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync`
 
 Sonra [açmak için](#usb-belleğe-kur) adımlarını izle. Hazır imaj şifresizdir ve dosyaların için yaklaşık 445 MB yer
 ayırır. Şifreli ya da daha büyük alan için aşağıdaki kurulum aracını kullan.
@@ -58,7 +58,7 @@ ayırır. Şifreli ya da daha büyük alan için aşağıdaki kurulum aracını 
 
 ```bash
 qemu-system-x86_64 -M q35 -enable-kvm -cpu host -m 1G -vga std -nic user,model=virtio-net-pci \
-  -drive if=pflash,format=raw,readonly=on,file=/usr/share/edk2/x64/OVMF_CODE.4m.fd -cdrom AthenaOs-0.9.0.iso
+  -drive if=pflash,format=raw,readonly=on,file=/usr/share/edk2/x64/OVMF_CODE.4m.fd -cdrom AthenaOs-0.9.1.iso
 ```
 
 ## QEMU'da dene

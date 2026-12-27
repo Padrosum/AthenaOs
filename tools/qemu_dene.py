@@ -1671,6 +1671,52 @@ def goruntu(r):
                 r.denetle("ekranla aynı", len(farkli) <= 14 * 16 + 4 * 64, f"{len(farkli)} nokta, ilk {farkli[:3]}")
 
 
+def saat(r):
+    """Saat dilimi ve saati elle ayarlama: pencere, işlevler, kalıcılık, dosya tarihleri. Donanım saati sabit başlar."""
+    rtc = ["-rtc", "base=2026-12-31T22:30:00"]
+    with tempfile.TemporaryDirectory(prefix="rt-saat-") as d:
+        img = pathlib.Path(d) / "home.img"
+        part = yeni_disk(img, "64")
+        with makine(r, "saat1", img, ek=rtc) as vm:
+            vm.case("başta donanım saati", "Date;", "Per 31.12.2026 22:3")
+            vm.type("ayarlar\n")
+            time.sleep(1)
+            tus(vm, *["right"] * 5)
+            time.sleep(0.2)
+            vm.shot("saat-1")
+            tus(vm, "ret", "ret", "ret")  # UTC+0'dan üç adım: İstanbul
+            time.sleep(0.3)
+            vm.shot("saat-2-istanbul")
+            tus(vm, "esc")
+            time.sleep(0.5)
+            # Yılbaşını geçer: gün, ay ve yıl da ilerler.
+            vm.case("İstanbul", '"d=%d\\n", CfgGet("dilim"); Date;', "d=180\n", "Cum 01.01.2027 01:3")
+            vm.case("Now yerel", '"s=%d\\n", Now / 3600000 % 24;', "s=1\n")
+            vm.case("Arkheos yerel", 'Write("/Home/s.motorice", "yaz tarih"); Arkheos("/Home/s.motorice");', "01.01.2027\n")
+            vm.type("ayarlar\n")
+            time.sleep(1)
+            tus(vm, *["right"] * 5, "down", "equal", "equal")  # saat 01 -> 23, gün aynı
+            # Fare: dakika satırında [+], sonra yıl satırında [-]
+            tikla(vm, 328 + 304 - 30, 16 + 56 + 40)
+            tikla(vm, 328 + 120, 16 + 56 + 100)
+            time.sleep(0.3)
+            vm.shot("saat-3-elle")
+            tus(vm, "esc")
+            time.sleep(0.5)
+            vm.case("elle ayarlandı", "Date;", "Per 01.01.2026 23:3")
+            vm.case("TimeSet", 'TimeSet(2028, 2, 31, 7, 5, 9); Date; "%d\\n", TimeGet(0) + TimeGet(1) + TimeGet(2);', "Sal 29.02.2028 07:05:", "2059\n")
+            vm.case("geçersiz saat", "TimeSet(2028, 13, 1, 0, 0, 0);", "TimeSet: yıl 2000-2099")
+            vm.case("geçersiz dilim", 'CfgSet("dilim", 900);', "dilim -720-840 arası")
+            vm.case("yanlış saat değiştirmedi", 'Date; Write("/Home/t.txt", "x");', "29.02.2028 07:05:")
+            vm.case("eksi dilim", 'CfgSet("dilim", -210); Date; CfgSet("dilim", 180);', "29.02.2028 00:35:")
+            vm.case("görüntü adı", '"%s\\n", ScrShot;', "/Home/ScreenShot/2028-02-29-0705")
+            kapat(vm)
+        c = linux("mdir", "-i", part, "::t.txt")
+        r.denetle("dosya tarihi yerel", re.search(r"2028-02-29 +7:0[56]", c.stdout), c.stdout + c.stderr)
+        with makine(r, "saat2", img, ek=["-rtc", "base=2026-12-31T23:30:00"]) as vm:  # bir saat sonra
+            vm.case("yeniden açılışta duruyor", "Date;", "Sal 29.02.2028 08:0")
+
+
 EKRANLAR = {  # ad: (kart, beklenen en, boy, kat)
     "1080p": ("VGA,edid=on,xres=1920,yres=1080", 1920, 1080, 2),
     "4k": ("VGA,vgamem_mb=64,edid=on,xres=3840,yres=2160,xmax=3840,ymax=2160,refresh_rate=50000", 3840, 2160, 4),
@@ -2226,7 +2272,7 @@ def ayarlar(r):
             tus(vm, "down", "ret")
             time.sleep(0.2)
             vm.shot("y2-gece")
-            tikla(vm, 328 + 120, 16 + 12)
+            tikla(vm, 328 + 105, 16 + 12)
             time.sleep(0.2)
             vm.shot("y3-klavye")
             tikla(vm, 328 + 60, 16 + 78)  # ABD
@@ -2244,7 +2290,10 @@ def ayarlar(r):
             vm.shot("y4c-wifi-yok")
             tus(vm, "right")
             time.sleep(0.2)
-            vm.shot("y5-sistem")
+            vm.shot("y5-saat")
+            tus(vm, "right")
+            time.sleep(0.2)
+            vm.shot("y5b-sistem")
             tus(vm, "esc")
             time.sleep(0.5)
             vm.case("pencere kapandı, Türkçe seçili", '"k=%d\\n", CfgGet("klavye");', "k=0\n")
@@ -3336,7 +3385,7 @@ def ag_kart(r, d, net):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu)
+    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu, saat)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -3356,7 +3405,7 @@ jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik",
 jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("cozunurluk", cozunurluk), ("tekerlek", tekerlek), ("bellek", bellek)]
-jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu)]
+jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu), ("saat", saat)]
 jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("wifi", wifi), ("kurulum", kurulum), ("pvim", pvim), ("pkg", pkg), ("arkheos", arkheos), ("arkheos2", arkheos2), ("arkheos3", arkheos3)]
 if os.environ.get("SURUM"):
     jobs += [("surum", surum)]

@@ -1,14 +1,21 @@
 //! Kalıcı ayarlar: `/Home/Ayarlar.txt`, her satır `ad=sayı`.
-use crate::{gfx, kbd, pencere, ses};
+use crate::{arch, gfx, kbd, pencere, ses};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 const PATH: &str = "/Home/Ayarlar.txt";
-/// Ad ve geçerli değer sayısı; çözünürlüğün değerleri ekrana bağlıdır (`gfx::modes`).
-const ALL: [(&str, i64); 4] =
-    [("tema", gfx::THEMES.len() as i64), ("klavye", 2), ("ses", 2), ("cozunurluk", i64::MAX)];
+/// Ad, en küçük ve en büyük değer; çözünürlüğün değerleri ekrana bağlıdır (`gfx::modes`).
+/// `dilim`: UTC'den dakika farkı. `saatfark`: donanım saatine eklenen saniye, en çok yüz yıl.
+const ALL: [(&str, i64, i64); 6] = [
+    ("tema", 0, gfx::THEMES.len() as i64 - 1),
+    ("klavye", 0, 1),
+    ("ses", 0, 1),
+    ("cozunurluk", 0, i64::MAX),
+    ("dilim", -720, 840),
+    ("saatfark", -3_200_000_000, 3_200_000_000),
+];
 /// Saklanan çözünürlük. Bu ekranda bulunmayabilir; o zaman en yakını açılır, seçim yine korunur.
 static SCREEN: AtomicUsize = AtomicUsize::new(0);
 
@@ -18,21 +25,25 @@ pub fn get(name: &str) -> Result<i64, String> {
         "klavye" => kbd::LAYOUT_US.load(Relaxed) as i64,
         "ses" => !ses::muted() as i64,
         "cozunurluk" => gfx::mode() as i64,
+        "dilim" => arch::DILIM.load(Relaxed),
+        "saatfark" => arch::FARK.load(Relaxed),
         _ => return Err(format!("Ayar yok: {name}")),
     })
 }
 
 fn apply(name: &str, n: i64) -> Result<(), String> {
-    let Some((_, count)) = ALL.iter().find(|a| a.0 == name) else {
+    let Some(&(_, min, max)) = ALL.iter().find(|a| a.0 == name) else {
         return Err(format!("Ayar yok: {name}"));
     };
-    if !(0..*count).contains(&n) {
-        return Err(format!("{name} 0-{} arası olmalı", count - 1));
+    if !(min..=max).contains(&n) {
+        return Err(format!("{name} {min}-{max} arası olmalı"));
     }
     match name {
         "tema" => gfx::set_theme(n as usize),
         "klavye" => kbd::LAYOUT_US.store(n != 0, Relaxed),
         "ses" => ses::mute(n == 0),
+        "dilim" => arch::DILIM.store(n, Relaxed),
+        "saatfark" => arch::FARK.store(n, Relaxed),
         _ => {
             let all = gfx::modes();
             let Some(m) = all.iter().find(|m| m.id as i64 == n) else {
@@ -50,7 +61,7 @@ fn apply(name: &str, n: i64) -> Result<(), String> {
 pub fn set(name: &str, n: i64) -> Result<(), String> {
     apply(name, n)?;
     let mut s = String::new();
-    for (name, _) in ALL {
+    for (name, ..) in ALL {
         let n = if name == "cozunurluk" { SCREEN.load(Relaxed) as i64 } else { get(name)? };
         s += &format!("{name}={n}\n");
     }

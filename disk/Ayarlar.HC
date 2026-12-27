@@ -4,26 +4,29 @@
 
 // Tema renkleri: 16 yazı, 17 zemin, 18 başlık, 19 vurgu, 21 çubuk yazısı, 22 çubuk
 I64 AY_YAZI = 16, AY_ZEMIN = 17, AY_BASLIK = 18, AY_VURGU = 19, AY_CUBUK_YAZI = 21, AY_CUBUK = 22;
-I64 AY_SEKME = 6, AY_SATIR_Y = 56, AY_SATIR_BOY = 20;
+I64 AY_SEKME = 7, AY_SATIR_Y = 56, AY_SATIR_BOY = 20;
 
-I64 AY_EKRAN = 1, AY_SES = 3, AY_WIFI = 4;   // özel davranan sekmeler
+I64 AY_EKRAN = 1, AY_SES = 3, AY_WIFI = 4, AY_SAAT = 5;   // özel davranan sekmeler
 
-U8 *ay_sekme_ad[6];
-ay_sekme_ad[0] = "Tema";    ay_sekme_ad[1] = "Ekran"; ay_sekme_ad[2] = "Klavye";
-ay_sekme_ad[3] = "Ses";     ay_sekme_ad[4] = "Wi-Fi"; ay_sekme_ad[5] = "Sistem";
-I64 ay_sekme_harf[6];
-ay_sekme_harf[0] = 4; ay_sekme_harf[1] = 5; ay_sekme_harf[2] = 6;
-ay_sekme_harf[3] = 3; ay_sekme_harf[4] = 5; ay_sekme_harf[5] = 6;
+U8 *ay_sekme_ad[7];
+ay_sekme_ad[0] = "Tema";    ay_sekme_ad[1] = "Ekran"; ay_sekme_ad[2] = "Tuş";
+ay_sekme_ad[3] = "Ses";     ay_sekme_ad[4] = "Wi-Fi"; ay_sekme_ad[5] = "Saat";
+ay_sekme_ad[6] = "Sistem";
+I64 ay_sekme_harf[7];
+ay_sekme_harf[0] = 4; ay_sekme_harf[1] = 5; ay_sekme_harf[2] = 3;
+ay_sekme_harf[3] = 3; ay_sekme_harf[4] = 5; ay_sekme_harf[5] = 4;
+ay_sekme_harf[6] = 6;
 
-// Her sekmenin ayarı ve seçenekleri; Wi-Fi ve Sistem sekmelerinde ayar yok.
-U8 *ay_ad[6];
+// Her sekmenin ayarı ve seçenekleri; Wi-Fi, Saat ve Sistem sekmelerini kendi işlevleri çizer.
+U8 *ay_ad[7];
 ay_ad[0] = "tema"; ay_ad[1] = "cozunurluk"; ay_ad[2] = "klavye"; ay_ad[3] = "ses"; ay_ad[4] = NULL;
-ay_ad[5] = NULL;
-U8 *ay_baslik[6];
+ay_ad[5] = NULL; ay_ad[6] = NULL;
+U8 *ay_baslik[7];
 ay_baslik[0] = "Renk teması"; ay_baslik[1] = "Çözünürlük"; ay_baslik[2] = "Klavye düzeni";
-ay_baslik[3] = "Sistem sesi"; ay_baslik[4] = "Kablosuz ağ"; ay_baslik[5] = "Bu bilgisayar";
-I64 ay_sayi[6];
-ay_sayi[0] = 3; ay_sayi[1] = 0; ay_sayi[2] = 2; ay_sayi[3] = 2; ay_sayi[4] = 0; ay_sayi[5] = 0;
+ay_baslik[3] = "Sistem sesi"; ay_baslik[4] = "Kablosuz ağ"; ay_baslik[5] = "Tarih ve saat";
+ay_baslik[6] = "Bu bilgisayar";
+I64 ay_sayi[7];
+ay_sayi[0] = 3; ay_sayi[1] = 0; ay_sayi[2] = 2; ay_sayi[3] = 2; ay_sayi[4] = 0; ay_sayi[5] = 6; ay_sayi[6] = 0;
 while (ScrOptVal(ay_sayi[1]) >= 0) ay_sayi[1]++;   // seçenekler bağlı ekrana göre değişir
 U8 *ay_secenek[16];         // sekme * 4 + satır; Ekran'ınkiler sistemden gelir
 ay_secenek[0] = "Bordo";     ay_secenek[1] = "Gece bordosu"; ay_secenek[2] = "TempleOS mavisi";
@@ -42,8 +45,8 @@ U8 *ay_wf_hata = "";
 
 I64 AySekmeX(I64 no)
 {
-  I64 i, x = 8;
-  for (i = 0; i < no; i++) x += ay_sekme_harf[i] * 8 + 10;
+  I64 i, x = 4;
+  for (i = 0; i < no; i++) x += ay_sekme_harf[i] * 8 + 8;
   return x;
 }
 
@@ -276,28 +279,136 @@ U0 AyWifiCiz()
     GrPrint(12, y, WifiMsg, AY_VURGU);
 }
 
+// ---- Saat sekmesi: ilk satır saat dilimi, ötekiler sırayla saat, dakika, gün, ay, yıl.
+
+I64 AY_EKSI_X = 112;        // [-] düğmesi; [+] sağ kenarda
+I64 AY_DILIM = 37;
+I64 ay_dilim[37];           // UTC'den fark, dakika
+U8 *ay_dilim_yer[37];
+I64 ay_dn;
+U0 AyD(I64 fark, U8 *yer) { ay_dilim[ay_dn] = fark; ay_dilim_yer[ay_dn++] = yer; }
+AyD(-720, "Baker Adası");           AyD(-660, "Samoa (ABD)");        AyD(-600, "Hawaii");
+AyD(-570, "Markiz Adaları");        AyD(-540, "Alaska");             AyD(-480, "Los Angeles");
+AyD(-420, "Denver");                AyD(-360, "Chicago, Meksiko");   AyD(-300, "New York, Lima");
+AyD(-240, "Santiago, La Paz");      AyD(-210, "Newfoundland");       AyD(-180, "Buenos Aires");
+AyD(-120, "Güney Georgia");         AyD(-60, "Azorlar");             AyD(0, "UTC, Londra (kış)");
+AyD(60, "Berlin, Paris (kış)");     AyD(120, "Atina, Kahire (kış)"); AyD(180, "İstanbul, Mekke");
+AyD(210, "Tahran");                 AyD(240, "Bakü, Dubai");         AyD(270, "Kabil");
+AyD(300, "Taşkent, Karaçi");        AyD(330, "Delhi");               AyD(345, "Katmandu");
+AyD(360, "Bişkek, Dakka");          AyD(390, "Yangon");              AyD(420, "Bangkok, Cakarta");
+AyD(480, "Pekin, Singapur");        AyD(525, "Eucla");               AyD(540, "Tokyo, Seul");
+AyD(570, "Darwin");                 AyD(600, "Sidney, Brisbane (kış)"); AyD(630, "Lord Howe (kış)");
+AyD(660, "Solomon Adaları");        AyD(720, "Auckland (kış)");      AyD(765, "Chatham (kış)");
+AyD(780, "Tonga");
+
+U8 *ay_saat_ad[6];
+ay_saat_ad[0] = "Dilim"; ay_saat_ad[1] = "Saat"; ay_saat_ad[2] = "Dakika";
+ay_saat_ad[3] = "Gün";   ay_saat_ad[4] = "Ay";   ay_saat_ad[5] = "Yıl";
+
+// Seçili dilimin listedeki yeri; dosyaya elle yazılmış bir değerse ondan önceki.
+I64 AyDilimNo()
+{
+  I64 i, n = 0;
+  for (i = 0; i < AY_DILIM; i++)
+    if (ay_dilim[i] <= CfgGet("dilim")) n = i;
+  return n;
+}
+
+I64 AyAyGun(I64 yil, I64 ay)
+{
+  if (ay == 2) {
+    if (yil % 4) return 28;
+    return 29;                // 2000-2099 arasında dörde bölünen her yıl
+  }
+  if (ay == 4 || ay == 6 || ay == 9 || ay == 11) return 30;
+  return 31;
+}
+
+// Seçili satırı bir artırır ya da azaltır; saat 23'ten sonra 0 olur, gün değişmez.
+U0 AySaatDegis(I64 yon)
+{
+  I64 yil = TimeGet(0), ay = TimeGet(1), gun = TimeGet(2), saat = TimeGet(3), dk = TimeGet(4), sn = TimeGet(5), n;
+  switch (ay_satir) {
+    case 0:
+      n = AyDilimNo + yon;
+      if (n >= 0 && n < AY_DILIM) CfgSet("dilim", ay_dilim[n]);
+      return;
+    case 1: saat = (saat + yon + 24) % 24; break;
+    case 2: dk = (dk + yon + 60) % 60; sn = 0; break;
+    case 3: n = AyAyGun(yil, ay); gun = (gun - 1 + yon + n) % n + 1; break;
+    case 4: ay = (ay + yon + 11) % 12 + 1; break;
+    case 5:
+      yil += yon;
+      if (yil < 2000 || yil > 2099) return;
+      break;
+  }
+  TimeSet(yil, ay, gun, saat, dk, sn);
+}
+
+U0 AySaatCiz()
+{
+  I64 i, y, renk, d = CfgGet("dilim"), m = d;
+  U8 *s, isaret = '+';
+  if (d < 0) { m = -d; isaret = '-'; }
+  for (i = 0; i < 6; i++) {
+    y = AY_SATIR_Y + i * AY_SATIR_BOY;
+    renk = AY_YAZI;
+    if (i == ay_satir) {
+      GrRect(8, y - 6, WinW - 16, AY_SATIR_BOY, AY_CUBUK);
+      renk = AY_CUBUK_YAZI;
+    }
+    switch (i) {
+      case 0: s = StrPrint("UTC%c%02d:%02d", isaret, m / 60, m % 60); break;
+      case 1: s = StrPrint("%02d", TimeGet(3)); break;
+      case 2: s = StrPrint("%02d", TimeGet(4)); break;
+      case 3: s = StrPrint("%d", TimeGet(2)); break;
+      case 4: s = StrPrint("%d", TimeGet(1)); break;
+      case 5: s = StrPrint("%d", TimeGet(0)); break;
+    }
+    GrPrint(16, y, ay_saat_ad[i], renk);
+    GrPrint(AY_EKSI_X, y, "[-]", renk);
+    GrPrint(WinW - 40, y, "[+]", renk);
+    GrPrint((AY_EKSI_X + WinW - 16) / 2 - StrLen(s) * 4, y, s, renk);
+    Free(s);
+  }
+  y = AY_SATIR_Y + 6 * AY_SATIR_BOY + 8;
+  GrPrint(16, y, ay_dilim_yer[AyDilimNo], AY_BASLIK);
+  s = StrPrint("%02d.%02d.%d  %02d:%02d:%02d", TimeGet(2), TimeGet(1), TimeGet(0), TimeGet(3), TimeGet(4), TimeGet(5));
+  GrPrint(16, y + 16, s, AY_YAZI);
+  Free(s);
+  GrPrint(16, y + 40, "Önce dilimi seç, saat yanlışsa", AY_YAZI);
+  GrPrint(16, y + 52, "sonra düzelt. Bilgisayarın", AY_YAZI);
+  GrPrint(16, y + 64, "kendi saati değişmez.", AY_YAZI);
+  if (!HomeDsk) GrPrint(16, y + 84, "Kalıcı disk yok: unutulur", AY_VURGU);
+}
+
 U0 AyCiz()
 {
   I64 i, x, en;
   GrRect(0, 0, WinW, WinH, AY_ZEMIN);
   for (i = 0; i < AY_SEKME; i++) {
     x = AySekmeX(i);
-    en = ay_sekme_harf[i] * 8 + 12;
+    en = ay_sekme_harf[i] * 8 + 8;
     if (i == ay_sekme) {
       GrRect(x, 6, en, 18, AY_CUBUK);
-      GrPrint(x + 6, 11, ay_sekme_ad[i], AY_CUBUK_YAZI);
+      GrPrint(x + 4, 11, ay_sekme_ad[i], AY_CUBUK_YAZI);
     } else
-      GrPrint(x + 6, 11, ay_sekme_ad[i], AY_YAZI);
+      GrPrint(x + 4, 11, ay_sekme_ad[i], AY_YAZI);
   }
   GrRect(0, 24, WinW, 2, AY_CUBUK);
   GrPrint(16, 36, ay_baslik[ay_sekme], AY_BASLIK);
   if (ay_sekme == AY_WIFI)
     AyWifiCiz;
+  else if (ay_sekme == AY_SAAT)
+    AySaatCiz;
   else if (ay_ad[ay_sekme])
     AySecenekCiz;
   else
     AySistemCiz;
-  GrPrint(8, WinH - 24, "Oklar gezinir, Enter seçer,", AY_YAZI);
+  if (ay_sekme == AY_SAAT)
+    GrPrint(8, WinH - 24, "+ ve Enter artırır, - azaltır", AY_YAZI);
+  else
+    GrPrint(8, WinH - 24, "Oklar gezinir, Enter seçer,", AY_YAZI);
   if (ay_sekme == AY_WIFI)
     GrPrint(8, WinH - 12, "T arar, U ağı unutur, Esc", AY_YAZI);
   else
@@ -323,8 +434,16 @@ U0 AyTus(I64 tus)
     case 32:
       if (ay_sekme == AY_WIFI)
         AyWfSec;
+      else if (ay_sekme == AY_SAAT)
+        AySaatDegis(1);
       else
         AyUygula;
+      break;
+    case 43:   // +
+      if (ay_sekme == AY_SAAT) AySaatDegis(1);
+      break;
+    case 45:   // -
+      if (ay_sekme == AY_SAAT) AySaatDegis(-1);
       break;
     case 117:  // u
       if (ay_sekme == AY_WIFI && ay_satir) WifiForget(WifiName(ay_satir - 1));
@@ -355,7 +474,12 @@ U0 AyTikla(I64 x, I64 y)
   }
   if (y >= AY_SATIR_Y - 6 && i < ay_sayi[ay_sekme]) {
     ay_satir = i;
-    AyUygula;
+    if (ay_sekme != AY_SAAT)
+      AyUygula;
+    else if (x >= WinW - 48)
+      AySaatDegis(1);
+    else if (x >= AY_EKSI_X - 8 && x < AY_EKSI_X + 32)
+      AySaatDegis(-1);
   }
 }
 

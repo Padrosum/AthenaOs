@@ -40,14 +40,12 @@ fn kaydet() -> Result<String, String> {
     if heap::HEAP.free() < 4 * w * h + (2 << 20) {
         return Err("bellek yetmiyor".into());
     }
-    let png = png(w, h, g.kare(), |i| gfx::rgb(i));
+    let png = png(w, h, g.kare(), gfx::rgb);
     if !hstd::fs::is_dir(KLASOR) {
         hstd::fs::create_dir(KLASOR).map_err(|e| format!("{KLASOR}: {e}"))?;
     }
-    let s = arch::unix_ms() / 1000;
-    let (y, m, d) = arch::civil(s / 86400);
-    let t = s % 86400;
-    let ad = format!("{KLASOR}/{y}-{m:02}-{d:02}-{:02}{:02}{:02}", t / 3600, t / 60 % 60, t % 60);
+    let [y, m, d, h, mi, s] = arch::yerel();
+    let ad = format!("{KLASOR}/{y}-{m:02}-{d:02}-{h:02}{mi:02}{s:02}");
     // Aynı saniyede alınan ikincisi öncekini ezmesin.
     let mut yol = format!("{ad}.png");
     let mut n = 2;

@@ -178,6 +178,13 @@ host! {
     "CfgSet", 2, |vm: &mut Vm, a: &[Value]| {
         ayar::set(&text(vm, a, 0), int(a, 1)).map(|_| Nil).map_err(Error::msg)
     };
+    // Yerel saat: 0 yıl, 1 ay, 2 gün, 3 saat, 4 dakika, 5 saniye.
+    "TimeGet", 1, |_, a| Ok(I64(usize::try_from(int(a, 0)).ok().and_then(|i| arch::yerel().get(i).copied()).unwrap_or(-1)));
+    "TimeSet", 6, |_, a| {
+        let fark = arch::fark_bul(core::array::from_fn(|i| int(a, i)))
+            .ok_or_else(|| Error::msg("TimeSet: yıl 2000-2099, ay 1-12, gün 1-31, saat 0-23, dakika ve saniye 0-59 olmalı"))?;
+        ayar::set("saatfark", fark).map(|_| Nil).map_err(Error::msg)
+    };
     "CfgOpen", 0, |_, _| { pencere::settings(); Ok(Nil) };
     "HomeDsk", 0, |_, _| Ok(Bool(hstd::kalici::mounted()));
     "Ticks", 0, |_, _| Ok(I64(arch::ticks() as i64));

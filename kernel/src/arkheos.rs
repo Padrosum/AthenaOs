@@ -58,7 +58,7 @@ impl Konak for Sistem {
         hstd::thread::sleep(core::time::Duration::from_millis(ms));
     }
     fn simdi(&self) -> i64 {
-        arch::unix_ms()
+        arch::yerel_ms()
     }
     fn kesildi(&mut self) -> bool {
         gorev::check();

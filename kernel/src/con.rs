@@ -407,16 +407,9 @@ pub fn fresh_line() {
 /// "Cum 25.12.2026 19:05:12"
 pub fn clock() -> String {
     const DAYS: [&str; 7] = ["Per", "Cum", "Cmt", "Paz", "Pzt", "Sal", "Çar"];
-    let s = arch::unix_ms() / 1000;
-    let (y, m, d) = arch::civil(s / 86400);
-    let t = s % 86400;
-    format!(
-        "{} {d:02}.{m:02}.{y} {:02}:{:02}:{:02}",
-        DAYS[(s / 86400 % 7) as usize],
-        t / 3600,
-        t / 60 % 60,
-        t % 60,
-    )
+    let [y, m, d, h, mi, s] = arch::yerel();
+    let gun = arch::yerel_ms().div_euclid(86_400_000).rem_euclid(7);
+    format!("{} {d:02}.{m:02}.{y} {h:02}:{mi:02}:{s:02}", DAYS[gun as usize])
 }
 
 /// Tuş bekler; Ctrl+Alt+C gelirse ya da pencere kapanıyorsa `None`.
