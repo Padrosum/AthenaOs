@@ -31,6 +31,16 @@ $HL,1$  Play("4wCCCC");
   Mute(1);
   Mute(0);$HL,0$
 
+$FG,18$WAV dosyaları$FG$
+Kabukta $FG,19$wav dosya$FG$ yazınca kayıt arkada çalar, tek başına $FG,19$wav$FG$ susturur. Programda karşılığı $FG,19$Wav(dosya)$FG$. Örnek bir zil: $BT,"Zil",LM="#include \"/Demo/Zil.HC\";"$  $LK,"kodu",A="FA:/Demo/Zil.HC"$
+
+WAV ses kartı ister; PC hoparlörü yalnız nota çalar. 8, 16, 24 ve 32 bit PCM ile 32 bit kayan noktalı dosyalar çalınır, MP3 çalınmaz.
+
+Oyunlar için $FG,19$WavPlay(dosya)$FG$ hemen döner ve kanal numarası verir; ses kartı yoksa -1 verir ve oyun sessiz sürer. Aynı anda 8 kayıt, notalarla birlikte duyulur; dokuzuncusu en eskisini susturur. $FG,19$WavOn(kanal)$FG$ kayıt sürüyor mu diye sorar, $FG,19$WavStop(kanal)$FG$ keser. İkisinde de -1 bütün kanallardır.
+$HL,1$  if (WavOn(-1)) "Bir kayıt çalıyor\n";
+  WavStop(-1);$HL,0$
+$FG,19$PlayStop$FG$ WAV'ları da keser.
+
 $FG,18$Nota yazımı$FG$
   A-G        nota (la si do re mi fa sol: A B C D E F G)
   R          es (sessizlik)

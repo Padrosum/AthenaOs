@@ -155,6 +155,15 @@ U0 Web(U8 *url = "") { _Ac("U8 *TrIlkUrl = \"%s\";\n#include \"/Demo/Tarayici.HC
 // vim benzeri editör.
 U0 Pvim(U8 *file = "") { _Ac("#include \"/Pvim.HC\"\nPvBaslat(\"%s\", 1);\nWinClose;", file, "pvim"); }
 
+// WAV dosyasını arkada çalar; adsız çağrı çalan bütün WAV'ları susturur.
+U0 Wav(U8 *file = "")
+{
+  if (!*file)
+    WavStop(-1);
+  else if (WavPlay(file) < 0)
+    "Ses kartı bulunamadı; WAV yalnız ses kartından çalınır.\n";
+}
+
 // TempleOS diskindeki dosyaları kopyalar; diske yazmaz.
 U0 RedSea(U8 *dir = "/TempleOS") { "%d dosya %s klasörüne kopyalandı.\n", RsCopy(dir), dir; }
 
@@ -240,6 +249,7 @@ U0 HelpText()
   "  ed dosya     editör             pvim dosya  vim benzeri editör\n";
   "  web adres    internet tarayıcısı      pkg    paket kur, güncelle, sil\n";
   "  arkheos [betik]  Türkçe betik dili      Ad.motorice   betiği çalıştır\n";
+  "  wav dosya    WAV çal            wav    sustur\n";
   "  gorev  yapılacaklar   yedek  /Home yedeği    giris  beş dakikalık rehber\n";
   "  help  ayarlar  wifi  clear  exit  shutdown\n\n";
   "$FG,18$HolyP$FG$  yazdığın öteki her satır derlenip çalışır\n";
@@ -249,13 +259,14 @@ U0 HelpText()
   "$FG,19$Sistem$FG$   Ver;  Date;  Uptime;  Mem;  History;  Color(15,1);  Reboot;\n";
   "$FG,19$Pencere$FG$  Spawn(komut);  WinTitle(ad);  WinMax(1);  TaskRep;  Kill(no);\n";
   "$FG,19$Müzik$FG$    Play(\"4qCDEFGAB5C\");  Tempo(150);  PlayWait;  PlayStop;  Mute(1);\n";
-  "$FG,19$Efekt$FG$    Beep;  Coin;  Jump;  Laser;  Boom;  Error;  Sweep(hz1,hz2,ms);  Snd(hz);\n";
+  "$FG,19$Efekt$FG$    Beep;  Coin;  Jump;  Laser;  Boom;  Error;  Sweep(hz1,hz2,ms);  Snd(hz);  WavPlay(d);\n";
   "$FG,19$Çizim$FG$    GrPlot GrLine GrRect GrCircle GrPrint GrSprite GrFill GrScroll\n";
   "         GrPeek GrCls GrFlip\n";
   "$FG,19$Girdi$FG$    KeyGet KeyScan KeyDown KeyEvent MsX MsY MsBtn MsWheel\n";
   "$FG,19$Ağ$FG$       Web(adres);  Wget(adres,dosya);  NetRep;  WifiConn(ad,parola);\n\n";
   "$FG,18$Tuşlar$FG$   Ctrl+Alt+T yeni pencere   Ctrl+Alt+X kapat   Ctrl+Alt+F tam pencere\n";
-  "         Alt+Tab sonraki pencere   Ctrl+Alt+C programı kes   Ctrl+Alt+K kısayollar\n\n";
+  "         Alt+Tab sonraki pencere   Ctrl+Alt+C programı kes   Ctrl+Alt+K kısayollar\n";
+  "         Print Screen (ya da Ctrl+Alt+S) ekran görüntüsü, /Home/ScreenShot\n\n";
   "Ayrıntı ve dersler: $FG,18$help$FG$ yaz ya da üstteki Yardım düğmesine tıkla.\n";
 }
 

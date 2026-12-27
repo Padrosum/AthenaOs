@@ -30,6 +30,8 @@ mt76 = { path = "../crates/mt76" }
 wifi80211 = { path = "../crates/wifi80211" }
 hid = { path = "../crates/hid" }
 rtl8168 = { path = "../crates/rtl8168" }
+wav = { path = "../crates/wav" }
+miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
 uefi = "0.35"
 http = { path = "../crates/http" }
 tls = { path = "../crates/tls" }

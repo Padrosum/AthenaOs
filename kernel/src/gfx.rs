@@ -127,6 +127,14 @@ impl Mode {
     }
 }
 
+/// Ekran dizinindeki rengin 0xRRGGBB karşılığı, açık temaya göre.
+pub fn rgb(i: u8) -> u32 {
+    let i = i as usize;
+    let own = i.checked_sub(POINTER_AT).and_then(|i| POINTER_PAL.get(i));
+    let own = own.or(i.checked_sub(TEXT as usize).and_then(|i| THEMES[theme()].get(i)));
+    *own.unwrap_or(&PALETTE[i & 15])
+}
+
 /// Bu ekranda seçilebilenler: önce klasik, sonra ekranı dolduranlar, küçük alandan büyüğe.
 pub fn modes() -> Vec<Mode> {
     let fb = get().fb;
@@ -200,11 +208,7 @@ pub struct Placed<'a> {
 static GFX: Global<Option<Gfx>> = Global::new(None);
 
 pub fn init(fb: Fb) {
-    let pal = core::array::from_fn(|i| {
-        let own = i.checked_sub(POINTER_AT).and_then(|i| POINTER_PAL.get(i));
-        let own = own.or(i.checked_sub(TEXT as usize).and_then(|i| THEMES[0].get(i)));
-        fb.color(*own.unwrap_or(&PALETTE[i & 15]))
-    });
+    let pal = core::array::from_fn(|i| fb.color(rgb(i as u8)));
     *GFX.get() = Some(Gfx {
         fb,
         pal,
@@ -554,6 +558,11 @@ impl Layer {
 }
 
 impl Gfx {
+    /// Ekranda duran kare: `w() * h()` renk numarası.
+    pub fn kare(&self) -> &[u8] {
+        &self.shown
+    }
+
     /// Katmanları birleştirir, yalnız değişen hücre ve pikselleri ekrana yazar.
     pub fn present(&mut self, blink: bool, layers: &[Placed]) {
         let (w, h) = (w(), h());

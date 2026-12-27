@@ -18,6 +18,7 @@ mod ed;
 mod ekran;
 mod gfx;
 mod global;
+mod goruntu;
 mod gorev;
 mod hda;
 mod heap;
@@ -30,6 +31,7 @@ mod pencere;
 mod ses;
 mod virtio;
 mod usbdisk;
+mod wav;
 mod xhci;
 
 use alloc::string::String;
@@ -160,7 +162,7 @@ const ALONE: [(&str, &str); 8] = [
     ("shutdown", "ShutDown;"),
     ("wifi", "Wifi;"),
 ];
-const WITH_ARG: [(&str, &str); 11] = [
+const WITH_ARG: [(&str, &str); 12] = [
     ("cd", "Cd"),
     ("ls", "Ls"),
     ("pwd", "Pwd"),
@@ -170,6 +172,7 @@ const WITH_ARG: [(&str, &str); 11] = [
     ("ed", "Ed"),
     ("pvim", "Pvim"),
     ("web", "Web"),
+    ("wav", "Wav"),
     ("pkg", "Pkg"),
     ("arkheos", "Arkheos"),
 ];

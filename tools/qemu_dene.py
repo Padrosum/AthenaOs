@@ -4,7 +4,7 @@
 Kullanım: tools/qemu_dene.py [ekran görüntüsü klasörü] [--iso dosya]
 QEMU_EK: her makineye eklenecek seçenekler, ör. "-netdev user,id=a -device e1000e,netdev=a".
 """
-import concurrent.futures, contextlib, gzip, hashlib, http.server, json, os, pathlib, re, shutil, signal, socket, ssl, subprocess, sys, struct, tempfile, threading, time, array
+import concurrent.futures, contextlib, math, operator, wave, zlib, gzip, hashlib, http.server, json, os, pathlib, re, shutil, signal, socket, ssl, subprocess, sys, struct, tempfile, threading, time, array
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 args = sys.argv[1:]
@@ -1531,6 +1531,144 @@ def hda(vm):
                 m.close()
             vm.fails += m.fails
             vm.lines += m.lines
+
+
+def wav_yaz(yol, hiz, frekanslar, sn, bit=16):
+    """Her kanalda ayrı frekansta sinüs."""
+    with wave.open(str(yol), "wb") as f:
+        f.setparams((len(frekanslar), bit // 8, hiz, 0, "NONE", ""))
+        ornek = lambda i, hz: math.sin(2 * math.pi * hz * i / hiz) * 0.3
+        kodla = (lambda x: int(128 + x * 127).to_bytes(1)) if bit == 8 else (lambda x: int(x * 32767).to_bytes(2, "little", signed=True))
+        f.writeframes(b"".join(kodla(ornek(i, hz)) for i in range(int(hiz * sn)) for hz in frekanslar))
+
+
+def guc(kanal, hz, n=4800):
+    """100 ms'lik dilimlerde `hz` frekansının genliği (Goertzel yerine doğrudan izdüşüm)."""
+    c = [math.cos(2 * math.pi * hz * i / 48000) for i in range(n)]
+    s = [math.sin(2 * math.pi * hz * i / 48000) for i in range(n)]
+    return [2 / n * math.hypot(sum(map(operator.mul, kanal[j:j + n], c)), sum(map(operator.mul, kanal[j:j + n], s)))
+            for j in range(0, len(kanal) - n, n)]
+
+
+def wavlar(r):
+    """WAV dosyaları: hız dönüşümü, iki kanal, karışma, kesme, bozuk dosya, kartsız makine."""
+    with tempfile.TemporaryDirectory(prefix="rt-wav-") as d:
+        d = pathlib.Path(d)
+        img = d / "home.img"
+        part = yeni_disk(img, "64")
+        wav_yaz(d / "iki.wav", 44100, (600, 900), 1)
+        wav_yaz(d / "sekiz.wav", 11025, (1500,), 1, 8)
+        wav_yaz(d / "uzun.wav", 22050, (2100,), 20)
+        (d / "bozuk.wav").write_bytes(b"ID3 bu bir mp3")
+        c = linux("mcopy", "-i", part, *(str(d / f"{a}.wav") for a in ("iki", "sekiz", "uzun", "bozuk")), "::")
+        assert c.returncode == 0, c.stderr
+        kart = ["-audiodev", f"wav,id=kart,path={d}/kart.wav,out.frequency=48000", "-device", "intel-hda", "-device", "hda-output,audiodev=kart"]
+        with makine(r, "wav", img, ek=kart) as vm:
+            vm.case("bozuk dosya", 'WavPlay("/Home/bozuk.wav");', "/Home/bozuk.wav: WAV dosyası değil")
+            vm.case("olmayan dosya", "wav yok.wav", "yok.wav: ")
+            vm.case("çalar ve biter", 'I64 k = WavPlay("/Home/iki.wav"), t = Ticks; while (WavOn(k)) Sleep(5); t = Ticks - t; "sure %d\\n", t >= 990 && t < 1060;', "sure 1\n")
+            # Nota WAV'ı kesmez, ikisi birlikte duyulur.
+            vm.case("nota ile birlikte", 'WavPlay("/Home/sekiz.wav"); Snd(300); Sleep(900); Snd(0); Sleep(300);')
+            vm.case("dokuzuncu en eskiyi susturur", 'I64 i, a = WavPlay("/Home/uzun.wav"); for (i = 0; i < 8; i++) k = WavPlay("/Home/uzun.wav"); "ayni %d\\n", a == k; WavStop(-1); "calan %d\\n", WavOn(-1);', "ayni 1\n", "calan 0\n")
+            vm.case("bellek geri döner", 'I64 m = MemUsed; for (i = 0; i < 40; i++) { WavPlay("/Home/uzun.wav"); WavStop(-1); Sleep(1); } "fark %d\\n", MemUsed - m < 1000000;', "fark 1\n")
+            vm.case("susturulunca duyulmaz", 'Mute(1); WavPlay("/Home/uzun.wav"); Sleep(400); PlayStop; Mute(0); "calan %d\\n", WavOn(-1);', "calan 0\n")
+
+            def kes():
+                vm.type('Wav("/Home/uzun.wav"); while (1);\n')
+                time.sleep(0.7)
+                vm.key("ctrl", "alt", "c")
+            vm.check("Ctrl+Alt+C WAV'ı da keser", kes, "interrupted")
+            vm.case("kesildi", '"calan %d\\n", WavOn(-1);', "calan 0\n")
+            vm.case("wav komutu", "wav /Home/uzun.wav", no=["error"])
+            vm.case("arkada çalıyor", '"calan %d\\n", WavOn(-1);', "calan 1\n")
+            vm.case("wav susturur", "wav", no=["error"])
+            vm.case("sustu", '"calan %d\\n", WavOn(-1);', "calan 0\n")
+            vm.case("zil örneği", '#include "/Demo/Zil.HC"', no=["error"], t=20)
+            vm.case("zil çalıyor", '"calan %d\\n", WavOn(-1); Sleep(500);', "calan 1\n")
+            vm("quit")
+            vm.q.wait(10)
+            ham = array.array("h", (d / "kart.wav").read_bytes()[44:])
+            sol, sag = ham[::2], ham[1::2]
+            g = {(ad, hz): guc(k, hz) for ad, k in (("sol", sol), ("sag", sag)) for hz in (600, 900)}
+            # Yalnız iki.wav çalarken: başka yerde notanın harmonikleri de var.
+            an = [i for i, a in enumerate(g["sol", 600]) if a > 5000]
+            tepe = {a: round(max(v[i] for i in an)) for a, v in g.items()} if an else dict.fromkeys(g, 0)
+            vm.denetle("sol ve sağ ayrı, genlik doğru", all(9000 < tepe[a] < 10500 for a in (("sol", 600), ("sag", 900)))
+                       and tepe["sol", 900] < 900 and tepe["sag", 600] < 900, tepe)
+            sekiz, nota, uzun = guc(sol, 1500), guc(sol, 300), guc(sol, 2100)
+            # 300 Hz kare dalganın beşinci harmoniği de 1500 Hz'dir; eşik onun (~2100) üstündedir.
+            birlikte = sum(a > 6000 and b > 9000 for a, b in zip(sekiz, nota))
+            vm.denetle("nota ve 8 bit WAV aynı anda", birlikte >= 6, f"{birlikte} dilim")
+            vm.denetle("uzun kayıt duyuldu ve kesildi", 5 <= sum(a > 5000 for a in uzun) <= 40, sum(a > 5000 for a in uzun))
+        with makine(r, "wav-kartsiz", img) as vm:
+            vm.case("kartsız -1", '"no %d\\n", WavPlay("/Home/iki.wav");', "no -1\n")
+            vm.case("kartsız komut", "wav /Home/iki.wav", "Ses kartı bulunamadı")
+
+
+def png_oku(b):
+    """Çekirdeğin yazdığı paletli PNG'yi açar: en, boy, RGB baytları. CRC'ler de denetlenir."""
+    assert b[:8] == b"\x89PNG\r\n\x1a\n", "imza"
+    at, parca = 8, {}
+    while at < len(b):
+        n = int.from_bytes(b[at:at + 4])
+        ad, veri = b[at + 4:at + 8], b[at + 8:at + 8 + n]
+        assert zlib.crc32(ad + veri) == int.from_bytes(b[at + 8 + n:at + 12 + n]), f"crc {ad}"
+        parca[ad] = veri
+        at += 12 + n
+    en, boy = struct.unpack(">II", parca[b"IHDR"][:8])
+    ham, pal = zlib.decompress(parca[b"IDAT"]), parca[b"PLTE"]
+    renk = [pal[i * 3:i * 3 + 3] for i in range(256)]
+    return en, boy, b"".join(renk[p] for y in range(boy) for p in ham[y * (en + 1) + 1:(y + 1) * (en + 1)])
+
+
+def goruntu(r):
+    """Ekran görüntüsü: dosya, QEMU'nun gördüğü ekranla nokta nokta aynı olmalı."""
+    with tempfile.TemporaryDirectory(prefix="rt-goruntu-") as d:
+        d = pathlib.Path(d)
+        img = d / "home.img"
+        part = yeni_disk(img, "64")
+        with makine(r, "goruntu", img) as vm:
+            def bas(*tus):
+                once = len(re.findall("Ekran görüntüsü: ", vm.out()))
+                vm.key(*tus)
+                bitis = time.time() + 5
+                while len(re.findall("Ekran görüntüsü: ", vm.out())) == once and time.time() < bitis:
+                    time.sleep(0.03)
+                yollar = re.findall(r"Ekran görüntüsü: (/Home/ScreenShot/\d{4}-\d\d-\d\d-\d{6}(?:-\d+)?\.png)", vm.out())
+                vm.denetle(f"{'+'.join(tus)} kaydeder", len(yollar) == once + 1, vm.out()[-300:])
+                return yollar
+            vm.case("çizim", "Clear; GrCircle(300, 200, 90, 4); GrRect(40, 300, 200, 60, 14);", no=["error"])
+            vm("input-send-event", events=[{"type": "rel", "data": {"axis": "x", "value": 10}}])  # imleç görünsün
+            vm.type("abc")
+            bas("print")
+            yollar = bas("ctrl", "alt", "s")
+            vm.key("esc")
+            vm.denetle("adlar farklı", len(set(yollar)) == 2, yollar)
+            # İkinci görüntüde çubukta ilkinin bildirimi durur; dördüncü saniyeden sonra kalkar.
+            time.sleep(4.5)
+            vm("screendump", filename=str(d / "qemu.ppm"))
+            vm.case("programdan", 'Clear; "yol %s\\n", ScrShot;', "yol /Home/ScreenShot/")
+            vm.case("koyu tema", 'CfgSet("tema", 1); GrCls; ScrShot;', no=["error"])
+            vm.case("GrFlip kullanan program", 'GrFlip; GrRect(0, 0, 64, 64, 2); GrFlip; "yol %s\\n", ScrShot;', "yol /Home/ScreenShot/")
+            vm.case("diske yaz", "Sync;", no=["error"])
+            kapat(vm)
+        c = subprocess.run(["mcopy", "-s", "-i", part, "::ScreenShot", str(d)], capture_output=True)
+        dosyalar = sorted((d / "ScreenShot").glob("*.png"))
+        r.denetle("beş dosya kalıcı diskte", len(dosyalar) == 5, f"{dosyalar} {c.stderr}")
+        fsck(r, "disk sağlam", img)
+        ppm_ham = (d / "qemu.ppm").read_bytes().split(b"\n", 3)
+        qen, qboy = map(int, ppm_ham[1].split())
+        for i, p in enumerate(dosyalar):
+            en, boy, px = png_oku(p.read_bytes())
+            r.denetle(f"PNG {i + 1} açılıyor", (en, boy) == (640, 480), f"{en}x{boy}")
+            shutil.copy(p, shots / f"goruntu-{i + 1}.png")
+            if i == 0:
+                kat = min(qen // 640, qboy // 480)
+                ox, oy, q = (qen - 640 * kat) // 2, (qboy - 480 * kat) // 2, ppm_ham[3]
+                farkli = [(x, y) for y in range(8, 480) for x in range(640)
+                          for a, b in [((y * 640 + x) * 3, ((oy + y * kat) * qen + ox + x * kat) * 3)] if px[a:a + 3] != q[b:b + 3]]
+                # Yalnız fare imleci (14x16) ve yanıp sönen metin imleci (8x8) ayrılabilir; esc "abc"yi sildi.
+                r.denetle("ekranla aynı", len(farkli) <= 14 * 16 + 4 * 64, f"{len(farkli)} nokta, ilk {farkli[:3]}")
 
 
 EKRANLAR = {  # ad: (kart, beklenen en, boy, kat)
@@ -3198,7 +3336,7 @@ def ag_kart(r, d, net):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum)
+    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -3218,7 +3356,7 @@ jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik",
 jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("cozunurluk", cozunurluk), ("tekerlek", tekerlek), ("bellek", bellek)]
-jobs += [("ders", ders)]
+jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu)]
 jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("wifi", wifi), ("kurulum", kurulum), ("pvim", pvim), ("pkg", pkg), ("arkheos", arkheos), ("arkheos2", arkheos2), ("arkheos3", arkheos3)]
 if os.environ.get("SURUM"):
     jobs += [("surum", surum)]

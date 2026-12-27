@@ -55,6 +55,8 @@ $FG,19$Ayarlar;$FG$ renk temasını, çözünürlüğü, klavyeyi, sesi ve Wi-Fi
 $HL,1$  Ayarlar;
   "Tema: %d\n", CfgGet("tema");
   "Kalıcı disk: %d\n", HomeDsk;$HL,0$
+$FG,19$Print Screen$FG$ ya da $FG,19$Ctrl+Alt+S$FG$ ekranın görüntüsünü /Home/ScreenShot klasörüne PNG olarak kaydeder; dosyanın adı tarih ve saattir. Fare imleci görüntüye girmez. Programdan $FG,19$ScrShot$FG$ aynı işi yapar ve dosyanın yolunu verir.
+$HL,1$  "%s\n", ScrShot;$HL,0$
 $FG,19$History;$FG$ yazdığın komutları listeler.
 $HL,1$  History;$HL,0$
 $FG,19$KbdUS(abd)$FG$: 1 ABD klavyesine, 0 Türkçe Q'ya geçer; saklanmaz, kalıcısı Ayarlar'dadır.

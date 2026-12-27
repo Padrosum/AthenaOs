@@ -15,7 +15,7 @@ use crate::gfx::{self, BAR, BAR_TEXT, Cell, GROUND, Layer, NO_LAYER, Placed, TEX
 use crate::global::Global;
 use crate::gorev::{self, Task};
 use crate::kbd::{self, Input};
-use crate::{arch, con, heap, net, ses};
+use crate::{arch, con, goruntu, heap, net, ses, wav};
 use alloc::boxed::Box;
 use alloc::collections::VecDeque;
 use alloc::format;
@@ -735,6 +735,10 @@ fn shortcut(ix: usize, key: u32, repeat: bool) -> bool {
         (key & kbd::SHIFT != 0, key & kbd::CTRL != 0, key & kbd::ALT != 0);
     let id = top().id;
     match ix {
+        // Print Screen; o tuşu olmayan klavyede Ctrl+Alt+S.
+        0xB7 if !repeat => goruntu::iste(),
+        0x1F if ctrl && alt && !repeat => goruntu::iste(),
+        0xB7 => {}
         0x0F if alt && !repeat => {
             // En alttaki öne gelir; böylece yinelendikçe hepsi dolaşılır.
             let first = WINS.get()[0].id;
@@ -756,7 +760,7 @@ fn shortcut(ix: usize, key: u32, repeat: bool) -> bool {
         }
         0x25 if ctrl && alt && !repeat => shortcuts(),
         0x0F if alt => {}
-        0x2E | 0x14 | 0x2D | 0x21 | 0x25 if ctrl && alt => {}
+        0x2E | 0x14 | 0x2D | 0x21 | 0x25 | 0x1F if ctrl && alt => {}
         0x2E if ctrl && !alt && top().can_select() && (shift || top().con.has_selection()) => {
             if !repeat
                 && let Some(part) = top().con.copy_selection()
@@ -982,7 +986,7 @@ fn status(now: u64) -> String {
         &clock[..clock.len() - 3], // saniyesiz
         heap::HEAP.used() >> 20,
         if kbd::LAYOUT_US.load(Relaxed) { "US" } else { "TR" },
-        if ses::playing() { "  ♪" } else { "" },
+        if ses::playing() || wav::caliyor(-1) { "  ♪" } else { "" },
     )
 }
 
@@ -1023,7 +1027,26 @@ pub fn draw() {
             Placed { px: &w.front.px, col, row }
         })
         .collect();
-    g.present(now.saturating_sub(w.blink) / 400 % 2 == 0, &layers);
+    let blink = now.saturating_sub(w.blink) / 400 % 2 == 0;
+    if !goruntu::bekleyen() {
+        return g.present(blink, &layers);
+    }
+    // Fare imleci görüntüye girmez; sonraki karede yerine döner.
+    let mouse = kbd::MOUSE_SEEN.swap(false, Relaxed);
+    g.present(blink, &layers);
+    if mouse {
+        kbd::MOUSE_SEEN.store(true, Relaxed);
+    }
+    match goruntu::al() {
+        Ok(yol) => notice(&format!("Ekran görüntüsü: {yol}")),
+        Err(e) => notice(&format!("Ekran görüntüsü alınamadı: {e}")),
+    }
+}
+
+/// Sırayı bırakır; ekran, program yeniden çalışmadan önce yenilenir.
+pub fn redraw() {
+    FLIP.store(true, Relaxed);
+    gorev::sleep_until(0);
 }
 
 /// `GrFlip`: bu andan sonra kare zamanını program belirler.
@@ -1031,8 +1054,7 @@ pub fn flip() {
     let w = cur();
     w.manual = true;
     w.snapshot();
-    FLIP.store(true, Relaxed);
-    gorev::sleep_until(0);
+    redraw();
 }
 
 // ------------------------------------------------------------- Zamanlayıcı
@@ -1085,6 +1107,7 @@ pub fn run() -> ! {
         let now = arch::ticks();
         hstd::kalici::tick(now);
         crate::xhci::tick();
+        wav::topla();
         input();
         let since = now - LAST_DRAW.load(Relaxed);
         let flip = FLIP.load(Relaxed);

@@ -69,6 +69,7 @@ böler.
 | Alt+Tab, Ctrl+Alt+Tab | Sonraki pencere |
 | Ctrl+Alt+F | Tam pencere ve geri |
 | Ctrl+Alt+X | Pencereyi kapat; kaydedilmemiş editör sorar |
+| Print Screen, Ctrl+Alt+S | Ekran görüntüsü: `/Home/ScreenShot` içine PNG |
 | Ctrl+Alt+C | Yalnız odaktaki pencerenin programını kes |
 
 Fareyle: başlıktan taşınır, yan ve alt kenarlardan boyutlanır, tıklanan pencere öne gelir, `[X]`
@@ -99,6 +100,7 @@ Play("4qCDEFGAB5C");        // arkada çalar; TempleOS nota yazımı
 Coin; Laser; Boom;          // hazır efektler, müziğin önüne geçer (/Lib/Ses.HC)
 Sweep(200, 900, 150);       // kendi efektin: başlangıç hz, bitiş hz, ms
 PlayWait; PlayStop; Mute(1);
+I64 k = WavPlay("/Home/a.wav");  // arkada çalar; WavOn(k), WavStop(k), -1 hepsi
 ```
 
 `0`-`9` oktav, `w h q e s` süre, `.` noktalı, `t` üçleme, `#` diyez, `b` bemol, `R` es, `(` bağ.
@@ -196,6 +198,8 @@ Programlar `HttpOpen` ile istek açar, hiçbir işlev beklemez. İşlevlerin tam
 | `kernel/src/ayar.rs` | Kalıcı ayarlar |
 | `kernel/src/ekran.rs` | Açılışta ekran ve kip seçimi (UEFI GOP) |
 | `crates/ayirici/` | Bellek ayırıcısı: eş bloklar, küçük nesne sayfaları |
+| `crates/wav/`, `kernel/src/wav.rs` | WAV çözme ve hız dönüştürme; 8 kanal, ses kartında notalarla karışır |
+| `kernel/src/goruntu.rs` | Ekran görüntüsü, PNG |
 | `crates/metin/` | Editörün metin arabelleği: seçim, geri alma, arama |
 | `kernel/src/ed.rs` | Editörün tuşları ve çizimi |
 | `kernel/src/gorev.rs` | Görev yığınları ve geçiş; sıranın nerede değişebileceği `global.rs`'te yazılı |

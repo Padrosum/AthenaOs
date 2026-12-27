@@ -87,6 +87,11 @@ Yazıldı, QEMU'da sınandı, ThinkPad E16 Gen 1'de denendi. İlk indirilebilir 
   aşamalar `docs/ARKHEOS.md`.
 - **Bitti:** Hiç betik yazmamış biri dersleri bitirince kendi aracını yazabiliyor.
 
+### Ekran görüntüsü ve WAV
+- Print Screen ya da Ctrl+Alt+S ekranı `/Home/ScreenShot` içine PNG olarak kaydeder (`ScrShot`).
+- `wav dosya` ve `WavPlay`: 8 kayda kadar aynı anda, notalarla karışarak çalar.
+- **Bitti:** Kaydedilen PNG Linux'ta açılıyor ve ekranla aynı; WAV'ın perdesi ses kartı kaydında doğru.
+
 ### 1.0
 Yukarıdakiler sınanmış, Türkçe kullanım kılavuzu ve HolyP başlangıç dersi sistemin içinde.
 

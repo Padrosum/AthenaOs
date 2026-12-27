@@ -144,6 +144,7 @@ yanına al: Windows sonraki açılışta onu sorabilir.
 | Ctrl+Alt+F | Tam ekran, geri al |
 | Ctrl+Alt+C | Takılan programı kes |
 | Ctrl+Alt+X | Pencereyi kapat |
+| Print Screen, Ctrl+Alt+S | Ekran görüntüsü al, `/Home/ScreenShot` |
 
 **Wi-Fi:** `ayarlar` yazıp Wi-Fi sekmesinden ağını seç. Bağlandığın ağ hatırlanır. Şimdilik yalnız MediaTek
 MT7921 kartı desteklenir; kartın firmware'ini kurulum aracı Linux'undan belleğe kopyalar.

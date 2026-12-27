@@ -1,7 +1,7 @@
 //! HolyC'den çağrılabilen çekirdek işlevleri.
 use crate::gfx::{self, TRANSPARENT};
 use crate::pencere::{self, cur};
-use crate::{arch, ayar, con, disk, gorev, heap, kbd, net, ses};
+use crate::{arch, ayar, con, disk, gorev, goruntu, heap, kbd, net, ses, wav};
 use alloc::format;
 use alloc::string::String;
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -106,6 +106,18 @@ host! {
     };
     "GrPeek", 2, |_, a| Ok(I64(cur().layer.peek(int(a, 0), int(a, 1))));
     "GrFlip", 0, |_, _| { pencere::flip(); Ok(Nil) };
+    // Ekranı /Home/ScreenShot içine kaydeder, dosyanın yolunu verir.
+    "ScrShot", 0, |vm: &mut Vm, _: &[Value]| {
+        goruntu::iste();
+        while goruntu::bekleyen() {
+            pencere::redraw();
+        }
+        match goruntu::sonuc() {
+            Some(Ok(yol)) => vm.intern_str(&yol),
+            Some(Err(e)) => Err(Error::msg(format!("ScrShot: {e}"))),
+            None => Ok(Nil),
+        }
+    };
     // Klavye ve fare
     "KeyGet", 0, |_, _| match con::wait_key() {
         Some(k) => Ok(I64(k as i64)),
@@ -136,6 +148,10 @@ host! {
     "Playing", 0, |_, _| Ok(Bool(ses::playing()));
     "Tempo", 1, |_, a| { ses::tempo(int(a, 0)); Ok(Nil) };
     "Mute", 1, |_, a| { ses::mute(int(a, 0) != 0); Ok(Nil) };
+    // WAV: kanal numarası döner, ses kartı yoksa -1. WavStop ve WavOn için -1 bütün kanallardır.
+    "WavPlay", 1, |vm: &mut Vm, a: &[Value]| wav::cal(&text(vm, a, 0)).map(I64).map_err(Error::msg);
+    "WavStop", 1, |_, a| { wav::dur(int(a, 0)); Ok(Nil) };
+    "WavOn", 1, |_, a| Ok(Bool(wav::caliyor(int(a, 0))));
     // Arkheos betiği ve değerleri; boş yazı Arkheos kabuğunu açar.
     "Arkheos", 1, |vm: &mut Vm, a: &[Value]| crate::arkheos::komut(&text(vm, a, 0)).map(|_| Nil);
     // Sistem

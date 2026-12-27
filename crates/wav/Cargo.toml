@@ -1,0 +1,8 @@
+[package]
+name = "wav"
+description = "WAV dosyasını çözer ve istenen hızda örnekler"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]

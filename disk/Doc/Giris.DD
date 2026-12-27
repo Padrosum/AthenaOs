@@ -53,6 +53,7 @@ $FG,18$6. Pencereler$FG$
   Ctrl+Alt+F     tam ekran, geri al
   Ctrl+Alt+X     pencereyi kapat
   Ctrl+Alt+C     takılan programı kes
+  Print Screen   ekran görüntüsü al (/Home/ScreenShot)
 
 $FG,18$7. Hazır araçlar$FG$
   gorev ekle süt al      yapılacaklar listesi; $FG,19$gorev$FG$ listeler

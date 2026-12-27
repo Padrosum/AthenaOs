@@ -1,4 +1,4 @@
-//! HD Audio: PC hoparlörünün yerine geçen kare dalga.
+//! HD Audio: PC hoparlörünün yerine geçen kare dalga ve WAV kayıtları ([`crate::wav`]).
 //!
 //! [`init`] ses denetleyicilerinde çıkışı olan bir codec arar (yol bulma `hda-kodek`te), sonra
 //! döngüsel bir akış başlatır. Akış hiç durmaz; susarken sıfır çalar. Örnekleri saat kesmesi
@@ -12,6 +12,7 @@ use core::hint::spin_loop;
 use core::ptr::null_mut;
 use core::sync::atomic::{AtomicI32, AtomicPtr, AtomicU32, Ordering::*, fence};
 use hda_kodek::{Codec, FORMAT, Square};
+pub use hda_kodek::RATE as HIZ;
 
 // Denetleyici yazmaçları
 const GCAP: usize = 0x00;
@@ -369,6 +370,11 @@ pub fn init() {
     }
 }
 
+/// Çalışan bir ses kartı var mı?
+pub fn var() -> bool {
+    !BUF.load(Acquire).is_null()
+}
+
 /// Ton değişince ve saat kesmesinden çağrılır; 0 susturur. Ses kartı yoksa bir şey yapmaz.
 pub fn tone(hz: u32) {
     HZ.store(hz, Relaxed);
@@ -401,6 +407,10 @@ pub fn on_tick() {
     if LAST.swap(pos as u32, Relaxed) == pos as u32 {
         let still = STILL.load(Relaxed);
         if still >= STALL {
+            // Kart durdu; çalan kayıtlar yine de ilerleyip bitsin.
+            for _ in 0..HIZ / 1000 {
+                crate::wav::kare();
+            }
             return;
         }
         STILL.store(still + 1, Relaxed);
@@ -429,9 +439,14 @@ pub fn on_tick() {
         level: LEVEL.load(Relaxed),
     };
     let hz = HZ.load(Relaxed);
+    let muted = crate::ses::muted();
     for i in 0..count {
-        let s = wave.next(hz) as u16 as u32;
-        unsafe { buf.add((wr + i) % RING).write_volatile(s | s << 16) };
+        let tone = wave.next(hz) as i32;
+        // Susturulmuşken de ilerler, ses açılınca yerindedir.
+        let wav = crate::wav::kare();
+        let (left, right) = if muted { (0, 0) } else { wav };
+        let mix = |s: i32| (tone + s).clamp(i16::MIN.into(), i16::MAX.into()) as u16 as u32;
+        unsafe { buf.add((wr + i) % RING).write_volatile(mix(left) | mix(right) << 16) };
     }
     flush(buf, wr, count);
     WR.store(((wr + count) % RING) as u32, Relaxed);

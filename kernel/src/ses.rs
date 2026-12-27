@@ -9,7 +9,7 @@
 //! Ctrl+Alt+C ve pencere kapatma yalnız sahibi oldukları katmanı susturur ([`stop_of`]).
 //! `PlayStop` hepsini durdurur.
 use crate::arch::{inb, outb};
-use crate::hda;
+use crate::{hda, wav};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -124,6 +124,7 @@ pub fn stop() {
     TONE.store(0, Relaxed);
     MUSIC.clear();
     FX.clear();
+    wav::dur(-1);
 }
 fn owns(win: u32, layer: usize) -> bool {
     OWNER[layer].load(Relaxed) == win
@@ -137,6 +138,7 @@ pub fn tone_off_of(win: u32) {
 /// Yalnız bu pencerenin seslerini keser.
 pub fn stop_of(win: u32) {
     tone_off_of(win);
+    wav::dur_pencerenin(win);
     if owns(win, 1) {
         FX.clear();
     }
