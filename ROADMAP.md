@@ -37,8 +37,6 @@ QEMU sınamasındaki 3 milyon turluk döngü 5296 ms'den 280 ms'ye indi.
 - ACPI ile kapatma ve yeniden başlatma yedeği (0.7'den öne alındı).
 - `RedSea;` TempleOS diskindeki dosyaları okur, diske yazmaz (0.7'den öne alındı).
 
-## Sıradakiler
-
 ### 0.5 Görevler ve pencereler
 - İş birlikli görevler: her pencere kendi HolyP oturumu. Bir program takılınca ötekiler çalışır.
 - Pencere taşıma, boyutlandırma, fareyle seçme.
@@ -96,8 +94,33 @@ Yazıldı, QEMU'da sınandı, ThinkPad E16 Gen 1'de denendi. İlk indirilebilir 
 - Ekran görüntüsü, WAV ve Ayarlar > Saat: saat dilimi, tarih ve saati elle ayarlama (`TimeGet`, `TimeSet`). Donanım saatine yazılmaz; yaz saati kendiliğinden değişmez.
 - **Bitti:** Ayarlanan saat yeniden açılışta duruyor, dosya tarihleri yerel saatle yazılıyor.
 
+## Sıradakiler
+
+### 0.9.5
+Sırayla yapılır; üçü bitince yayımlanır.
+
+1. **`rapor` komutu**
+   - Bilgisayar modeli, işlemci, bellek, ekran, diskler, ağ ve ses kartları, USB aygıtları ve sürücülerin durumu.
+   - Ekrana ve `/Home` içinde tek bir metin dosyasına yazar. Parola, Wi-Fi adı, MAC adresi ve seri numarası yazmaz.
+   - **Bitti:** QEMU'daki aygıtlar raporda doğru görünüyor; ThinkPad E16'da alınan dosya Linux'ta okunuyor.
+2. **Sistemin içinden güncelleme**
+   - Yeni sürümü GitHub'dan indirir, SHA-256 özetini denetler, eski sürümü yedekte tutar.
+   - **Bitti:** Güncellemeden sonra kullanıcının dosyaları duruyor; yarıda kesilen ya da bozuk inen güncellemede eski sürüm açılıyor.
+3. **İlk açılış rehberi**
+   - Klavye, saat dilimi ve Wi-Fi sorulur, ardından Giriş belgesi önerilir. Her adım atlanabilir, sonra yeniden açılabilir.
+   - **Bitti:** Rehber yeni kurulumda bir kez açılıyor; seçilenler yeniden açılışta duruyor.
+
 ### 1.0
 Yukarıdakiler sınanmış, Türkçe kullanım kılavuzu ve HolyP başlangıç dersi sistemin içinde.
+- I2C dokunmatik yüzey: yetişirse girer, 1.0'ı bekletmez.
+- **Bitti:** Sistem ikinci bir bilgisayarda denendi, 0.9.5'ten 1.0'a içeriden dosya kaybı olmadan geçildi, bilinen çökme yok.
+
+### 1.0 sonrası
+Sırası belli değil.
+- **Programlama:** adım adım hata ayıklayıcı, alıştırmalı dersler, sprite ve müzik editörü, dosya geçmişi, Arkheos'ta Sekme ile tamamlama.
+- **Günlük kullanım:** ağdan dosya paylaşımı, pil göstergesi, oyun kolu, belge içinde çizim, hesap tablosu.
+- **Paketler:** imza ve program yetkileri.
+- **Tanıtım:** İngilizce sistem, siteden deneme, iki kişilik ağ oyunu, oyun yarışması.
 
 ## Karar bekleyenler
 
@@ -106,7 +129,6 @@ Yukarıdakiler sınanmış, Türkçe kullanım kılavuzu ve HolyP başlangıç d
 - **JIT:** holyp'nin yol haritası 1.x'in yorumlayıcı kalacağını söylüyor. Gerekirse JIT burada,
   aynı bayt kodunun üstünde ayrı bir crate olur. Önce 0.4'teki oyunun gerçekten yavaş kalıp
   kalmadığı ölçülür.
-- **Depo herkese açılsın mı:** Şimdilik gizli.
 
 ## Kapsam dışı
 
