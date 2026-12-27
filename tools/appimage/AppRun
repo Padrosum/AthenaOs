@@ -1,0 +1,6 @@
+#!/bin/sh
+# Argümansız pencereyi açar; argüman verilirse uçbirim aracıdır (ör. `yardim`, `liste`).
+A=$(dirname "$(readlink -f "$0")")
+. "$A/usr/ortam.sh"
+if [ $# -gt 0 ]; then exec "$A/usr/bin/ruby" "$A/usr/arac/tools/kurulum.rb" "$@"; fi
+exec "$A/usr/bin/ruby" "$A/usr/arac/tools/pencere.rb"

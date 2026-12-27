@@ -1,0 +1,94 @@
+# USB aracı: her değişiklikte AppImage üretir ve sınar; `arac-v*` etiketinde yayımlar.
+name: USB aracı
+on:
+  push:
+    branches: ["**"]
+    tags: ["arac-v*"]
+    paths: ["tools/kurulum*", "tools/kurulum/**", "tools/pencere.rb", "tools/appimage/**", "tools/disk.sh", ".github/workflows/arac.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sinama:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ruby mtools dosfstools fdisk cryptsetup-bin ovmf
+      - run: PATH=/usr/bin:$PATH ruby tools/kurulum_test.rb
+
+  paket:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Etiket ile araç sürümü aynı mı
+        if: startsWith(github.ref, 'refs/tags/')
+        run: grep -qx "  ARAC_SURUMU = \"${GITHUB_REF_NAME#arac-v}\"" tools/kurulum/github.rb
+      - run: >
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ruby ruby-dev build-essential
+          libgtk-4-dev libadwaita-1-dev libgirepository1.0-dev gir1.2-adw-1 gir1.2-gtk-4.0 librsvg2-common
+          adwaita-icon-theme gsettings-desktop-schemas patchelf file desktop-file-utils
+      - run: PATH=/usr/bin:$PATH MAKEFLAGS=-j4 tools/appimage/paketle.sh cikti
+      - uses: actions/upload-artifact@v7
+        with:
+          name: appimage
+          path: cikti
+          if-no-files-found: error
+
+  # GTK, libadwaita ve Ruby kurulu olmayan başka bir dağıtım.
+  fedora:
+    needs: paket
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: appimage, path: cikti }
+      - run: dnf install -y --setopt=install_weak_deps=False xorg-x11-server-Xvfb xdotool ImageMagick mesa-libEGL mesa-libGL mesa-libgbm libwayland-client libwayland-egl libwayland-cursor fontconfig freetype dejavu-sans-fonts util-linux
+      - run: "! command -v ruby && ! ls /usr/lib64/libgtk-4.so.1"
+      # Araç root olarak açılmaz; sıradan bir kullanıcı gerekir.
+      - run: |
+          useradd -m deneme
+          install -m755 cikti/AthenaOs-USB-x86_64.AppImage tools/appimage/pencere_dene.sh /home/deneme/
+          runuser -u deneme -- env HOME=/home/deneme sh -c 'cd; xvfb-run -a -s "-screen 0 700x900x24" ./pencere_dene.sh ./AthenaOs-USB-x86_64.AppImage pencere.png'
+          cp /home/deneme/pencere.png .
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: goruntu, path: pencere.png }
+
+  # Parola penceresinin yolu: gerçek sudo, bağlanmış AppImage, gerçek blok aygıtı.
+  sudo:
+    needs: paket
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: appimage, path: cikti }
+      - run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends fuse3
+          sudo useradd -m deneme && echo 'deneme:Deneme-Parola-1' | sudo chpasswd
+          echo 'deneme ALL=(ALL:ALL) ALL' | sudo tee /etc/sudoers.d/deneme
+          truncate -s 8M disk.img && aygit=$(sudo losetup -f --show disk.img)
+          sudo install -m755 cikti/AthenaOs-USB-x86_64.AppImage tools/appimage/sudo_dene.rb /home/deneme/
+          sudo -u deneme -H env -i HOME=/home/deneme PATH=/usr/bin:/bin LANG=C.UTF-8 AYGIT=$aygit PAROLA=Deneme-Parola-1 bash -c '
+            cd; ./AthenaOs-USB-x86_64.AppImage --appimage-mount > yer & p=$!
+            for _ in $(seq 50); do [ -s ~/yer ] && break; sleep 0.1; done
+            export A=$(cat ~/yer); . "$A/usr/ortam.sh"; ruby ~/sudo_dene.rb; s=$?; kill $p; exit $s'
+
+  yayinla:
+    if: startsWith(github.ref, 'refs/tags/arac-v')
+    needs: [sinama, fedora, sudo]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: appimage, path: cikti }
+      # latest=false: "son sürüm" bağlantısı AthenaOs'un kendisinde kalır.
+      - run: >
+          gh release create "$GITHUB_REF_NAME" cikti/* --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false
+          --title "USB aracı ${GITHUB_REF_NAME#arac-v}"
+          --notes "AthenaOs'u USB belleğe kuran ve güncelleyen pencere. İndir, çalıştırma izni ver, aç. Son AthenaOs sürümünü kendisi indirir."
+        env:
+          GH_TOKEN: ${{ github.token }}

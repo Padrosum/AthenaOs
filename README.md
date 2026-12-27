@@ -88,6 +88,21 @@ desteklenip desteklenmediğine [docs/DONANIM.md](docs/DONANIM.md) sayfasından b
 > **Seçtiğin bellekteki her şey silinir.** Araç yalnız USB ya da çıkarılabilir diskleri kabul eder;
 > bilgisayarın kendi diski listede "dokunulmayacak" diye görünür ve bunu aşan bir seçenek yoktur.
 
+**Pencereyle (derlemek gerekmez):** [Sürümler](https://github.com/Padrosum/AthenaOs/releases) sayfasındaki en yeni
+"USB aracı" başlığından `AthenaOs-USB-x86_64.AppImage` dosyasını indir, sonra:
+
+```bash
+chmod +x AthenaOs-USB-x86_64.AppImage
+./AthenaOs-USB-x86_64.AppImage
+```
+
+Kurar, günceller, yedekler, geri yükler ve denetler. Son AthenaOs sürümünü GitHub'dan kendisi indirir, kendi yeni
+sürümü çıkınca haber verir. 2024 ortası ya da sonrası bir Linux (Ubuntu 24.04, Fedora 40, Debian 13, Arch) ile sudo,
+mtools, dosfstools, util-linux ve şifreli kurulum için cryptsetup ister. Kaynak koddan açmak için:
+`gem install --user-install adwaita`, sonra `ruby tools/pencere.rb`.
+
+**Uçbirimle:**
+
 ```bash
 ruby tools/kurulum.rb kur --kuru       # önizleme, hiçbir şeyi değiştirmez
 ruby tools/kurulum.rb kur --sifreli    # kurar: belleği sorar, onay ister, parola belirletir
@@ -181,11 +196,13 @@ bağlanabilir. Kendi programını eklemek için HolyPKG sayfasına bak.
 
 ## Güncelle ve yedekle
 
-Belleği Linux'a tak ve AthenaOs klasöründe çalıştır:
+Belleği Linux'a tak. [USB aracının](#usb-belleğe-kur) penceresinde **Güncelle** düğmesi son sürümü indirip yazar. Uçbirimde ise AthenaOs
+klasöründe çalıştır:
 
 ```bash
 git pull
-ruby tools/kurulum.rb guncelle                     # yeni sürüm; dosyaların kalır
+ruby tools/kurulum.rb guncelle                     # koddan derler; dosyaların kalır
+ruby tools/kurulum.rb guncelle --github            # derlemeden, GitHub'daki son sürüm
 ```
 
 `guncelle` sözcüğünü unutma: komutsuz çalıştırırsan yeni kurulum başlar. Paketler için buna gerek yok, onları

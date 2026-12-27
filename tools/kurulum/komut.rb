@@ -55,6 +55,13 @@ module Kurulum
       cevap
     end
 
+    # Yazmadan önceki son onay. `silinir`: bellekteki her şey gidecek mi?
+    def onay?(aygit, silinir:)
+      sor("Onaylamak için aygıtın adını yazın (#{aygit.ad}):") == aygit.ad
+    end
+
+    def evet?(soru) = sor("#{soru} [e/H]").to_s.downcase.start_with?("e")
+
     def uctan_uca? = @giris.tty?
 
     private

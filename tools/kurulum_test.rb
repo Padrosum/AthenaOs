@@ -9,6 +9,7 @@ require "json"
 require "stringio"
 require "tmpdir"
 require_relative "kurulum"
+require_relative "kurulum/kopru"
 
 SINAMALAR = []
 def sinama(ad, &blok) = SINAMALAR << [ad, blok]
@@ -543,6 +544,187 @@ sinama "dene: aygıtta yalnız okuma izni, sonunda geri alınır; snapshot açı
   esit [["-m", "u:#{Process.uid}:r"], ["-x", "u:#{Process.uid}"]], izinler
   dogrula satirlar[0].any? { |a| a.include?("snapshot=on,file=/dev/sdz") }
   dogrula satirlar[0].none?("sudo")
+end
+
+# --- pencere köprüsü (GTK gerekmez) ------------------------------------------
+
+# Pencerenin yerine geçer: soruları verilen işlevle cevaplar, [çıkış kodu, olaylar] döndürür.
+def pencereden(*argv, komut:, &cevap)
+  olaylar = Thread::Queue.new
+  is = Thread.new { K.calistir(argv, ekran: K::PencereEkrani.new(olaylar), komut: komut).tap { olaylar.close } }
+  gelen = []
+  while (olay = olaylar.pop)
+    gelen << olay
+    olay[1].cevapla(cevap.call(olay[1])) if olay[0] == :soru
+  end
+  [is.value, gelen]
+end
+
+sinama "pencere: kurulum ve güncelleme aynı denetimlerden geçer; onaysız yazılmaz" do
+  img, komut, = sahte_bellek
+  efi = efi_dosyasi("p.efi")
+  kod, olaylar = pencereden("kur", "--aygit", "/dev/sdz", "--sifresiz", "--efi", efi, komut: komut) { nil }
+  esit 1, kod
+  esit [], komut.yazanlar
+  dogrula olaylar.none? { |tur, _| tur == :hata }, "vazgeçmek hata sayıldı"
+
+  sorular = []
+  kod, olaylar = pencereden("kur", "--aygit", "/dev/sdz", "--sifresiz", "--efi", efi, komut: komut) do |s|
+    sorular << [s.tur, s.aygit.yol]
+    true
+  end
+  dogrula kod.zero?, olaylar.inspect
+  esit [[:sil, "/dev/sdz"]], sorular
+  koy(img, "kalsın.txt" => "evet")
+  yeni = efi_dosyasi("p2.efi")
+  kod, = pencereden("guncelle", "--aygit", "/dev/sdz", "--efi", yeni, komut: komut) { |s| s.tur == :yaz }
+  esit 0, kod
+  esit "evet", dosyalar(img)["kalsın.txt"]
+  basarili("denetle", img, "--efi", yeni)
+end
+
+sinama "pencere: şifreli kurulumda uyuşmayan parola yeniden sorulur" do
+  img, komut, = sahte_bellek
+  cevaplar = [PAROLA, "başka bir şey", PAROLA, PAROLA]
+  metinler = []
+  kod, olaylar = pencereden("kur", "--aygit", "/dev/sdz", "--sifreli", "--efi", efi_dosyasi("ps.efi"), komut: komut) do |s|
+    next true if s.tur == :sil
+
+    metinler << s.metin
+    cevaplar.shift
+  end
+  dogrula kod.zero?, olaylar.inspect
+  esit 4, metinler.size
+  dogrula metinler[2].include?("iki parola aynı değil"), metinler[2]
+  basarili("denetle", img, girdi: "#{PAROLA}\n")
+end
+
+sinama "pencere: sudo parolayı pencereye sorar; yanlışta yineler, vazgeçince durur" do
+  sahte = yol("bin")
+  Dir.mkdir(sahte)
+  File.write("#{sahte}/sudo", <<~'SH')
+    #!/bin/sh
+    [ "$1" = -A ] || exit 9
+    shift
+    [ -e "$0.izin" ] || {
+      for i in 1 2 3; do
+        p=$("$SUDO_ASKPASS" soru) || exit 1
+        [ "$p" = doğru ] && : > "$0.izin" && break
+      done
+      [ -e "$0.izin" ] || exit 1
+    }
+    [ "$1" = -v ] || exec "$@"
+  SH
+  File.chmod(0o755, "#{sahte}/sudo")
+  eski = ENV["PATH"]
+  ENV["PATH"] = "#{sahte}:#{eski}"
+  dene = lambda do |*cevaplar|
+    olaylar = Thread::Queue.new
+    metinler = []
+    pencere = Thread.new do
+      while (olay = olaylar.pop)
+        next unless olay[0] == :soru
+
+        metinler << olay[1].metin
+        olay[1].cevapla(cevaplar.shift)
+      end
+    end
+    komut = K::PencereKomut.new(K::PencereEkrani.new(olaylar))
+    cikti = komut.parola_dinle { komut.calistir("echo", "kök", kok: true) + komut.calistir("echo", "yine", kok: true) }
+    [cikti.force_encoding("UTF-8"), metinler]
+  ensure
+    olaylar.close
+    pencere.join
+  end
+  hata_bekle("izni alınamadı") { dene.call(nil) }
+  cikti, metinler = dene.call("yanlış", "doğru")
+  esit "kök\nyine\n", cikti
+  esit 2, metinler.size
+  dogrula metinler[1].include?("kabul edilmedi"), metinler[1]
+  esit nil, ENV["SUDO_ASKPASS"]
+ensure
+  ENV["PATH"] = eski if eski
+end
+
+# --- GitHub sürümleri --------------------------------------------------------
+
+# Adres => içerik tablosundan okuyan sahte GitHub.
+def sahte_github(*yayinlar)
+  icerikler = {}
+  liste = yayinlar.map do |etiket, dosyalar, ek = {}|
+    varliklar = dosyalar.map do |ad, veri|
+      icerikler["https://ornek/#{etiket}/#{ad}"] = veri
+      { "name" => ad, "size" => veri.bytesize, "digest" => "sha256:#{Digest::SHA256.hexdigest(veri)}",
+        "browser_download_url" => "https://ornek/#{etiket}/#{ad}" }
+    end
+    { "tag_name" => etiket, "draft" => false, "prerelease" => false, "assets" => varliklar }.merge(ek)
+  end
+  icerikler[K::YAYIN_ADRESI] = JSON.generate(liste)
+  oku = lambda do |adres, &blok|
+    icerikler.fetch(adres).b.scan(/.{1,60000}/mn, &blok)
+  end
+  [K::Yayinlar.new(oku: oku), icerikler]
+end
+
+def onbellekle
+  eski = ENV["XDG_CACHE_HOME"]
+  ENV["XDG_CACHE_HOME"] = yol("onbellek")
+  yield
+ensure
+  ENV["XDG_CACHE_HOME"] = eski
+end
+
+sinama "github: en yeni sürüm sayıyla seçilir; taslak, deneme ve araç karışmaz" do
+  y, = sahte_github(["v0.9.0", { "AthenaOs-0.9.0-usb.img.xz" => "a" }], ["v0.10.0", { "AthenaOs-0.10.0-usb.img.xz" => "b" }],
+                    ["v2.0.0", { "AthenaOs-2.0.0-usb.img.xz" => "c" }, { "draft" => true }],
+                    ["v3.0.0", { "AthenaOs-3.0.0-usb.img.xz" => "d" }, { "prerelease" => true }],
+                    ["v4.0.0", { "AthenaOs-4.0.0.iso" => "e" }], ["arac-v99.1", { "AthenaOs-USB-x86_64.AppImage" => "f" }])
+  esit "0.10.0", y.sistem.surum
+  esit "99.1", y.yeni_arac.surum
+  y, = sahte_github(["arac-v#{K::ARAC_SURUMU}", { "AthenaOs-USB-x86_64.AppImage" => "f" }])
+  esit nil, y.yeni_arac
+  esit nil, y.sistem
+  hata_bekle("güvenli olmayan") { K.https_oku("http://ornek/") }
+end
+
+sinama "github: son sürüm imajından sistem dosyası çıkar; bozuk indirme kullanılmaz" do
+  img = imaj("yayin.img")
+  dogrula system("xz", "-T0", "-0", img)
+  y, icerikler = sahte_github(["v1.2.3", { "AthenaOs-1.2.3-usb.img.xz" => File.binread("#{img}.xz") }])
+  ekran = K::Ekran.new(StringIO.new, StringIO.new)
+  komut = K::Komut.new(ekran)
+  onbellekle do
+    efi = K.sistem_indir(komut, ekran, y)
+    esit File.binread(yol("yayin.img.efi")), File.binread(efi)
+    esit %w[AthenaOs-1.2.3-usb.img.xz AthenaOs-1.2.3.efi], Dir.children(K.onbellek).sort
+
+    # İkinci kez indirmez; bozulmuş önbelleği de kullanmaz.
+    adres = "https://ornek/v1.2.3/AthenaOs-1.2.3-usb.img.xz"
+    iyi = icerikler[adres]
+    icerikler[adres] = "bozuk"
+    K.sistem_indir(komut, ekran, y)
+    File.binwrite(File.join(K.onbellek, "AthenaOs-1.2.3-usb.img.xz"), "x")
+    hata_bekle("özeti tutmuyor") { K.sistem_indir(komut, ekran, y) }
+    icerikler[adres] = "#{iyi}fazla"
+    hata_bekle("beklenenden büyük") { K.sistem_indir(komut, ekran, y) }
+    dogrula Dir.children(K.onbellek).none? { |a| a.include?("yarim") || a.start_with?("acik-") }
+  end
+end
+
+sinama "github: araç kendini yeniler; bozuk indirmede eskisi kalır" do
+  eski = yol("arac.AppImage").tap { |a| File.write(a, "eski") }
+  ekran = K::Ekran.new(StringIO.new, StringIO.new)
+  onbellekle do
+    y, icerikler = sahte_github(["arac-v99.0", { "AthenaOs-USB-x86_64.AppImage" => "yeni" }])
+    icerikler["https://ornek/arac-v99.0/AthenaOs-USB-x86_64.AppImage"] = "kötü"[0, 3]
+    hata_bekle("özeti tutmuyor") { K.araci_guncelle(ekran, y, eski) }
+    esit "eski", File.read(eski)
+    icerikler["https://ornek/arac-v99.0/AthenaOs-USB-x86_64.AppImage"] = "yeni"
+    K.araci_guncelle(ekran, y, eski)
+    esit "yeni", File.read(eski)
+    dogrula File.executable?(eski)
+    esit [], Dir.glob("#{eski}.*")
+  end
 end
 
 # --- çalıştır ---------------------------------------------------------------

@@ -21,6 +21,7 @@ module Kurulum
     "fsck.fat" => %w[dosfstools dosfstools dosfstools],
     "mcopy" => %w[mtools mtools mtools],
     "cryptsetup" => %w[cryptsetup cryptsetup cryptsetup],
+    "xz" => %w[xz xz-utils xz],
     "cargo" => %w[rustup rustup rustup],
     "qemu-system-x86_64" => %w[qemu-desktop qemu-system-x86 qemu-system-x86-core],
     "setfacl" => %w[acl acl acl]
@@ -30,10 +31,11 @@ module Kurulum
     # Ctrl+C gelirse ekrana yazılacak "bellek şu durumda" cümlesi.
     attr_reader :durum
 
-    def initialize(ekran, komut, secenekler = {})
+    def initialize(ekran, komut, secenekler = {}, yayinlar: Yayinlar.new)
       @ekran = ekran
       @komut = komut
       @s = secenekler
+      @yayinlar = yayinlar
       @aygitlar = Aygitlar.new(komut)
       @durum = "Hiçbir şey değiştirilmedi."
     end
@@ -58,7 +60,7 @@ module Kurulum
     def kur(yol = @s[:aygit])
       @ekran.baslik("AthenaOs'ı USB belleğe kurma")
       gereksinimler("lsblk", "sfdisk", "wipefs", "blockdev", "udevadm", "mkfs.fat", "mcopy",
-                    *("cargo" unless @s[:efi]))
+                    *kaynak_programi)
       veri = veri_kaynagi
       efi = efi_bul
       aygit = aygit_sec(yol, en_az: EN_AZ_DISK)
@@ -68,7 +70,7 @@ module Kurulum
       silinecekleri_goster(aygit, yerlesim, sifreli)
       return kuru_kurulum(aygit.yol, yerlesim, aygit: true) if kuru?
 
-      onayla(aygit)
+      onayla(aygit, silinir: true)
       parola = sifreli ? yeni_parola : nil
       bellegi_ayir(aygit)
       kurucu(yerlesim, efi, veri, parola).hazirla do |kurucu|
@@ -83,7 +85,7 @@ module Kurulum
     end
 
     def imaj(dosya)
-      gereksinimler("sfdisk", "mkfs.fat", "mcopy", *("cargo" unless @s[:efi]))
+      gereksinimler("sfdisk", "mkfs.fat", "mcopy", *kaynak_programi)
       hedef = File.expand_path(dosya)
       raise Hata, "/dev altına imaj yazılmaz; aygıt için `kur` kullanın." if cihaz?(hedef)
       raise Hata, "zaten var, dokunulmadı: #{hedef}" if File.exist?(hedef) || File.symlink?(hedef)
@@ -115,7 +117,7 @@ module Kurulum
     end
 
     def guncelle(yol = @s[:aygit])
-      gereksinimler("lsblk", "sfdisk", "mcopy", *("cargo" unless @s[:efi]))
+      gereksinimler("lsblk", "sfdisk", "mcopy", *kaynak_programi)
       efi = efi_bul
       aygit = nil
       unless yol && !cihaz?(yol)
@@ -313,8 +315,19 @@ module Kurulum
       raise Hata, "eksik programları kurup yeniden çalıştırın."
     end
 
+    def kaynak_programi
+      return [] if @s[:efi]
+
+      @s[:github] ? %w[sfdisk mcopy xz] : ["cargo"]
+    end
+
     def efi_bul
       yol = @s[:efi]
+      if !yol && @s[:github]
+        return @ekran.yaz("  [kuru] GitHub'daki son sürüm indirilir") if kuru?
+
+        yol = Kurulum.sistem_indir(@komut, @ekran, @yayinlar)
+      end
       unless yol
         hedef = ENV["CARGO_TARGET_DIR"] || File.join(KOK_DIZIN, "target")
         yol = File.join(hedef, "x86_64-unknown-uefi/release/athenaos.efi")
@@ -388,9 +401,8 @@ module Kurulum
                  "#{ESP_ETIKET} (#{Kurulum.boyut(ESP_BOYU)})")
     end
 
-    def onayla(aygit)
-      cevap = @ekran.sor("Onaylamak için aygıtın adını yazın (#{aygit.ad}):")
-      raise Vazgecildi, "onaylanmadı; hiçbir şey yazılmadı." unless cevap == aygit.ad
+    def onayla(aygit, silinir:)
+      raise Vazgecildi, "onaylanmadı; hiçbir şey yazılmadı." unless @ekran.onay?(aygit, silinir: silinir)
     end
 
     # Okunacak/yazılacak dosya silinecek belleğin üstünde olmasın.
@@ -409,8 +421,8 @@ module Kurulum
     def bellegi_ayir(aygit)
       return if aygit.bagli_yerler.empty?
 
-      cevap = @ekran.sor("Bağlı: #{aygit.bagli_yerler.join(", ")}. Çıkarılsın mı? [e/H]")
-      raise Vazgecildi, "vazgeçildi; hiçbir şey yazılmadı." unless cevap.to_s.downcase.start_with?("e")
+      raise Vazgecildi, "vazgeçildi; hiçbir şey yazılmadı." unless
+        @ekran.evet?("Bağlı: #{aygit.bagli_yerler.join(", ")}. Çıkarılsın mı?")
 
       ayir(aygit)
     end
@@ -435,7 +447,7 @@ module Kurulum
     # Var olan bir bellek ya da imaj üzerinde iş yapar.
     def hedefte(aygit, yol, yaz:)
       if aygit
-        onayla(aygit) if yaz
+        onayla(aygit, silinir: false) if yaz
         bellegi_ayir(aygit)
         aygit = yetki_al_ve_yeniden_denetle(aygit, 0)
         yield AygitBlok.new(@komut, aygit.yol, aygit.boyut), true

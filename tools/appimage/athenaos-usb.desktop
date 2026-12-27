@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=AthenaOs USB
+Comment=AthenaOs'u USB belleğe kurar ve günceller
+Exec=AppRun
+Icon=athenaos-usb
+Categories=System;
+Terminal=false
