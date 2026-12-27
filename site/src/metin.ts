@@ -1,7 +1,7 @@
 export type Dil = "tr" | "en";
 
 /** Yayındaki sürüm. Yeni sürüm GitHub'a yüklenince burayı da değiştir. */
-export const SURUM = "0.9.0";
+export const SURUM = "0.9.1";
 export const DEPO = "https://github.com/Padrosum/AthenaOs";
 const indir = `${DEPO}/releases/download/v${SURUM}`;
 export const USB = `AthenaOs-${SURUM}-usb.img.xz`;
