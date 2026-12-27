@@ -94,33 +94,32 @@ Yazıldı, QEMU'da sınandı, ThinkPad E16 Gen 1'de denendi. İlk indirilebilir 
 - Ekran görüntüsü, WAV ve Ayarlar > Saat: saat dilimi, tarih ve saati elle ayarlama (`TimeGet`, `TimeSet`). Donanım saatine yazılmaz; yaz saati kendiliğinden değişmez.
 - **Bitti:** Ayarlanan saat yeniden açılışta duruyor, dosya tarihleri yerel saatle yazılıyor.
 
+### 1.0
+0.9.5 ayrıca çıkmadı; hazır olanlar 1.0.0 oldu. İçeriden güncelleme ve ilk açılış rehberi sonraya kaldı.
+- **Sistem Ayarları ve kullanıcı** (QEMU'da sınandı, gerçek bilgisayarda denenecek)
+  - Ayarlar tek ana sayfada, "Sistem Ayarları" başlığı altında toplanır: profil kartı ve her bölümün o anki değeri.
+  - Kalıcı diskle ilk açılışta kullanıcı adı sorulur; Ayarlar > Kullanıcı'dan değişir.
+  - Profil resmi sistemdeki çizim aracı Ressam ile çizilir (`ressam` komutu, `/Ressam.HC`).
+  - **Bitti:** Ad ve çizilen resim yeniden açılışta duruyor, Ayarlar'da görünüyor.
+- **`rapor` komutu** (`/Lib/Rapor.HC`; QEMU'da sınandı, gerçek bilgisayarda denenecek)
+  - Bilgisayar modeli, işlemci, bellek, ekran, diskler, ağ ve ses kartları, USB aygıtları ve sürücülerin durumu.
+  - Ekrana ve `/Home` içinde tek bir metin dosyasına yazar. Parola, Wi-Fi adı, MAC adresi ve seri numarası yazmaz.
+  - **Bitti:** QEMU'daki aygıtlar raporda doğru görünüyor; ThinkPad E16'da alınan dosya Linux'ta okunuyor.
+- Türkçe kullanım kılavuzu ve HolyP dersleri sistemin içinde.
+
 ## Sıradakiler
 
-### 0.9.5
-Sırayla yapılır; hepsi bitince yayımlanır.
-
-1. **Sistem Ayarları ve kullanıcı** (yazıldı; QEMU'da sınandı, gerçek bilgisayarda denenecek)
-   - Ayarlar tek ana sayfada, "Sistem Ayarları" başlığı altında toplanır: profil kartı ve her bölümün o anki değeri.
-   - Kalıcı diskle ilk açılışta kullanıcı adı sorulur; Ayarlar > Kullanıcı'dan değişir.
-   - Profil resmi sistemdeki çizim aracı Ressam ile çizilir (`ressam` komutu, `/Ressam.HC`).
-   - **Bitti:** Ad ve çizilen resim yeniden açılışta duruyor, Ayarlar'da görünüyor.
-2. **`rapor` komutu** (yazıldı, `/Lib/Rapor.HC`; QEMU'da sınandı, gerçek bilgisayarda denenecek)
-   - Bilgisayar modeli, işlemci, bellek, ekran, diskler, ağ ve ses kartları, USB aygıtları ve sürücülerin durumu.
-   - Ekrana ve `/Home` içinde tek bir metin dosyasına yazar. Parola, Wi-Fi adı, MAC adresi ve seri numarası yazmaz.
-   - **Bitti:** QEMU'daki aygıtlar raporda doğru görünüyor; ThinkPad E16'da alınan dosya Linux'ta okunuyor.
-3. **Sistemin içinden güncelleme**
+### 1.1
+1. **Sistemin içinden güncelleme**
    - Yeni sürümü GitHub'dan indirir, SHA-256 özetini denetler, eski sürümü yedekte tutar.
    - **Bitti:** Güncellemeden sonra kullanıcının dosyaları duruyor; yarıda kesilen ya da bozuk inen güncellemede eski sürüm açılıyor.
-4. **İlk açılış rehberi** (ad sorma 1. maddede)
+2. **İlk açılış rehberi** (ad sorma 1.0'da)
    - Klavye, saat dilimi ve Wi-Fi sorulur, ardından Giriş belgesi önerilir. Her adım atlanabilir, sonra yeniden açılabilir.
    - **Bitti:** Rehber yeni kurulumda bir kez açılıyor; seçilenler yeniden açılışta duruyor.
+3. **İkinci bilgisayar:** sistem ThinkPad E16 dışında bir bilgisayarda denenir.
+4. **I2C dokunmatik yüzey:** yetişirse girer, sürümü bekletmez.
 
-### 1.0
-Yukarıdakiler sınanmış, Türkçe kullanım kılavuzu ve HolyP başlangıç dersi sistemin içinde.
-- I2C dokunmatik yüzey: yetişirse girer, 1.0'ı bekletmez.
-- **Bitti:** Sistem ikinci bir bilgisayarda denendi, 0.9.5'ten 1.0'a içeriden dosya kaybı olmadan geçildi, bilinen çökme yok.
-
-### 1.0 sonrası
+### Sonrası
 Sırası belli değil.
 - **Programlama:** adım adım hata ayıklayıcı, alıştırmalı dersler, sprite ve müzik editörü, dosya geçmişi, Arkheos'ta Sekme ile tamamlama.
 - **Günlük kullanım:** ağdan dosya paylaşımı, pil göstergesi, oyun kolu, belge içinde çizim, hesap tablosu.
