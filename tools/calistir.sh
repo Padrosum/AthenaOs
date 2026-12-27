@@ -30,10 +30,12 @@ case ${AG_KARTI:-virtio-net-pci} in
   yok) ag=(-net none) ;;
   *) ag=(-nic "user,model=${AG_KARTI:-virtio-net-pci}") ;;
 esac
+# USB tablet: imleç pencereye girince izlenir. PS/2 fare yakalama ister, Wayland'da takılabiliyor.
+fare=(-device qemu-xhci,id=fare -device usb-tablet,bus=fare.0)
 hiz=(); [ -w /dev/kvm ] && hiz=(-enable-kvm -cpu host)
 exec qemu-system-x86_64 -M q35 -nodefaults -vga std -m 1G -rtc base=localtime "${hiz[@]}" \
   -drive if=pflash,format=raw,readonly=on,file="$kod" \
   -drive if=pflash,format=raw,file=target/vars.fd \
   -drive if=none,id=acilis,format=raw,file=fat:rw:$d -device virtio-blk-pci,drive=acilis,bootindex=0 \
-  -drive if=none,id=ev,format=raw,file="$ev" "${aygit[@]}" "${ag[@]}" -serial stdio \
+  -drive if=none,id=ev,format=raw,file="$ev" "${aygit[@]}" "${fare[@]}" "${ag[@]}" -serial stdio \
   -audiodev pipewire,id=ses -machine pcspk-audiodev=ses "$@"
