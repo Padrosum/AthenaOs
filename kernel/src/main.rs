@@ -154,7 +154,7 @@ fn quote(s: &str) -> String {
     alloc::format!("\"{s}\"")
 }
 
-const ALONE: [(&str, &str); 9] = [
+const ALONE: [(&str, &str); 10] = [
     ("exit", "exit"),
     ("clear", "Clear;"),
     ("help", "Help;"),
@@ -163,6 +163,7 @@ const ALONE: [(&str, &str); 9] = [
     ("ayarlar", "Ayarlar;"),
     ("shutdown", "ShutDown;"),
     ("wifi", "Wifi;"),
+    ("ressam", "Ressam;"),
     ("rapor", "#include \"/Lib/Rapor.HC\"\nRapor;"),
 ];
 const WITH_ARG: [(&str, &str); 12] = [
@@ -231,6 +232,9 @@ pub fn shell(first: String) {
     if let Err(e) = adam {
         print_error(&e, &s, "");
         rescue();
+    } else if pencere::cur().id == 1 && s.adlar().any(|a| a == "KulKarsila") {
+        // Kullanıcının kendi Adam.HC'sinde bu işlev bulunmayabilir.
+        run(&mut s, "KulKarsila;");
     }
     if !first.is_empty() {
         run(&mut s, &first);

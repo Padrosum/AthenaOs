@@ -132,7 +132,8 @@ yanına al: Windows sonraki açılışta onu sorabilir.
 | `#include "/Demo/Yilan.HC"` | Yılan oyunu açılır |
 | `ed Oyun.HC` | Editör; F5 kaydedip çalıştırır |
 | `pvim not.txt` | vim benzeri editör |
-| `ayarlar` | Tema, ekran, klavye, ses ve Wi-Fi |
+| `ayarlar` | Sistem Ayarları: adın ve profil resmin, tema, ekran, klavye, ses, Wi-Fi, saat |
+| `ressam` | Fareyle resim çiz; profil resmi de bununla çizilir |
 | `web tr.wikipedia.org` | Tarayıcı |
 | `shutdown` | Kaydeder ve kapatır |
 
@@ -146,7 +147,7 @@ yanına al: Windows sonraki açılışta onu sorabilir.
 | Ctrl+Alt+X | Pencereyi kapat |
 | Print Screen, Ctrl+Alt+S | Ekran görüntüsü al, `/Home/ScreenShot` |
 
-**Wi-Fi:** `ayarlar` yazıp Wi-Fi sekmesinden ağını seç. Bağlandığın ağ hatırlanır. Şimdilik yalnız MediaTek
+**Wi-Fi:** `ayarlar` yazıp Wi-Fi bölümünden ağını seç. Bağlandığın ağ hatırlanır. Şimdilik yalnız MediaTek
 MT7921 kartı desteklenir; kartın firmware'ini kurulum aracı Linux'undan belleğe kopyalar.
 
 ## Arkheos: küçük araçlar
@@ -184,7 +185,6 @@ pkg sil satranc    kaldırır
 | `bloklar` | Düşen blokları yerleştir |
 | `mayin` | Mayın tarlası |
 | `yasam` | Conway'in Yaşam Oyunu |
-| `ressam` | Fareyle 16 renkli resim |
 | `piyano` | Klavyeyle çalınan piyano |
 | `viki` | Vikipedi'de ara, özetini oku |
 | `saat` | Akrepli yelkovanlı saat |

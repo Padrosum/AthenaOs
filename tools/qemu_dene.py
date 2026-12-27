@@ -265,6 +265,9 @@ def kapat(vm):
         vm.type("ShutDown;\n")
     except (OSError, ValueError):
         pass  # makine son tuş bırakılmadan kapandı
+    except RuntimeError as e:
+        if "VM not running" not in str(e):
+            raise
     vm.q.wait(10)
     vm.say("tamam  kapanış")
 
@@ -343,9 +346,11 @@ def linux(*cmd, girdi=None, cwd=None):
                           env={**os.environ, "LC_ALL": "C.UTF-8"}, timeout=60)
 
 
-def yeni_disk(img, *mb):
+def yeni_disk(img, *mb, ad_sor=False):
     r = linux(str(ROOT / "tools/disk.sh"), str(img), *mb)
     assert r.returncode == 0, f"disk.sh: {r.stderr}"
+    if not ad_sor:  # ad sorulmuş sayılır; yoksa ilk açılış istemden önce adı bekler
+        linux("mcopy", "-i", f"{img}@@1M", "-", "::Kullanici.txt", girdi="")
     return f"{img}@@1M"  # mtools: bölüm 1 MiB'ta başlar
 
 
@@ -444,6 +449,7 @@ def kalici(r):
             c = linux("mkfs.fat", "-F32", "-n", ad, "--offset", str(bas), str(img), "81920")
             assert c.returncode == 0, c.stderr
         part = f"{img}@@82M"
+        assert linux("mcopy", "-i", f"{part}", "-", "::Kullanici.txt", girdi="").returncode == 0  # ad sorulmasın
         with makine(r, "kalici-oldur", img) as vm:
             vm.case("öldürmeden önce Write", 'Write("/Home/ani.txt","hemen");', no=["Yazılamadı", "error"])
             vm.case("SysOpen ile yazma", 'I64 fd=SysOpen("/Home/fd.txt",1); SysWrite(fd,"tanıtıcı",11); SysClose(fd);', no=["error"])
@@ -493,7 +499,9 @@ def kurulum(r):
 
         usb = ["-device", "qemu-xhci,id=x", "-drive", f"if=none,id=s,format=raw,file={img}",
                "-device", "usb-storage,drive=s,bus=x.0,bootindex=0"]
-        with makine(r, "kurulum-usb", ek=usb, esp=False, dene=5) as vm:
+        sor = "boş bırakabilirsin): "  # yeni bellekte ilk açılış adı sorar
+        with makine(r, "kurulum-usb", ek=usb, esp=False, dene=5, bekle=sor) as vm:
+            vm.check("ad sorusu boş geçilir", lambda: vm.type("\n"), "Kullanıcı'dan", no=["Hoş geldin", "error"])
             vm.case("/Home bellekte", "DskInfo;", "Kalıcı disk: ATHENAOS")
             for ad, metin in dosyalar.items():
                 vm.case(f"çekirdek okuyor: {ad}", f'Type("/Home/{ad}");', metin + "\n")
@@ -521,8 +529,11 @@ def kurulum(r):
             tus(vm, "backspace", "backspace", "backspace")
             vm.shot("p2-yanlis")
             t = time.time()
-            vm.check("doğru parola", lambda: vm.type(parola + "\n"), "Kalıcı disk: ATHENAOS (şifreli)", t=20, no=["RAM"])
+            vm.type(parola + "\n")
+            vm.wait("Kalıcı disk: ATHENAOS (şifreli)", 0, 20)
             r.say(f"parola {time.time() - t:.1f} sn")
+            vm.wait(sor, 0, 20)
+            vm.check("doğru parola, sonra ad", lambda: vm.type("Işıl\n"), "Hoş geldin, Işıl.", no=["RAM"])
             vm.shot("p3-acildi")
             vm.case("şifreliye yazma", 'Write("/Home/sır.txt","CokGizliMetin"); Append("/Demo/Fib.HC","// CokGizliMetin\\n");', no=["Yazılamadı", "error"])
             r.denetle("parola seri çıktıda yok", "ığüş" not in vm.out(), "sızdı")
@@ -672,6 +683,7 @@ def sistem(r):
         efi = ROOT / "target/x86_64-unknown-uefi/release/athenaos.efi"
         assert linux("mmd", "-i", f"{usb}@@82M", "::EFI", "::EFI/BOOT").returncode == 0
         assert linux("mcopy", "-i", f"{usb}@@82M", str(efi), "::EFI/BOOT/BOOTX64.EFI").returncode == 0
+        assert linux("mcopy", "-i", f"{usb}@@1M", "-", "::Kullanici.txt", girdi="").returncode == 0  # ad sorulmasın
         baska = d / "baska.img"
         yeni_disk(baska)
         once = ozet(baska)
@@ -1681,13 +1693,13 @@ def saat(r):
             vm.case("başta donanım saati", "Date;", "Per 31.12.2026 22:3")
             vm.type("ayarlar\n")
             time.sleep(1)
-            tus(vm, *["right"] * 5)
+            tus(vm, *["right"] * 7)
             time.sleep(0.2)
             vm.shot("saat-1")
             tus(vm, "ret", "ret", "ret")  # UTC+0'dan üç adım: İstanbul
             time.sleep(0.3)
             vm.shot("saat-2-istanbul")
-            tus(vm, "esc")
+            tus(vm, "esc", "esc")
             time.sleep(0.5)
             # Yılbaşını geçer: gün, ay ve yıl da ilerler.
             vm.case("İstanbul", '"d=%d\\n", CfgGet("dilim"); Date;', "d=180\n", "Cum 01.01.2027 01:3")
@@ -1695,13 +1707,13 @@ def saat(r):
             vm.case("Arkheos yerel", 'Write("/Home/s.motorice", "yaz tarih"); Arkheos("/Home/s.motorice");', "01.01.2027\n")
             vm.type("ayarlar\n")
             time.sleep(1)
-            tus(vm, *["right"] * 5, "down", "equal", "equal")  # saat 01 -> 23, gün aynı
+            tus(vm, *["right"] * 7, "down", "equal", "equal")  # saat 01 -> 23, gün aynı
             # Fare: dakika satırında [+], sonra yıl satırında [-]
             tikla(vm, 328 + 304 - 30, 16 + 56 + 40)
             tikla(vm, 328 + 120, 16 + 56 + 100)
             time.sleep(0.3)
             vm.shot("saat-3-elle")
-            tus(vm, "esc")
+            tus(vm, "esc", "esc")
             time.sleep(0.5)
             vm.case("elle ayarlandı", "Date;", "Per 01.01.2026 23:3")
             vm.case("TimeSet", 'TimeSet(2028, 2, 31, 7, 5, 9); Date; "%d\\n", TimeGet(0) + TimeGet(1) + TimeGet(2);', "Sal 29.02.2028 07:05:", "2059\n")
@@ -1910,13 +1922,13 @@ def cozunurluk(r):
             with makine(alt, "coz-ayar", img, kart=kart(1920, 1200)) as m:
                 tikla(m, 512, 3)
                 time.sleep(1)
-                tus(m, "right", "down", "down", "down")
+                tus(m, "right", "right", "right", "down", "down", "down")
                 m.shot("coz-ayarlar-once")
                 n = len(m.out())
                 tus(m, "ret")  # 1280x800
                 time.sleep(0.6)
                 m.shot("coz-ayarlar-sonra")
-                tus(m, "esc")
+                tus(m, "esc", "esc")
                 time.sleep(0.5)
                 m.case("Ayarlar'dan seçildi", '"%d %d %d\\n", WinW, WinH, CfgGet("cozunurluk");', "1280 800 3\n")
                 git(m, 1200, 700, 6)
@@ -2146,8 +2158,8 @@ def belge2(vm):
     vm.case("HelpText", "HelpText;", "Ctrl+Alt+C")
     adim(vm, "Help belge açıyor", lambda: vm.type("Help;\n"), "[Belge] açıldı: /Doc/Baslangic.DD")
     vm.shot("b5-help")
-    # Giriş, Selam, Ses, Yılan, kodu, Ayarlar, Dersler: yedinci öğe ders listesidir.
-    adim(vm, "Help'ten derslere", lambda: tus(vm, *["tab"] * 7, "ret"), "[Belge] açıldı: /Doc/Dersler.DD")
+    # Giriş, Selam, Ses, Yılan, kodu, Ayarlar, Ressam, Dersler: sekizinci öğe ders listesidir.
+    adim(vm, "Help'ten derslere", lambda: tus(vm, *["tab"] * 8, "ret"), "[Belge] açıldı: /Doc/Dersler.DD")
     adim(vm, "yedinci ders", lambda: tus(vm, *["tab"] * 7, "ret"), "[Belge] açıldı: /Doc/Ders7.DD")
     vm.shot("b6-ders")
     adim(vm, "başa dönüş", lambda: tus(vm, "backspace", "backspace"), "[Belge] geri: /Doc/Baslangic.DD")
@@ -2321,6 +2333,73 @@ def klasor(vm):
     vm.shot("k5-cubuk")
 
 
+def kullanici(r):
+    """Ad ilk açılışta sorulur, Ayarlar'dan değişir; profil resmi Ressam'la çizilir; ikisi de kalıcıdır."""
+    with tempfile.TemporaryDirectory(prefix="rt-kul-") as d:
+        d = pathlib.Path(d)
+        img = d / "home.img"
+        part = yeni_disk(img, "64", ad_sor=True)
+        with makine(r, "kullanici1", img, bekle="boş bırakabilirsin): ") as vm:
+            vm.check("ad soruldu", lambda: vm.type("  Işıl $Öğüt \n"), "Hoş geldin, Işıl Öğüt.")
+            vm.shot("kul-1-karsilama")
+            vm.case("saklandı", '"<%s>\\n", KulAd;', "<Işıl Öğüt>\n")
+            vm.case("resim yok", '"%d\\n", KulResim == NULL;', "1\n")
+            vm.type("ayarlar\n")
+            time.sleep(1.2)
+            vm.shot("kul-2-ana")
+            tus(vm, "ret")
+            time.sleep(0.2)
+            vm.shot("kul-3-bolum")
+            tus(vm, "ret", *["backspace"] * 4)
+            vm.type("Çınar")
+            time.sleep(0.2)
+            vm.shot("kul-4-ad")
+            tus(vm, "ret", "down", "ret")  # Ressam
+            time.sleep(2)
+            vm.shot("kul-5-ressam")
+            tikla(vm, 80 + 4 * 35 + 10, 430)   # kırmızı
+            time.sleep(0.3)
+            tikla(vm, 20, 4 + 3 * 30 + 10)     # dolu kutu
+            time.sleep(0.3)
+            tikla(vm, 152 + 104, 104, 152 + 311, 311)
+            time.sleep(0.3)
+            tikla(vm, 20, 14, 21, 14)          # kalem
+            time.sleep(0.3)
+            tikla(vm, 80 + 1 * 35 + 10, 430)   # mavi
+            time.sleep(0.3)
+            tikla(vm, 152 + 20, 390, 152 + 390, 390)
+            time.sleep(0.4)
+            vm.type("s")
+            time.sleep(0.6)
+            vm.shot("kul-6-cizildi")
+            vm.type("q")
+            time.sleep(1.5)
+            vm.shot("kul-7-ayarlarda")
+            tus(vm, "esc", "esc")
+            time.sleep(0.5)
+            vm.case("yeni ad ve resim", 'U8 *p = KulResim; "<%s> %d %d %d %d\\n", KulAd, p[32*64+32], p[0], p[60*64+48], p[3*64+15];', "<Işıl Çınar> 4 15 1 15\n")
+        with makine(r, "kullanici2", img) as vm:
+            vm.wait("Hoş geldin, Işıl Çınar.", 0)
+            vm.case("resim duruyor", 'U8 *p = KulResim; "%d\\n", p[32*64+32];', "4\n")
+            vm.type("Spawn;\n")
+            time.sleep(0.8)
+            vm.denetle("yalnız ilk pencere karşılar", vm.out().count("Hoş geldin") == 1, vm.out())
+            vm.key("ctrl", "alt", "x")
+            time.sleep(0.4)
+            vm.type("ayarlar\n")
+            time.sleep(1.2)
+            tus(vm, "ret", "down", "down", "ret", "esc", "esc")  # resmi kaldır
+            time.sleep(0.5)
+            vm.case("resim kaldırıldı", '"%d\\n", KulResim == NULL;', "1\n")
+            vm.case("uzun ad 24 harfte kesilir", 'KulAdYaz("ığüşöçığüşöçığüşöçığüşöçZZ"); "<%s>\\n", KulAd;', "<ığüşöçığüşöçığüşöçığüşöç>\n")
+            vm.case("bozuk resim yok sayılır", 'Write("/Home/Profil.BMP", "BM"); "%d\\n", KulResim == NULL;', "1\n")
+            vm.case("rapora ad girmez", "rapor", "Kaydedildi", no=["ığüşöç", "error"], t=15)
+            kapat(vm)
+        c = subprocess.run(["mcopy", "-i", part, "::Resim/Profil.BMP", str(d / "p.bmp")], capture_output=True)
+        tur = linux("file", str(d / "p.bmp")).stdout
+        r.denetle("Linux büyük resmi tanıyor", "416 x 416 x 4" in tur, tur + str(c.stderr))
+
+
 def ayarlar(r):
     """Ayarlar penceresi: çubuk düğmesi, fare, tuşlar, tema renkleri, yeniden açılışta kalıcılık."""
     with tempfile.TemporaryDirectory(prefix="rt-ayar-") as d:
@@ -2332,10 +2411,12 @@ def ayarlar(r):
             time.sleep(1.2)
             vm.shot("y1-ayarlar")
             tikla(vm, 512, 3)  # açıkken yenisini açmaz
-            tus(vm, "down", "ret")
+            tus(vm, "down", "ret", "down", "ret")  # Tema > Gece bordosu
             time.sleep(0.2)
             vm.shot("y2-gece")
-            tikla(vm, 328 + 105, 16 + 12)
+            tikla(vm, 328 + 60, 16 + 12)  # başlık: ana sayfa
+            time.sleep(0.2)
+            tikla(vm, 328 + 60, 16 + 116 + 3 * 20)  # Klavye
             time.sleep(0.2)
             vm.shot("y3-klavye")
             tikla(vm, 328 + 60, 16 + 78)  # ABD
@@ -2357,8 +2438,9 @@ def ayarlar(r):
             tus(vm, "right")
             time.sleep(0.2)
             vm.shot("y5b-sistem")
-            tus(vm, "esc")
+            tus(vm, "esc", "esc")
             time.sleep(0.5)
+            vm.case("bölüm düğmeleri Ayarlar'ı kapattı", "TaskRep;", no=["Sistem Ayarları"])
             vm.case("pencere kapandı, Türkçe seçili", '"k=%d\\n", CfgGet("klavye");', "k=0\n")
         with makine(r, "ayarlar2", img) as vm:
             vm.case("tema kalıcı", '"t=%d\\n", CfgGet("tema");', "t=1\n")
@@ -2375,8 +2457,8 @@ def ayarlar(r):
             vm.case("bozuk satırlar atlanır", '"t=%d\\n", CfgGet("tema");', "t=0\n")
             vm.type("ayarlar\n")
             time.sleep(0.8)
-            vm.type("ayarlar\n")  # pencere tuşları yer, hata vermez
-            tus(vm, "esc")
+            vm.type("ayarlar\n")  # pencere tuşları yer (Enter ilk bölümü açar), hata vermez
+            tus(vm, "esc", "esc")
             time.sleep(0.4)
             vm.case("yazarak açılıp kapandı", "TaskRep;", "Uçbirim", no=["Ayarlar", "error"])
 
@@ -2713,6 +2795,10 @@ def wifi(r):
     efi = ROOT / "target/wifi-sim/x86_64-unknown-uefi/release/athenaos.efi"
     if not efi.exists():
         return r.say("ATLANDI sahte kart: CARGO_TARGET_DIR=target/wifi-sim cargo cekirdek --features wifi-sim")
+    kaynak = [p for k in ("kernel", "crates", "disk") for p in (ROOT / k).rglob("*") if p.is_file()]
+    if efi.stat().st_mtime < max(p.stat().st_mtime for p in kaynak):
+        return r.denetle("wifi-sim çekirdeği güncel", False, "kaynaklardan eski; yeniden derle: "
+                         "CARGO_TARGET_DIR=target/wifi-sim cargo cekirdek --features wifi-sim")
     if not list(pathlib.Path("/lib/firmware/mediatek").glob("WIFI_RAM_CODE_MT7961_1.bin*")):
         return r.say("ATLANDI sahte kart: linux-firmware paketi yok")
 
@@ -2720,6 +2806,10 @@ def wifi(r):
         c = subprocess.run(["ruby", str(ROOT / "tools/kurulum.rb"), "imaj", str(img), "--boyut", "200", "--efi", str(efi)],
                            capture_output=True, text=True, stdin=subprocess.DEVNULL, env={**os.environ, **ortam})
         assert c.returncode == 0, c.stdout + c.stderr
+        with tempfile.TemporaryDirectory(prefix="rt-ad-") as koy:  # ad sorulmasın
+            (pathlib.Path(koy) / "Kullanici.txt").touch()
+            c = linux("ruby", str(ROOT / "tools/kurulum.rb"), "geri-yukle", str(img), koy)
+            assert c.returncode == 0, c.stdout + c.stderr
 
     def biri(ad, img, sina, *ek, **kw):
         alt = Rapor(ad)
@@ -2791,7 +2881,7 @@ def wifi(r):
         """Ayarlar'dan: aç, ağı seç, parolayı yaz."""
         vm.type("ayarlar\n")
         time.sleep(1)
-        tus(vm, "right", "right", "right", "right")
+        tus(vm, *["right"] * 6)
         time.sleep(0.3)
         vm.shot("w1-kapali")
         tus(vm, "left", "right", "right", "left")  # çıkıp iki yandan geri dönmek
@@ -2814,7 +2904,7 @@ def wifi(r):
         time.sleep(0.3)
         vm.shot("w5-bagli")
         vm.denetle("sekmeye geri dönmek", "error" not in vm.out(), vm.out()[-400:])
-        tus(vm, "esc")
+        tus(vm, "esc", "esc")
         time.sleep(0.5)
         vm.case("Ayarlar'dan bağlandı", '"%d <%s>\\n", WifiState, WifiName(-1);', "5 <Ev Ağı>")
         vm.case("kaydedildi", '"%d %d\\n", WifiKnown("Ev Ağı"), FileExists("/Home/WifiAglar.txt");', "1 1\n")
@@ -3119,7 +3209,7 @@ def arkheos2(r):
             vm.check("Ctrl+Alt+C", lambda: (vm.type("arkheos sonsuz\n"), time.sleep(0.7), tus(vm, "ctrl-alt-c")), no=["PANIC"])
             vm.case("sonrasında kabuk", "6*7", "ans=42")
             # Örnek araçlar
-            vm.case("Yedekle", "arkheos /Demo/Arkheos/Yedekle", "not1.txt (4 bayt)", "1 dosya /Home/Yedek")
+            vm.case("Yedekle", "arkheos /Demo/Arkheos/Yedekle", "not1.txt (4 bayt)", "2 dosya /Home/Yedek")
             vm.case("yedek", "cat /Home/Yedek/not1.txt", "bir\n")
             vm.case("Buyuk", "arkheos /Demo/Arkheos/Buyuk /Doc 3", "dosya, toplam", t=20, no=["Hata"])
             g = "gorev"
@@ -3448,7 +3538,7 @@ def ag_kart(r, d, net):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu, saat, donanim_raporu)
+    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu, saat, donanim_raporu, kullanici)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -3468,7 +3558,7 @@ jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik",
 jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("cozunurluk", cozunurluk), ("tekerlek", tekerlek), ("bellek", bellek)]
-jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu), ("saat", saat), ("rapor", donanim_raporu)]
+jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu), ("saat", saat), ("rapor", donanim_raporu), ("kullanici", kullanici)]
 jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("wifi", wifi), ("kurulum", kurulum), ("pvim", pvim), ("pkg", pkg), ("arkheos", arkheos), ("arkheos2", arkheos2), ("arkheos3", arkheos3)]
 if os.environ.get("SURUM"):
     jobs += [("surum", surum)]

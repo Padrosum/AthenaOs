@@ -97,16 +97,21 @@ Yazıldı, QEMU'da sınandı, ThinkPad E16 Gen 1'de denendi. İlk indirilebilir 
 ## Sıradakiler
 
 ### 0.9.5
-Sırayla yapılır; üçü bitince yayımlanır.
+Sırayla yapılır; hepsi bitince yayımlanır.
 
-1. **`rapor` komutu** (yazıldı, `/Lib/Rapor.HC`; QEMU'da sınandı, gerçek bilgisayarda denenecek)
+1. **Sistem Ayarları ve kullanıcı** (yazıldı; QEMU'da sınandı, gerçek bilgisayarda denenecek)
+   - Ayarlar tek ana sayfada, "Sistem Ayarları" başlığı altında toplanır: profil kartı ve her bölümün o anki değeri.
+   - Kalıcı diskle ilk açılışta kullanıcı adı sorulur; Ayarlar > Kullanıcı'dan değişir.
+   - Profil resmi sistemdeki çizim aracı Ressam ile çizilir (`ressam` komutu, `/Ressam.HC`).
+   - **Bitti:** Ad ve çizilen resim yeniden açılışta duruyor, Ayarlar'da görünüyor.
+2. **`rapor` komutu** (yazıldı, `/Lib/Rapor.HC`; QEMU'da sınandı, gerçek bilgisayarda denenecek)
    - Bilgisayar modeli, işlemci, bellek, ekran, diskler, ağ ve ses kartları, USB aygıtları ve sürücülerin durumu.
    - Ekrana ve `/Home` içinde tek bir metin dosyasına yazar. Parola, Wi-Fi adı, MAC adresi ve seri numarası yazmaz.
    - **Bitti:** QEMU'daki aygıtlar raporda doğru görünüyor; ThinkPad E16'da alınan dosya Linux'ta okunuyor.
-2. **Sistemin içinden güncelleme**
+3. **Sistemin içinden güncelleme**
    - Yeni sürümü GitHub'dan indirir, SHA-256 özetini denetler, eski sürümü yedekte tutar.
    - **Bitti:** Güncellemeden sonra kullanıcının dosyaları duruyor; yarıda kesilen ya da bozuk inen güncellemede eski sürüm açılıyor.
-3. **İlk açılış rehberi**
+4. **İlk açılış rehberi** (ad sorma 1. maddede)
    - Klavye, saat dilimi ve Wi-Fi sorulur, ardından Giriş belgesi önerilir. Her adım atlanabilir, sonra yeniden açılabilir.
    - **Bitti:** Rehber yeni kurulumda bir kez açılıyor; seçilenler yeniden açılışta duruyor.
 

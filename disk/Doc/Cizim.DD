@@ -1,6 +1,6 @@
 $TX+CX,"Çizim, klavye ve fare"$
 
-Her pencerenin kendi çizim katmanı vardır. Boyu çalışma alanı kadardır: ilk açılışta 640x480, Ayarlar'ın Ekran sekmesinden büyür. (0,0) sol üst köşedir. Renkler 0-15 arasıdır; 16-22 temanın renkleridir (yazı, zemin, başlık, vurgu, bağlantı, çubuk yazısı, çubuk). Bunların dışındaki bir renk (örneğin -1) o noktadaki çizimi siler. Çizim, yazıların üstünde ayrı bir katmandadır.
+Her pencerenin kendi çizim katmanı vardır. Boyu çalışma alanı kadardır: ilk açılışta 640x480, Ayarlar'ın Ekran bölümünden büyür. (0,0) sol üst köşedir. Renkler 0-15 arasıdır; 16-22 temanın renkleridir (yazı, zemin, başlık, vurgu, bağlantı, çubuk yazısı, çubuk). Bunların dışındaki bir renk (örneğin -1) o noktadaki çizimi siler. Çizim, yazıların üstünde ayrı bir katmandadır.
 
 Renkler: 0 siyah, 1 mavi, 2 yeşil, 3 camgöbeği, 4 kırmızı, 5 mor, 6 kahverengi, 7 açık gri, 8 koyu gri, 9-13 sırasıyla açık mavi, yeşil, camgöbeği, kırmızı, pembe, 14 sarı, 15 beyaz.
 

@@ -155,6 +155,12 @@ U0 Web(U8 *url = "") { _Ac("U8 *TrIlkUrl = \"%s\";\n#include \"/Demo/Tarayici.HC
 // vim benzeri editör.
 U0 Pvim(U8 *file = "") { _Ac("#include \"/Pvim.HC\"\nPvBaslat(\"%s\", 1);\nWinClose;", file, "pvim"); }
 
+// Çizim aracı. profil TRUE ise kare tuvalde profil resmi çizilir.
+U0 Ressam(Bool profil = FALSE)
+{
+  _Ac("#include \"/Ressam.HC\"\nReBaslat(%s);\nWinClose;", profil ? "TRUE" : "FALSE", "Ressam");
+}
+
 // WAV dosyasını arkada çalar; adsız çağrı çalan bütün WAV'ları susturur.
 U0 Wav(U8 *file = "")
 {
@@ -181,6 +187,73 @@ U0 Hex(U8 *file)
     " %02X", s[i];
     if (i % 16 == 15 || i == n - 1) "\n";
   }
+}
+
+// ---- Kullanıcı: adı /Home/Kullanici.txt, resmi /Home/Profil.BMP dosyasındadır
+
+// Kullanıcının adı, yoksa ""; Free ile geri verilir.
+U8 *KulAd()
+{
+  U8 *s = FileRead("/Home/Kullanici.txt");
+  if (!s) return StrPrint("");
+  I64 i = 0;
+  while (s[i] >= 32 && i < 96) i++;
+  s[i] = 0;
+  return s;
+}
+
+// Adı saklar: en çok 24 harf; baştaki ve sondaki boşluk, denetim harfleri ve $ atılır.
+Bool KulAdYaz(U8 *ad)
+{
+  I64 i, n = 0, harf = 0;
+  U8 *s = MAlloc(StrLen(ad) + 1);
+  for (i = 0; ad[i] && harf <= 24; i++)
+    if (ad[i] >= 32 && ad[i] != 127 && ad[i] != '$' && (ad[i] != ' ' || n)) {
+      if ((ad[i] & 0xC0) != 0x80) harf++;
+      if (harf <= 24) s[n++] = ad[i];
+    }
+  while (n && s[n - 1] == ' ') n--;
+  Bool oldu = FileWrite("/Home/Kullanici.txt", s, n) == n;
+  Free(s);
+  return oldu;
+}
+
+// Profil resmi: 64x64 nokta, her bayt 0-15 renk (GrSprite'a verilir). Resim yoksa NULL.
+U8 *KulResim()
+{
+  I64 x, y, yer = 118;
+  U8 *yol = "/Home/Profil.BMP";
+  if (FileSize(yol) != 2166) return NULL;
+  U8 *b = FileRead(yol);
+  if (!b) return NULL;
+  if (b[0] != 'B' || b[1] != 'M' || b[10] != 118 || b[18] != 64 || b[22] != 64 || b[28] != 4) {
+    Free(b);
+    return NULL;
+  }
+  U8 *p = MAlloc(4096);
+  for (y = 63; y >= 0; y--)
+    for (x = 0; x < 64; x += 2) {
+      p[y * 64 + x] = b[yer] >> 4;
+      p[y * 64 + x + 1] = b[yer++] & 15;
+    }
+  Free(b);
+  return p;
+}
+
+// İlk pencere açılınca bir kez çalışır: kalıcı disk varsa ve ad hiç sorulmadıysa sorar, sonra selam verir.
+U0 KulKarsila()
+{
+  U8 *s;
+  if (HomeDsk && !FileExists("/Home/Kullanici.txt")) {
+    "$FG,18$Sana nasıl sesleneyim?$FG$ Adını yazıp Enter'a bas (boş bırakabilirsin): ";
+    s = GetS;
+    if (!s) return;
+    KulAdYaz(s);
+    "Adını ve profil resmini Ayarlar > Kullanıcı'dan değiştirebilirsin.\n";
+  }
+  s = KulAd;
+  if (*s) "Hoş geldin, %s.\n\n", s;
+  Free(s);
 }
 
 // ---- Ağ
@@ -248,6 +321,7 @@ U0 HelpText()
   "  cat dosya    içeriğini göster   rm dosya  sil\n";
   "  ed dosya     editör             pvim dosya  vim benzeri editör\n";
   "  web adres    internet tarayıcısı      pkg    paket kur, güncelle, sil\n";
+  "  ressam       resim çiz\n";
   "  arkheos [betik]  Türkçe betik dili      Ad.motorice   betiği çalıştır\n";
   "  wav dosya    WAV çal            wav    sustur\n";
   "  gorev  yapılacaklar   yedek  /Home yedeği    giris  beş dakikalık rehber\n";

@@ -543,7 +543,7 @@ pub fn document(path: &str, anchor: Option<&str>) -> Result<(), String> {
 
 /// Ayarlar penceresini açar; zaten açıksa öne alır.
 pub fn settings() {
-    const TITLE: &str = "Ayarlar";
+    const TITLE: &str = "Sistem Ayarları";
     if let Some(w) = WINS.get().iter().find(|w| w.title == TITLE && !w.closing) {
         raise(w.id);
     } else if let Err(e) = open(TITLE, Place::Beside, true, Box::new(crate::settings)) {
