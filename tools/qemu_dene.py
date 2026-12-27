@@ -3316,7 +3316,10 @@ def surum(r):
                 vm.case("araç", "gorev", "Yapılacak iş yok")
                 kapat(vm)
         for i in range(2):
-            with makine(r, f"usb-{i + 1}", ek=usb(d / "usb.img"), esp=False, dene=5) as vm:
+            ilk = {} if i else {"bekle": "boş bırakabilirsin): "}  # yeni bellek önce adı sorar
+            with makine(r, f"usb-{i + 1}", ek=usb(d / "usb.img"), esp=False, dene=5, **ilk) as vm:
+                if ilk:
+                    vm.check("ad", lambda: vm.type("Işıl\n"), "Hoş geldin, Işıl.")
                 vm.case("sürüm", "Ver;", f"AthenaOs {no}")
                 vm.case("kalıcı", "DskInfo;", "Kalıcı disk: ATHENAOS")
                 if i:
