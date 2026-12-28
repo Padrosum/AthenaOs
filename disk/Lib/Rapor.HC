@@ -187,6 +187,12 @@ U0 Rapor()
   RpSatir("Bellek", StrPrint("%s%d MB KatharsisOS'un", takili, MemTotal / 1048576));
   RpSatir("Ekran", StrPrint("%dx%d, çalışma alanı %s", ScrW, ScrH, ScrOptName(-1)));
   RpSatir("Dosyalar", HomeDsk ? "kalıcı diskte" : "yalnız bellekte");
+  if (*PilMsg) {
+    U8 *pil = PilMsg;
+    if (PilGet(5) > 0) pil = StrPrint("%s, %d / %d Wh (yeniyken %d)", pil, PilGet(3) / 1000, PilGet(4) / 1000, PilGet(5) / 1000);
+    RpSatir("Pil", pil);
+  } else
+    RpSatir("Pil", "yok");
   RpSatir("Ağ", NetUp ? "bağlı" : "bağlı değil");
   RpPci;
   RpUsb;

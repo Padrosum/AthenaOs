@@ -15,6 +15,7 @@ Bir örnek oyun: $BT,"Yılan",LM="#include \"/Demo/Yilan.HC\";"$  $LK,"kodunu ok
 Takılan bir programı $FG,19$Ctrl+Alt+C$FG$ keser.
 
 Adını, profil resmini, renkleri, çözünürlüğü, klavyeyi ve sesi değiştir: $BT,"Ayarlar",LM="Ayarlar;"$
+Not al: $BT,"Not defteri",LM="Not;"$ (Ctrl+Alt+N)
 Resim çiz: $BT,"Ressam",LM="Ressam;"$
 
 $FG,18$Programlamayı öğren$FG$

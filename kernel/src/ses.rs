@@ -84,6 +84,8 @@ fn own(layer: usize) {
     OWNER[layer].store(crate::pencere::cur().id, Relaxed);
 }
 static MUTED: AtomicBool = AtomicBool::new(false);
+/// Ses kartının düzeyi, yüzde. PC hoparlörünün düzeyi yoktur.
+static DUZEY: AtomicU32 = AtomicU32::new(100);
 static TEMPO: AtomicU32 = AtomicU32::new(150);
 
 /// Saat kesmesinden saniyede 1000 kez çağrılır.
@@ -152,6 +154,19 @@ pub fn playing() -> bool {
 pub fn mute(on: bool) {
     MUTED.store(on, Relaxed);
 }
+
+pub fn duzey() -> i64 {
+    DUZEY.load(Relaxed).into()
+}
+pub fn duzey_yap(n: i64) {
+    DUZEY.store(n.clamp(0, 100) as u32, Relaxed);
+}
+/// Örneklerin çarpanı, 65536 tam. Kulak farkı oranla duyduğu için karesi alınır.
+pub fn carpan() -> i32 {
+    let d = DUZEY.load(Relaxed);
+    (d * d * 65536 / 10_000) as i32
+}
+
 pub fn muted() -> bool {
     MUTED.load(Relaxed)
 }

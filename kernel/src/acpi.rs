@@ -1,6 +1,7 @@
 //! ACPI ile kapatma ve yeniden başlatma: UEFI sıfırlaması işe yaramazsa kullanılır.
 //! Tabloların çözümlenmesi `acpi_tablo` sandığında.
 use crate::arch;
+use alloc::vec::Vec;
 use acpi_tablo::{Io, Power, Reg};
 use core::arch::asm;
 use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
@@ -31,6 +32,13 @@ pub fn phys(addr: u64, len: usize) -> Option<&'static [u8]> {
 
 fn tables() -> Option<Power> {
     acpi_tablo::parse(&phys, RSDP.load(Relaxed))
+}
+
+/// DSDT ve SSDT'ler, başlıklarıyla.
+pub fn aml_tablolari() -> Vec<&'static [u8]> {
+    let mut v = Vec::new();
+    acpi_tablo::aml_tablolari(&phys, RSDP.load(Relaxed), |t| v.push(t));
+    v
 }
 
 struct Hw;

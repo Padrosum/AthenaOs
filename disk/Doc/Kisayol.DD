@@ -1,18 +1,20 @@
 $TX+CX,"Kısayollar"$
 
-$LK,"[Her yerde]",A="FI:/Doc/Kisayol.DD,genel"$  $LK,"[Kabuk]",A="FI:/Doc/Kisayol.DD,kabuk"$  $LK,"[Editör]",A="FI:/Doc/Kisayol.DD,editor"$  $LK,"[pvim]",A="FI:/Doc/Kisayol.DD,pvim"$  $LK,"[Tarayıcı]",A="FI:/Doc/Kisayol.DD,web"$  $LK,"[Belgeler]",A="FI:/Doc/Kisayol.DD,belge"$  $LK,"[Ayarlar]",A="FI:/Doc/Kisayol.DD,ayar"$
+$LK,"[Her yerde]",A="FI:/Doc/Kisayol.DD,genel"$  $LK,"[Kabuk]",A="FI:/Doc/Kisayol.DD,kabuk"$  $LK,"[Editör]",A="FI:/Doc/Kisayol.DD,editor"$  $LK,"[pvim]",A="FI:/Doc/Kisayol.DD,pvim"$  $LK,"[Tarayıcı]",A="FI:/Doc/Kisayol.DD,web"$  $LK,"[Belgeler]",A="FI:/Doc/Kisayol.DD,belge"$  $LK,"[Not]",A="FI:/Doc/Kisayol.DD,not"$  $LK,"[Ayarlar]",A="FI:/Doc/Kisayol.DD,ayar"$
 
 $FG,18$Her yerde$FG$ $AN,"genel"$
 
     $FG,19$Ctrl+Alt+K$FG$              bu sayfayı aç
     $FG,19$Alt+Tab$FG$                 sonraki pencereye geç
     $FG,19$Ctrl+Alt+T$FG$              yeni uçbirim aç
+    $FG,19$Ctrl+Alt+N$FG$              not defterini aç
     $FG,19$Ctrl+Alt+X$FG$              öndeki pencereyi kapat
     $FG,19$Ctrl+Alt+F$FG$              pencereyi tam ekran yap, geri al
     $FG,19$Ctrl+Alt+C$FG$              takılan programı ve sesini kes
     $FG,19$Print Screen$FG$            ekran görüntüsü al (/Home/ScreenShot)
     $FG,19$Ctrl+Alt+S$FG$              aynısı, Print Screen tuşu yoksa
     $FG,19$Fare tekerleği$FG$          farenin altındaki pencereyi kaydır
+    $FG,19$Ses tuşları$FG$             sesi aç, kıs, kapat
 
 
 $FG,18$Kabuk$FG$ $AN,"kabuk"$
@@ -102,12 +104,22 @@ $FG,18$Belgeler (bu pencere)$FG$ $AN,"belge"$
     $FG,19$Esc$FG$                     kapat
 
 
+$FG,18$Not defteri$FG$ $AN,"not"$
+
+    $FG,19$Ctrl+N$FG$                  yeni not
+    $FG,19$Ctrl+D$FG$                  notu sil (sorar)
+    $FG,19$Ctrl+Yukarı, Aşağı$FG$      öbür nota geç
+    $FG,19$Tab$FG$                     liste ile yazı arasında geç
+    $FG,19$Ctrl+Home, Ctrl+End$FG$     notun başı, sonu
+    $FG,19$Esc$FG$                     kapat (not zaten kaydedilmiştir)
+
+
 $FG,18$Ayarlar$FG$ $AN,"ayar"$
 
     $FG,19$Sol, Sağ$FG$                komşu bölüme geç
     $FG,19$Yukarı, Aşağı$FG$           satır seç
     $FG,19$Enter$FG$                   bölümü aç, seçileni uygula
-    $FG,19$+, -$FG$                    Saat bölümünde artır, azalt
+    $FG,19$+, -$FG$                    Saat ve Ses bölümünde artır, azalt
     $FG,19$T$FG$                       Wi-Fi bölümünde ağları yeniden ara
     $FG,19$U$FG$                       Wi-Fi bölümünde seçili ağı unut
     $FG,19$Tab$FG$                     parola yazarken göster ya da gizle

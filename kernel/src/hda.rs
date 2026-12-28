@@ -443,13 +443,16 @@ pub fn on_tick() {
         level: LEVEL.load(Relaxed),
     };
     let hz = HZ.load(Relaxed);
-    let muted = crate::ses::muted();
+    let (muted, carpan) = (crate::ses::muted(), i64::from(crate::ses::carpan()));
     for i in 0..count {
         let tone = wave.next(hz) as i32;
         // Susturulmuşken de ilerler, ses açılınca yerindedir.
         let wav = crate::wav::kare();
         let (left, right) = if muted { (0, 0) } else { wav };
-        let mix = |s: i32| (tone + s).clamp(i16::MIN.into(), i16::MAX.into()) as u16 as u32;
+        let mix = |s: i32| {
+            let s = (tone + s).clamp(i16::MIN.into(), i16::MAX.into());
+            (i64::from(s) * carpan >> 16) as i16 as u16 as u32
+        };
         unsafe { buf.add((wr + i) % RING).write_volatile(mix(left) | mix(right) << 16) };
     }
     flush(buf, wr, count);

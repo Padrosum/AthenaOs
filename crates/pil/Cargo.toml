@@ -1,0 +1,8 @@
+[package]
+name = "pil"
+description = "Pil durumu: ürün yazılımının ACPI kodunu (AML) okuyan küçük yorumlayıcı"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]

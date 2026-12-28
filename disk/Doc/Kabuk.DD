@@ -51,7 +51,7 @@ $HL,1$  Clear;
 $FG,19$Color(yazı, zemin)$FG$ iki farklı renk ister: 0-15 sabit renkler, 16-22 tema renkleri.
 $HL,1$  Color(14, 1);      // lacivert üstüne sarı
   Color(16, 17);     // temaya dön$HL,0$
-$FG,19$Ayarlar;$FG$ Sistem Ayarları penceresini açar: kullanıcı adı ve profil resmi, renk teması, çözünürlük, klavye, ses, Wi-Fi ve saat; üst çubuktaki $FG,19$Ayarlar$FG$ düğmesi de aynı işi görür. Seçimler /Home/Ayarlar.txt dosyasında saklanır. Programdan: $FG,19$CfgGet(ad)$FG$ okur, $FG,19$CfgSet(ad, değer)$FG$ değiştirir ve saklar. Adlar: "tema" (0 bordo, 1 gece bordosu, 2 TempleOS mavisi), "klavye" (0 Türkçe, 1 ABD), "ses" (0 kapalı, 1 açık), "cozunurluk" (0 klasik 640x480; ötekiler ekrana göre değişir), "dilim" (saat dilimi, UTC'den dakika farkı: Türkiye 180), "saatfark" (donanım saatine eklenen saniye). $FG,19$CfgOpen;$FG$ pencerenin kendisini açar. $FG,19$HomeDsk$FG$ kalıcı bir disk bağlıysa TRUE olur.
+$FG,19$Ayarlar;$FG$ Sistem Ayarları penceresini açar: kullanıcı adı ve profil resmi, renk teması, çözünürlük, klavye, ses, Wi-Fi ve saat; üst çubuktaki $FG,19$Ayarlar$FG$ düğmesi de aynı işi görür. Seçimler /Home/Ayarlar.txt dosyasında saklanır. Programdan: $FG,19$CfgGet(ad)$FG$ okur, $FG,19$CfgSet(ad, değer)$FG$ değiştirir ve saklar. Adlar: "tema" (0 bordo, 1 gece bordosu, 2 TempleOS mavisi), "klavye" (0 Türkçe, 1 ABD), "ses" (0 kapalı, 1 açık), "duzey" (ses düzeyi, 0-100), "cozunurluk" (0 klasik 640x480; ötekiler ekrana göre değişir), "dilim" (saat dilimi, UTC'den dakika farkı: Türkiye 180), "saatfark" (donanım saatine eklenen saniye). $FG,19$CfgOpen;$FG$ pencerenin kendisini açar. $FG,19$HomeDsk$FG$ kalıcı bir disk bağlıysa TRUE olur.
 $HL,1$  Ayarlar;
   "Tema: %d\n", CfgGet("tema");
   "Kalıcı disk: %d\n", HomeDsk;$HL,0$
@@ -66,6 +66,8 @@ $HL,1$  History;$HL,0$
 $FG,19$KbdUS(abd)$FG$: 1 ABD klavyesine, 0 Türkçe Q'ya geçer; saklanmaz, kalıcısı Ayarlar'dadır.
 $HL,1$  KbdUS(1);
   KbdUS(0);$HL,0$
+Dizüstünde pilin yüzdesi üst çubukta, ayrıntısı Ayarlar'ın Sistem bölümündedir; + işareti dolduğunu gösterir. On saniyede bir okunur, %10'da uyarır. Programdan $FG,19$PilGet(no)$FG$: 0 yüzde, 1 durum (0 duruyor, 1 boşalıyor, 2 doluyor), 2 kalan dakika, 3-5 kalan, dolu ve yeniyken kapasite (mWh), 6 güç (mW), 7 fişe takılı mı. Bilinmeyen değer ve pilsiz bilgisayar -1 verir. $FG,19$PilMsg$FG$ aynı bilginin yazısıdır; pilsiz bilgisayarda boştur.
+$HL,1$  if (PilGet(0) >= 0) "Pil: %%%d\n", PilGet(0);$HL,0$
 $FG,19$Date;$FG$ tarihi ve saati yazar. $FG,19$Uptime;$FG$ açık kalma süresini. $FG,19$Ticks$FG$ açılıştan beri geçen milisaniyedir.
 $HL,1$  Date;
   Uptime;
@@ -87,6 +89,11 @@ $FG,19$Ressam;$FG$ ya da kabukta $FG,19$ressam$FG$ çizim aracını açar, $FG,1
 $HL,1$  U8 *kul = KulAd, *resim = KulResim;
   if (*kul) "Merhaba %s\n", kul;
   if (resim) GrSprite(280, 200, 64, 64, resim, 0);$HL,0$
+
+$FG,18$Not defteri$FG$ $AN,"not"$
+Kabukta $FG,19$not$FG$ yaz ya da her yerden $FG,19$Ctrl+Alt+N$FG$'ye bas. Solda notların, sağda açık notun yazısı durur; istediğin kadar not ekle ($FG,19$Ctrl+N$FG$), en çok 300. Notun ilk satırı adıdır. Kaydetmek gerekmez: yazmayı bırakınca kaydedilir. İçi boşaltılan not silinir.
+Her not /Home/Notlar klasöründe düz yazı (.txt) dosyasıdır; Linux'ta da açılır, oraya koyduğun .txt dosyaları da listede görünür. Bir not en çok 32000 bayttır. Programdan $FG,19$Not;$FG$ ya da $FG,19$NotOpen;$FG$ açar.
+$HL,1$  Not;$HL,0$
 
 $FG,18$Donanım raporu$FG$ $AN,"rapor"$
 Kabukta $FG,19$rapor$FG$ yazınca bilgisayarın modeli, belleği, ekranı, PCI ve USB aygıtları, hangi sürücünün çalıştığı ekrana ve $FG,19$/Home/Rapor.txt$FG$ dosyasına yazılır. KatharsisOS bir bilgisayarda sorun çıkarırsa bu dosyayı gönder. Parola, Wi-Fi adı, MAC ve IP adresi, seri numarası rapora girmez. Kodu: $LK,"/Lib/Rapor.HC",A="FA:/Lib/Rapor.HC"$.

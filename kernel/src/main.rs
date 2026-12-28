@@ -29,6 +29,7 @@ mod net;
 mod nvme;
 mod pci;
 mod pencere;
+mod pil;
 mod ses;
 mod virtio;
 mod usbdisk;
@@ -109,8 +110,9 @@ fn main() -> Status {
     };
     unsafe {
         // Buradan sonra makine bizim; UEFI'den yalnız yeniden başlatma kalır.
-        let _ = boot::exit_boot_services(None);
+        let harita = boot::exit_boot_services(None);
         asm!("cli");
+        pil::harita(&harita);
         heap::HEAP.init(base + STACK, size - STACK);
         FB.get().replace(fb);
         asm!(
@@ -145,6 +147,7 @@ extern "win64" fn kernel() -> ! {
     xhci::init();
     disk::init();
     ayar::load();
+    pil::baslat();
     pencere::run()
 }
 
@@ -154,7 +157,7 @@ fn quote(s: &str) -> String {
     alloc::format!("\"{s}\"")
 }
 
-const ALONE: [(&str, &str); 10] = [
+const ALONE: [(&str, &str); 12] = [
     ("exit", "exit"),
     ("clear", "Clear;"),
     ("help", "Help;"),
@@ -164,6 +167,8 @@ const ALONE: [(&str, &str); 10] = [
     ("shutdown", "ShutDown;"),
     ("wifi", "Wifi;"),
     ("ressam", "Ressam;"),
+    ("not", "Not;"),
+    ("notlar", "Not;"),
     ("rapor", "#include \"/Lib/Rapor.HC\"\nRapor;"),
 ];
 const WITH_ARG: [(&str, &str); 12] = [
@@ -392,7 +397,16 @@ pub fn runner() {
 
 /// Ayarlar penceresinin görevi; program bitince pencere kapanır.
 pub fn settings() {
-    if run_file("/Ayarlar.HC").is_err() && !pencere::cur().closing() {
+    sistem_programi("/Ayarlar.HC");
+}
+
+/// Not defteri penceresinin görevi.
+pub fn notlar() {
+    sistem_programi("/Notlar.HC");
+}
+
+fn sistem_programi(yol: &str) {
+    if run_file(yol).is_err() && !pencere::cur().closing() {
         rescue();
         con::wait_key();
     }

@@ -118,11 +118,15 @@ Yazıldı, QEMU'da sınandı, ThinkPad E16 Gen 1'de denendi. İlk indirilebilir 
    - **Bitti:** Rehber yeni kurulumda bir kez açılıyor; seçilenler yeniden açılışta duruyor.
 3. **İkinci bilgisayar:** sistem ThinkPad E16 dışında bir bilgisayarda denenir.
 4. **I2C dokunmatik yüzey:** yetişirse girer, sürümü bekletmez.
+5. **Pil göstergesi, ses düzeyi, not defteri** (yazıldı, QEMU'da sınandı)
+   - Pil ACPI'den okunur: üst çubuk, Ayarlar > Sistem, `rapor`, %10 uyarısı.
+   - Ses düzeyi Ayarlar > Ses'te ve klavyenin ses tuşlarında; not defteri `not` ya da `Ctrl+Alt+N`.
+   - **Bitti:** ThinkPad E16'da pilin yüzdesi Linux'un gösterdiğiyle aynı; ses tuşları çalışıyor.
 
 ### Sonrası
 Sırası belli değil.
 - **Programlama:** adım adım hata ayıklayıcı, alıştırmalı dersler, sprite ve müzik editörü, dosya geçmişi, Arkheos'ta Sekme ile tamamlama.
-- **Günlük kullanım:** ağdan dosya paylaşımı, pil göstergesi, oyun kolu, belge içinde çizim, hesap tablosu.
+- **Günlük kullanım:** ağdan dosya paylaşımı, oyun kolu, belge içinde çizim, hesap tablosu.
 - **Paketler:** imza ve program yetkileri.
 - **Tanıtım:** İngilizce sistem, siteden deneme, iki kişilik ağ oyunu, oyun yarışması.
 

@@ -8,10 +8,11 @@ use core::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 const PATH: &str = "/Home/Ayarlar.txt";
 /// Ad, en küçük ve en büyük değer; çözünürlüğün değerleri ekrana bağlıdır (`gfx::modes`).
 /// `dilim`: UTC'den dakika farkı. `saatfark`: donanım saatine eklenen saniye, en çok yüz yıl.
-const ALL: [(&str, i64, i64); 6] = [
+const ALL: [(&str, i64, i64); 7] = [
     ("tema", 0, gfx::THEMES.len() as i64 - 1),
     ("klavye", 0, 1),
     ("ses", 0, 1),
+    ("duzey", 0, 100),
     ("cozunurluk", 0, i64::MAX),
     ("dilim", -720, 840),
     ("saatfark", -3_200_000_000, 3_200_000_000),
@@ -24,6 +25,7 @@ pub fn get(name: &str) -> Result<i64, String> {
         "tema" => gfx::theme() as i64,
         "klavye" => kbd::LAYOUT_US.load(Relaxed) as i64,
         "ses" => !ses::muted() as i64,
+        "duzey" => ses::duzey(),
         "cozunurluk" => gfx::mode() as i64,
         "dilim" => arch::DILIM.load(Relaxed),
         "saatfark" => arch::FARK.load(Relaxed),
@@ -42,6 +44,7 @@ fn apply(name: &str, n: i64) -> Result<(), String> {
         "tema" => gfx::set_theme(n as usize),
         "klavye" => kbd::LAYOUT_US.store(n != 0, Relaxed),
         "ses" => ses::mute(n == 0),
+        "duzey" => ses::duzey_yap(n),
         "dilim" => arch::DILIM.store(n, Relaxed),
         "saatfark" => arch::FARK.store(n, Relaxed),
         _ => {

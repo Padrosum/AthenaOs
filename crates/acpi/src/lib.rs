@@ -125,15 +125,34 @@ fn gas(t: &[u8], at: usize) -> Option<Reg> {
     }
 }
 
-/// Tabloları gezer. Geçerli bir FADT yoksa `None`.
-pub fn parse<'a>(mem: &impl Mem<'a>, rsdp: u64) -> Option<Power> {
+/// Kök tablo, girdi boyu ve FADT.
+fn kok<'a>(mem: &impl Mem<'a>, rsdp: u64) -> Option<(&'a [u8], usize, &'a [u8])> {
     let (xsdt, rsdt) = roots(mem, rsdp)?;
-    let (root, width, fadt) = [(xsdt, b"XSDT", 8), (rsdt, b"RSDT", 4)].into_iter().find_map(|(at, sig, width)| {
+    [(xsdt, b"XSDT", 8), (rsdt, b"RSDT", 4)].into_iter().find_map(|(at, sig, width)| {
         let root = table(mem, at).filter(|t| t.starts_with(sig))?;
         let fadt = entries(root, width)
             .find_map(|a| table(mem, a).filter(|t| t.starts_with(b"FACP") && t.len() >= 116))?;
         Some((root, width, fadt))
-    })?;
+    })
+}
+
+fn dsdt<'a>(mem: &impl Mem<'a>, fadt: &[u8]) -> Option<&'a [u8]> {
+    [u64_at(fadt, 140), u32_at(fadt, 40).into()]
+        .into_iter()
+        .find_map(|a| table(mem, a).filter(|t| t.starts_with(b"DSDT")))
+}
+
+/// AML taşıyan tabloları sırayla verir: DSDT, sonra SSDT'ler. DSDT yoksa hiçbirini.
+pub fn aml_tablolari<'a>(mem: &impl Mem<'a>, rsdp: u64, mut ver: impl FnMut(&'a [u8])) {
+    let Some((root, width, fadt)) = kok(mem, rsdp) else { return };
+    let Some(d) = dsdt(mem, fadt) else { return };
+    ver(d);
+    entries(root, width).filter_map(|a| table(mem, a).filter(|t| t.starts_with(b"SSDT"))).for_each(ver);
+}
+
+/// Tabloları gezer. Geçerli bir FADT yoksa `None`.
+pub fn parse<'a>(mem: &impl Mem<'a>, rsdp: u64) -> Option<Power> {
+    let (root, width, fadt) = kok(mem, rsdp)?;
 
     let flags = u32_at(fadt, 112);
     // X_ alanı doluysa o, değilse eski port alanı.
@@ -153,10 +172,7 @@ pub fn parse<'a>(mem: &impl Mem<'a>, rsdp: u64) -> Option<Power> {
         s5: None,
     };
 
-    let dsdt = |addr: u64| table(mem, addr).filter(|t| t.starts_with(b"DSDT"));
-    let x_dsdt = u64_at(fadt, 140);
-    p.s5 = dsdt(x_dsdt)
-        .or_else(|| dsdt(u32_at(fadt, 40).into()))
+    p.s5 = dsdt(mem, fadt)
         .and_then(|t| find_s5(&t[HEADER..]))
         .or_else(|| {
             entries(root, width)

@@ -15,7 +15,7 @@ use crate::gfx::{self, BAR, BAR_TEXT, Cell, GROUND, Layer, NO_LAYER, Placed, TEX
 use crate::global::Global;
 use crate::gorev::{self, Task};
 use crate::kbd::{self, Input};
-use crate::{arch, con, goruntu, heap, net, ses, wav};
+use crate::{arch, con, goruntu, heap, net, pil, ses, wav};
 use alloc::boxed::Box;
 use alloc::collections::VecDeque;
 use alloc::format;
@@ -541,13 +541,36 @@ pub fn document(path: &str, anchor: Option<&str>) -> Result<(), String> {
     Ok(())
 }
 
-/// Ayarlar penceresini açar; zaten açıksa öne alır.
-pub fn settings() {
-    const TITLE: &str = "Sistem Ayarları";
-    if let Some(w) = WINS.get().iter().find(|w| w.title == TITLE && !w.closing) {
+/// Tek penceresi olan sistem programını açar; zaten açıksa öne alır.
+fn tek(title: &'static str, place: Place, is: fn()) {
+    if let Some(w) = WINS.get().iter().find(|w| w.title == title && !w.closing) {
         raise(w.id);
-    } else if let Err(e) = open(TITLE, Place::Beside, true, Box::new(crate::settings)) {
+    } else if let Err(e) = open(title, place, true, Box::new(is)) {
         notice(&e);
+    }
+}
+
+pub fn settings() {
+    tek("Sistem Ayarları", Place::Beside, crate::settings);
+}
+
+pub fn notlar() {
+    tek("Notlar", Place::Full, crate::notlar);
+}
+
+/// Klavyenin ses tuşları; `None` sesi kapatır ya da açar.
+fn ses_tusu(fark: Option<i64>) {
+    let r = match fark {
+        None => crate::ayar::set("ses", ses::muted().into()),
+        Some(f) => {
+            let n = (ses::duzey() + f).clamp(0, 100);
+            crate::ayar::set("duzey", n).and_then(|_| if ses::muted() { crate::ayar::set("ses", 1) } else { Ok(()) })
+        }
+    };
+    match r {
+        Err(e) => notice(&e),
+        Ok(()) if ses::muted() => notice("Ses kapalı"),
+        Ok(()) => notice(&format!("Ses %{}", ses::duzey())),
     }
 }
 
@@ -759,8 +782,13 @@ fn shortcut(ix: usize, key: u32, repeat: bool) -> bool {
             set_full(w, !w.full);
         }
         0x25 if ctrl && alt && !repeat => shortcuts(),
+        0x31 if ctrl && alt && !repeat => notlar(),
+        0xB0 => ses_tusu(Some(10)),
+        0xAE => ses_tusu(Some(-10)),
+        0xA0 if !repeat => ses_tusu(None),
+        0xA0 => {}
         0x0F if alt => {}
-        0x2E | 0x14 | 0x2D | 0x21 | 0x25 | 0x1F if ctrl && alt => {}
+        0x2E | 0x14 | 0x2D | 0x21 | 0x25 | 0x1F | 0x31 if ctrl && alt => {}
         0x2E if ctrl && !alt && top().can_select() && (shift || top().con.has_selection()) => {
             if !repeat
                 && let Some(part) = top().con.copy_selection()
@@ -981,13 +1009,16 @@ fn status(now: u64) -> String {
         return format!(" {s}");
     }
     let clock = con::clock();
-    format!(
-        " {}  {} MB  {}{}",
-        &clock[..clock.len() - 3], // saniyesiz
-        heap::HEAP.used() >> 20,
+    let clock = &clock[..clock.len() - 3]; // saniyesiz
+    let son = format!(
+        "{}{}{}",
+        pil::cubuk(),
         if kbd::LAYOUT_US.load(Relaxed) { "US" } else { "TR" },
         if ses::playing() || wav::caliyor(-1) { "  ♪" } else { "" },
-    )
+    );
+    let s = format!(" {clock}  {} MB  {son}", heap::HEAP.used() >> 20);
+    // Dar ekranda pil de yazılınca bellek düğmelerin altında kalırdı.
+    if s.chars().count() < help_at() { s } else { format!(" {clock}  {son}") }
 }
 
 /// Pencereleri alttan üste birleştirip ekrana basar.
@@ -1119,6 +1150,8 @@ pub fn run() -> ! {
         net::wifi::tur(now, next(now).min(now + 1));
         let now = arch::ticks();
         let busy = net::istemci::tur(now, next(now).min(now + 1));
+        let now = arch::ticks();
+        pil::tur(now, next(now).min(now + 1));
         let now = arch::ticks();
         let Some(w) = pick(now, last) else {
             net::yigin::baslat();

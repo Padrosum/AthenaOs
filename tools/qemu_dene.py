@@ -1016,6 +1016,7 @@ def tikla(vm, x, y, *surukle):
     olay(vm, "btn", down=True, button="left")
     if surukle:
         git(vm, *surukle)
+    time.sleep(0.07)  # programlar düğmeye 20-30 ms'de bir bakar; yük altında kısa tıklama kaçar
     olay(vm, "btn", down=False, button="left")
     time.sleep(0.1)
 
@@ -1525,16 +1526,20 @@ def hda(vm):
                     m.denetle("codec'siz denetleyici geçildi", "kullanılabilir çıkış yok" in m.out(), m.out())
                 m.case("Play", 'Tempo(120); Play("4hA5C4qRhE"); PlayWait;')
                 m.case("Snd", "Snd(1000); Sleep(600); Snd(2000); Sleep(400); Snd(0); Sleep(200);")
+                m.case("yarım düzey", 'CfgSet("duzey",50); Snd(1500); Sleep(500); Snd(0); Sleep(200); CfgSet("duzey",100);')
                 asil, m.tmp = m.tmp, d  # tones() kartın kaydını okusun
                 got = m.tones()
                 m.tmp = asil
                 sesli = [(h, ms) for h, ms in got if h]
-                want = [(440, 900), (523, 900), (330, 900), (1000, 600), (2000, 400)]
+                want = [(440, 900), (523, 900), (330, 900), (1000, 600), (2000, 400), (1500, 500)]
                 ok = len(sesli) == len(want) and all(
                     abs(h - w) <= w * 0.01 and abs(ms - t) <= 60 for (h, ms), (w, t) in zip(sesli, want))
                 m.denetle("perde ve süre", ok, got)
                 tepe, evre, bozuk = hda_kaydi(d / "ses.wav")
                 m.denetle("genlik tam ölçeğin dörtte biri", 7500 <= tepe <= 8300, tepe)
+                ham = array.array("h", (d / "ses.wav").read_bytes()[44:])
+                yarim = round(max(guc(ham[::2], 1500)))  # kare dalganın temel bileşeni genliğin 4/π katıdır
+                m.denetle("yarım düzey dörtte bir genlik", 2200 <= yarim <= 2800, yarim)
                 m.denetle("kesintisiz dalga", evre > 500 and bozuk <= 2, f"{evre} evre, {bozuk} bozuk")
                 m.say(f"kayıt {sesli}, tepe {tepe}, 1000 Hz: {evre} evre, {bozuk} bozuk")
             except Exception as e:
@@ -1544,6 +1549,108 @@ def hda(vm):
                 m.close()
             vm.fails += m.fails
             vm.lines += m.lines
+
+
+def pil(r):
+    """Pil: sahte bir ACPI tablosundan. İlk okumada doluyor, sonra azalmış; üst çubuk, Ayarlar, rapor, uyarı."""
+    ek = ["-acpitable", f"file={ROOT}/crates/pil/tests/tablo/qemu.aml"]
+    with makine(r, "pil", ek=ek) as vm:
+        vm.case("doluyor", '"p=%d %d %d <%s>\\n", PilGet(0), PilGet(1), PilGet(7), PilMsg;', "p=83 2 1 <%83, doluyor>\n")
+        tikla(vm, 512, 3)
+        time.sleep(1)
+        vm.shot("p1-ana")
+        tus(vm, "left")
+        time.sleep(0.3)
+        vm.shot("p2-sistem")
+        tus(vm, "esc", "esc")
+        vm.case("azaldı", 'while (PilGet(0) != 9) Sleep(100); "p=%d dk=%d <%s> %d\\n", PilGet(1), PilGet(2), PilMsg, PilGet(99);', "p=1 dk=38 <%9, boşalıyor> -1\n", t=20)
+        vm.shot("p3-uyari")
+        vm.case("raporda", "rapor", "Pil           %9, boşalıyor, 3 / 42 Wh (yeniyken 48)\n", no=["error"], t=15)
+        time.sleep(4)
+        vm.shot("p4-cubuk")
+
+
+def notlar(r):
+    """Not defteri: kısayol, birden çok not, kendiliğinden kayıt, silme, yeniden açılış, büyük ve bozuk dosya."""
+    with tempfile.TemporaryDirectory(prefix="rt-not-") as d:
+        img = pathlib.Path(d) / "home.img"
+        part = yeni_disk(img, "64")
+        yaz = lambda vm, s: [vm.key(*k) for k in s]
+        with makine(r, "not1", img) as vm:
+            tus(vm, "ctrl-alt-n")
+            time.sleep(1.2)
+            vm.shot("n1-bos")
+            vm.type("Alisveris\nsut, ekmek\n")
+            tus(vm, "ctrl-n")
+            vm.type("Ikinci not\nbu uzun bir satir ve pencereye sigmadigi icin sozcuk ortasindan bolunmeden alt satira gecmesi gerekiyor\n")
+            tus(vm, "ctrl-n")
+            vm.type("silinecek")
+            time.sleep(0.8)
+            vm.shot("n2-uc-not")
+            tus(vm, "ctrl-d")
+            vm.shot("n3-sor")
+            tus(vm, "e", "ctrl-down")
+            vm.type("yumurta")
+            tus(vm, "ctrl-home", "end")
+            vm.type("!")
+            tus(vm, "ctrl-alt-n")  # açıkken ikincisi açılmaz
+            time.sleep(0.8)
+            vm.shot("n4-duzelt")
+            tikla(vm, 60, 28)  # listedeki ilk not
+            tikla(vm, 184 + 8 + 16, 28)  # adın içinde ikinci harften sonraya
+            tus(vm, "delete")
+            time.sleep(0.3)
+            vm.shot("n5-tikla")
+            tus(vm, "ctrl-n", "esc")  # boş not iz bırakmaz
+            time.sleep(0.5)
+            vm.case("iki dosya kaldı", 'Ls("/Home/Notlar"); TaskRep;', ".txt", no=["Notlar\n", "error"])
+            kapat(vm)
+        (pathlib.Path(d) / "eski.txt").write_text("Linux notu ğüş\n\tsekmeli\r\nson")
+        (pathlib.Path(d) / "buyuk.txt").write_text("x" * 40000)
+        (pathlib.Path(d) / "ikili.txt").write_bytes(b"a\0b" * 9)
+        ad = linux("mdir", "-b", "-i", part, "::Notlar/").stdout.split()
+        icler = [linux("mcopy", "-i", part, a, "-").stdout for a in ad]
+        beklenen = ["Alisveris!\nsut, ekmek\nyumurta", "Iknci not\nbu uzun bir satir ve pencereye sigmadigi icin sozcuk ortasindan bolunmeden alt satira gecmesi gerekiyor\n"]
+        r.denetle("dosyaların içi", sorted(icler) == sorted(beklenen), f"{ad} {icler}")
+        linux("mcopy", "-i", part, *(f"{d}/{a}.txt" for a in ("eski", "buyuk", "ikili")), "::Notlar/")
+        (pathlib.Path(d) / "a-uzun.txt").write_text("uzun bir notun sozcukleri " * 1200)
+        linux("mcopy", "-i", part, f"{d}/a-uzun.txt", "::Notlar/")
+        with makine(r, "not2", img) as vm:
+            vm.type("not\n")
+            time.sleep(1.5)
+            vm.shot("n6-acilis")  # en yeni tarihli not açık, elle konanlar altta
+            tus(vm, "ctrl-down", "ctrl-down", "ctrl-down")
+            vm.type("yazilmaz")
+            vm.shot("n7-ikinci")
+            tus(vm, "ctrl-down")
+            vm.shot("n8-buyuk")
+            tus(vm, "ctrl-down")
+            tus(vm, "ctrl-home")
+            vm.type("yirmi harflik yazi..")
+            time.sleep(0.8)
+            vm.shot("n8b-uzun")
+            tus(vm, "ctrl-alt-t")
+            time.sleep(0.6)
+            bas = len(vm.out())
+            vm.type("TaskRep;\n")
+            time.sleep(0.5)
+            m = re.search(r"(\d+) +\d+KB[^\n]*Notlar\n", vm.out()[bas:])
+            r.denetle("31 KB'lık notta yazmak hızlı", m and int(m[1]) < 2500, m and m[0])
+            r.say(f"uzun not: {m and m[0].strip()}")
+            tus(vm, "ctrl-alt-x")
+            time.sleep(0.4)
+            tus(vm, "tab", *["up"] * 4, "ret", "ctrl-end")
+            vm.type("+")
+            time.sleep(0.8)
+            vm.shot("n9-liste")
+            tus(vm, "esc")
+            time.sleep(0.5)
+            vm.case("dokunulmayanlar", '"%d %d\\n", FileSize("/Home/Notlar/buyuk.txt"), FileSize("/Home/Notlar/ikili.txt");', "40000 27\n")
+            vm.case("eklenenler", 'Type("/Home/Notlar/eski.txt");', "sonyazilmaz")
+            vm.case("pencere kapandı", "TaskRep;", no=["Notlar\n"])
+            kapat(vm)
+        icler = [linux("mcopy", "-i", part, a, "-").stdout for a in ad]
+        r.denetle("eski not büyüdü", "Alisveris!\nsut, ekmek\nyumurta+" in icler, str(icler))
 
 
 def wav_yaz(yol, hiz, frekanslar, sn, bit=16):
@@ -1642,10 +1749,10 @@ def goruntu(r):
         part = yeni_disk(img, "64")
         with makine(r, "goruntu", img) as vm:
             def bas(*tus):
-                once = len(re.findall("Ekran görüntüsü: ", vm.out()))
+                once = len(re.findall("Ekran görüntüsü: .*png", vm.out()))
                 vm.key(*tus)
                 bitis = time.time() + 5
-                while len(re.findall("Ekran görüntüsü: ", vm.out())) == once and time.time() < bitis:
+                while len(re.findall("Ekran görüntüsü: .*png", vm.out())) == once and time.time() < bitis:
                     time.sleep(0.03)
                 yollar = re.findall(r"Ekran görüntüsü: (/Home/ScreenShot/\d{4}-\d\d-\d\d-\d{6}(?:-\d+)?\.png)", vm.out())
                 vm.denetle(f"{'+'.join(tus)} kaydeder", len(yollar) == once + 1, vm.out()[-300:])
@@ -2159,8 +2266,8 @@ def belge2(vm):
     vm.case("HelpText", "HelpText;", "Ctrl+Alt+C")
     adim(vm, "Help belge açıyor", lambda: vm.type("Help;\n"), "[Belge] açıldı: /Doc/Baslangic.DD")
     vm.shot("b5-help")
-    # Giriş, Selam, Ses, Yılan, kodu, Ayarlar, Ressam, Dersler: sekizinci öğe ders listesidir.
-    adim(vm, "Help'ten derslere", lambda: tus(vm, *["tab"] * 8, "ret"), "[Belge] açıldı: /Doc/Dersler.DD")
+    # Giriş, Selam, Ses, Yılan, kodu, Ayarlar, Not defteri, Ressam, Dersler: dokuzuncu öğe ders listesidir.
+    adim(vm, "Help'ten derslere", lambda: tus(vm, *["tab"] * 9, "ret"), "[Belge] açıldı: /Doc/Dersler.DD")
     adim(vm, "yedinci ders", lambda: tus(vm, *["tab"] * 7, "ret"), "[Belge] açıldı: /Doc/Ders7.DD")
     vm.shot("b6-ders")
     adim(vm, "başa dönüş", lambda: tus(vm, "backspace", "backspace"), "[Belge] geri: /Doc/Baslangic.DD")
@@ -2427,6 +2534,11 @@ def ayarlar(r):
             tus(vm, "right")
             time.sleep(0.2)
             vm.shot("y4-ses")
+            tikla(vm, 328 + 125, 16 + 98)  # düzey [-]
+            tus(vm, "equal", "equal")  # Türkçe klavyede -
+            time.sleep(0.2)
+            vm.shot("y4a-duzey")
+            tikla(vm, 640 - 8 - 30, 16 + 98)  # [+]
             tus(vm, "right")
             time.sleep(0.2)
             vm.shot("y4b-wifi-yok")
@@ -2443,13 +2555,22 @@ def ayarlar(r):
             time.sleep(0.5)
             vm.case("bölüm düğmeleri Ayarlar'ı kapattı", "TaskRep;", no=["Sistem Ayarları"])
             vm.case("pencere kapandı, Türkçe seçili", '"k=%d\\n", CfgGet("klavye");', "k=0\n")
+            vm.case("düzey değişti", '"d=%d\\n", CfgGet("duzey");', "d=80\n")
+            tus(vm, "volumedown", "volumedown", "volumeup")
+            vm.shot("y5c-ses-tusu")
+            vm.case("ses tuşları", '"d=%d\\n", CfgGet("duzey");', "d=70\n")
+            tus(vm, "audiomute")
+            vm.case("sesi kapatan tuş", '"s=%d\\n", CfgGet("ses");', "s=0\n")
+            tus(vm, "audiomute")
+            vm.case("pilsiz makine", '"p=%d <%s>\\n", PilGet(0), PilMsg;', "p=-1 <>\n")
         with makine(r, "ayarlar2", img) as vm:
             vm.case("tema kalıcı", '"t=%d\\n", CfgGet("tema");', "t=1\n")
             vm.shot("y6-gece-acilis")
             vm.case("koyu temada renkler", r'"$$FG,1$$bir $$FG,4$$dört $$FG,5$$beş $$FG,8$$sekiz $$BG,14$$zemin$$BG$$$$FG$$\n";', no=["error"])
             vm.shot("y7-koyu-renkler")
-            vm.case("dosya", 'Type("/Home/Ayarlar.txt");', "tema=1\n", "klavye=", "ses=1\n")
+            vm.case("dosya", 'Type("/Home/Ayarlar.txt");', "tema=1\n", "klavye=", "ses=1\n", "duzey=70\n")
             vm.case("yanlış ad", 'CfgSet("yok",1);', "Ayar yok: yok")
+            vm.case("yanlış düzey", 'CfgSet("duzey",101);', "duzey 0-100 arası")
             vm.case("yanlış değer", 'CfgSet("tema",9);', "tema 0-2 arası")
             vm.case("TempleOS teması", 'CfgSet("tema",2); Clear;', no=["error"])
             vm.shot("y8-templeos")
@@ -3542,7 +3663,7 @@ def ag_kart(r, d, net):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu, saat, donanim_raporu, kullanici)
+    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu, saat, donanim_raporu, kullanici, pil, notlar)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -3562,7 +3683,7 @@ jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik",
 jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("cozunurluk", cozunurluk), ("tekerlek", tekerlek), ("bellek", bellek)]
-jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu), ("saat", saat), ("rapor", donanim_raporu), ("kullanici", kullanici)]
+jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu), ("saat", saat), ("rapor", donanim_raporu), ("kullanici", kullanici), ("pil", pil), ("not", notlar)]
 jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("wifi", wifi), ("kurulum", kurulum), ("pvim", pvim), ("pkg", pkg), ("arkheos", arkheos), ("arkheos2", arkheos2), ("arkheos3", arkheos3)]
 if os.environ.get("SURUM"):
     jobs += [("surum", surum)]

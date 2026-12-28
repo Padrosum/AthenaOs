@@ -23,7 +23,7 @@ ay_baslik[1] = "Adın ve resmin"; ay_baslik[2] = "Renk teması"; ay_baslik[3] = 
 ay_baslik[4] = "Klavye düzeni";  ay_baslik[5] = "Sistem sesi"; ay_baslik[6] = "Kablosuz ağ";
 ay_baslik[7] = "Tarih ve saat";  ay_baslik[8] = "Bu bilgisayar";
 I64 ay_sayi[9];
-ay_sayi[0] = 8; ay_sayi[1] = 3; ay_sayi[2] = 3; ay_sayi[3] = 0; ay_sayi[4] = 2; ay_sayi[5] = 2; ay_sayi[6] = 0;
+ay_sayi[0] = 8; ay_sayi[1] = 3; ay_sayi[2] = 3; ay_sayi[3] = 0; ay_sayi[4] = 2; ay_sayi[5] = 3; ay_sayi[6] = 0;
 ay_sayi[7] = 6; ay_sayi[8] = 0;
 while (ScrOptVal(ay_sayi[AY_EKRAN]) >= 0) ay_sayi[AY_EKRAN]++;   // seçenekler bağlı ekrana göre değişir
 U8 *ay_secenek[24];         // bölüm * 4 + satır; Ekran'ınkiler sistemden gelir
@@ -105,11 +105,55 @@ U0 AySekmeSec(I64 no)
     if (AyDeger(i) == CfgGet(ay_ad[ay_sekme])) ay_satir = i;
 }
 
+// Ses düzeyi onar onar değişir; duyulsun diye kısa bir ses çalar.
+U0 AyDuzey(I64 yon)
+{
+  I64 d = (CfgGet("duzey") + 5) / 10 * 10 + yon * 10;
+  if (d < 0) d = 0;
+  if (d > 100) d = 100;
+  CfgSet("duzey", d);
+  if (CfgGet("ses")) Coin;
+}
+
 U0 AyUygula()
 {
   if (!ay_ad[ay_sekme]) return;
+  if (ay_sekme == AY_SES && ay_satir == 2) {
+    AyDuzey(1);
+    return;
+  }
   CfgSet(ay_ad[ay_sekme], AyDeger(ay_satir));
   if (ay_sekme == AY_SES && ay_satir) Coin;
+}
+
+// Pilin satırları: durum, kalan süre, kapasite, sağlık. Pilsiz bilgisayarda bir satır.
+U0 AyPilCiz(I64 y)
+{
+  U8 *s, *m = PilMsg;
+  I64 dk = PilGet(2);
+  if (!*m) m = "yok";
+  s = StrPrint("Pil       %s", m);
+  GrPrint(16, y, s, AY_YAZI);
+  Free(s);
+  if (PilGet(0) < 0) return;
+  GrRect(96, y + 14, 162, 12, AY_YAZI);
+  GrRect(97, y + 15, 160, 10, AY_ZEMIN);
+  I64 renk = AY_BASLIK;
+  if (PilGet(0) <= 10) renk = 4;
+  GrRect(97, y + 15, PilGet(0) * 160 / 100, 10, renk);
+  if (dk >= 0) {
+    if (PilGet(1) == 2)
+      s = StrPrint("Dolmasına %d sa %d dk", dk / 60, dk % 60);
+    else
+      s = StrPrint("Yaklaşık %d sa %d dk yeter", dk / 60, dk % 60);
+    GrPrint(96, y + 32, s, AY_YAZI);
+    Free(s);
+  }
+  if (PilGet(5) > 0 && PilGet(4) > 0) {
+    s = StrPrint("Sağlık    %%%d (%d / %d Wh)", PilGet(4) * 100 / PilGet(5), PilGet(4) / 1000, PilGet(5) / 1000);
+    GrPrint(16, y + 48, s, AY_YAZI);
+    Free(s);
+  }
 }
 
 U0 AySistemCiz()
@@ -133,6 +177,23 @@ U0 AySistemCiz()
   GrPrint(16, AY_SATIR_Y + 80, SysInfo(2), AY_YAZI);
   GrPrint(16, AY_SATIR_Y + 104, "Donanım listesi: kabukta rapor", AY_YAZI);
   GrPrint(16, AY_SATIR_Y + 128, "KatharsisOS - Alihan (Padros)", AY_BASLIK);
+  AyPilCiz(AY_SATIR_Y + 152);
+}
+
+I64 AY_EKSI_X = 112;        // [-] düğmesi; [+] sağ kenarda
+
+U0 AyDuzeyCiz(I64 y, I64 renk)
+{
+  I64 d = CfgGet("duzey"), en = WinW - AY_EKSI_X - 128;
+  U8 *s = StrPrint("%%%d", d);
+  GrPrint(16, y, "Düzey", renk);
+  GrPrint(AY_EKSI_X, y, "[-]", renk);
+  GrRect(AY_EKSI_X + 32, y, en, 8, renk);
+  GrRect(AY_EKSI_X + 33, y + 1, en - 2, 6, AY_ZEMIN);
+  GrRect(AY_EKSI_X + 33, y + 1, (en - 2) * d / 100, 6, AY_BASLIK);
+  GrPrint(WinW - 84, y, s, renk);
+  GrPrint(WinW - 40, y, "[+]", renk);
+  Free(s);
 }
 
 U0 AySecenekCiz()
@@ -146,18 +207,30 @@ U0 AySecenekCiz()
       GrRect(8, y - 6, WinW - 16, AY_SATIR_BOY, AY_CUBUK);
       renk = AY_CUBUK_YAZI;
     }
-    if (AyDeger(i) == secili)
-      GrPrint(16, y, "(■)", renk);
-    else
-      GrPrint(16, y, "( )", renk);
-    if (ay_sekme == AY_EKRAN)
-      ad = ScrOptName(i);
-    else
-      ad = ay_secenek[ay_sekme * 4 + i];
-    GrPrint(48, y, ad, renk);
+    if (ay_sekme == AY_SES && i == 2)
+      AyDuzeyCiz(y, renk);
+    else {
+      if (AyDeger(i) == secili)
+        GrPrint(16, y, "(■)", renk);
+      else
+        GrPrint(16, y, "( )", renk);
+      if (ay_sekme == AY_EKRAN)
+        ad = ScrOptName(i);
+      else
+        ad = ay_secenek[ay_sekme * 4 + i];
+      GrPrint(48, y, ad, renk);
+    }
   }
   y = AY_SATIR_Y + ay_sayi[ay_sekme] * AY_SATIR_BOY + 8;
   if (!HomeDsk) GrPrint(16, y, "Kalıcı disk yok: kapanınca unutulur", AY_VURGU);
+  if (ay_sekme == AY_SES) {
+    GrPrint(16, y + 20, "+ ve - düzeyi değiştirir.", AY_YAZI);
+    GrPrint(16, y + 32, "Klavyenin ses tuşları da olur.", AY_YAZI);
+    if (!SndCard) {
+      GrPrint(16, y + 52, "Ses kartı bulunamadı. Düzey", AY_VURGU);
+      GrPrint(16, y + 64, "PC hoparlöründe değişmez.", AY_VURGU);
+    }
+  }
 }
 
 // ---- Wi-Fi sekmesi
@@ -327,7 +400,6 @@ U0 AyWifiCiz()
 
 // ---- Saat sekmesi: ilk satır saat dilimi, ötekiler sırayla saat, dakika, gün, ay, yıl.
 
-I64 AY_EKSI_X = 112;        // [-] düğmesi; [+] sağ kenarda
 I64 AY_DILIM = 37;
 I64 ay_dilim[37];           // UTC'den fark, dakika
 U8 *ay_dilim_yer[37];
@@ -519,6 +591,7 @@ U8 *AyOzet(I64 no)
     s[n] = 0;
     return s;
   }
+  if (no == AY_SES && CfgGet("ses")) return StrPrint("%%%d", CfgGet("duzey"));
   if (ay_ad[no]) return StrPrint("%s", ay_secenek[no * 4 + CfgGet(ay_ad[no])]);
   if (no == AY_WIFI) {
     if (WifiState == 5) return StrPrint("%s", WifiName(-1));
@@ -526,6 +599,7 @@ U8 *AyOzet(I64 no)
     return StrPrint("kapalı");
   }
   if (no == AY_SAAT) return StrPrint("%02d:%02d", TimeGet(3), TimeGet(4));
+  if (PilGet(0) >= 0) return StrPrint("%s, pil %%%d", SysInfo(9), PilGet(0));
   return StrPrint("%s", SysInfo(9));
 }
 
@@ -647,9 +721,11 @@ U0 AyTus(I64 tus)
     case 32:       AySec; break;
     case 43:   // +
       if (ay_sekme == AY_SAAT) AySaatDegis(1);
+      if (ay_sekme == AY_SES) AyDuzey(1);
       break;
     case 45:   // -
       if (ay_sekme == AY_SAAT) AySaatDegis(-1);
+      if (ay_sekme == AY_SES) AyDuzey(-1);
       break;
     case 117:  // u
       if (ay_sekme == AY_WIFI && ay_satir) WifiForget(WifiName(ay_satir - 1));
@@ -658,6 +734,14 @@ U0 AyTus(I64 tus)
       if (ay_sekme == AY_WIFI && WifiState == 2) WifiScan;
       break;
   }
+}
+
+U0 AyArtir(I64 yon)
+{
+  if (ay_sekme == AY_SES)
+    AyDuzey(yon);
+  else
+    AySaatDegis(yon);
 }
 
 U0 AyTikla(I64 x, I64 y)
@@ -679,12 +763,12 @@ U0 AyTikla(I64 x, I64 y)
   }
   if (y >= AyBas - 6 && i < ay_sayi[ay_sekme]) {
     ay_satir = i;
-    if (ay_sekme != AY_SAAT)
+    if (ay_sekme != AY_SAAT && (ay_sekme != AY_SES || i != 2))
       AySec;
     else if (x >= WinW - 48)
-      AySaatDegis(1);
+      AyArtir(1);
     else if (x >= AY_EKSI_X - 8 && x < AY_EKSI_X + 32)
-      AySaatDegis(-1);
+      AyArtir(-1);
   }
 }
 

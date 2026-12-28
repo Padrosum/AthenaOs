@@ -134,6 +134,7 @@ yanına al: Windows sonraki açılışta onu sorabilir.
 | `ed Oyun.HC` | Editör; F5 kaydedip çalıştırır |
 | `pvim not.txt` | vim benzeri editör |
 | `ayarlar` | Sistem Ayarları: adın ve profil resmin, tema, ekran, klavye, ses, Wi-Fi, saat |
+| `not` | Not defteri: birden çok not, kendisi kaydeder (`Ctrl+Alt+N`) |
 | `ressam` | Fareyle resim çiz; profil resmi de bununla çizilir |
 | `web tr.wikipedia.org` | Tarayıcı |
 | `shutdown` | Kaydeder ve kapatır |

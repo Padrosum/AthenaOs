@@ -161,6 +161,9 @@ U0 Ressam(Bool profil = FALSE)
   _Ac("#include \"/Ressam.HC\"\nReBaslat(%s);\nWinClose;", profil ? "TRUE" : "FALSE", "Ressam");
 }
 
+// Not defteri; tek penceresi vardır, açıksa öne gelir.
+U0 Not() { NotOpen; }
+
 // WAV dosyasını arkada çalar; adsız çağrı çalan bütün WAV'ları susturur.
 U0 Wav(U8 *file = "")
 {
@@ -321,7 +324,7 @@ U0 HelpText()
   "  cat dosya    içeriğini göster   rm dosya  sil\n";
   "  ed dosya     editör             pvim dosya  vim benzeri editör\n";
   "  web adres    internet tarayıcısı      pkg    paket kur, güncelle, sil\n";
-  "  ressam       resim çiz\n";
+  "  not          not defteri (Ctrl+Alt+N)      ressam   resim çiz\n";
   "  arkheos [betik]  Türkçe betik dili      Ad.motorice   betiği çalıştır\n";
   "  wav dosya    WAV çal            wav    sustur\n";
   "  gorev  yapılacaklar   yedek  /Home yedeği    giris  beş dakikalık rehber\n";

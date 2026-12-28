@@ -105,6 +105,15 @@ I64 k = WavPlay("/Home/a.wav");  // arkada çalar; WavOn(k), WavStop(k), -1 heps
 
 `0`-`9` oktav, `w h q e s` süre, `.` noktalı, `t` üçleme, `#` diyez, `b` bemol, `R` es, `(` bağ.
 
+## Pil
+Pilin durumunu yalnız ürün yazılımı bilir: ACPI tablolarındaki `_BST`, `_BIX`/`_BIF` ve `_PSR` yöntemleri, çoğu dizüstünde gömülü denetleyiciyi (EC) okur. `crates/pil` bu kodu (AML) yorumlar. Tabloda pil kimliği (`PNP0C0A`) geçmiyorsa hiçbir şey yorumlanmaz.
+
+- Yorumlayıcı panik etmez; tanımadığı işlemde hata döner. Adım, derinlik, boy ve bekleme süresi sınırlıdır. `_INI` yöntemleri çalıştırılmaz.
+- Donanıma çekirdek karar verir (`kernel/src/pil.rs`): çekirdeğin belleğine, sayfa tablosunda olmayan adrese, kesme, saat, klavye, CMOS ve PCI ayar kapılarına erişim reddedilir.
+- EC'ye 0x62/0x66'dan ya da `_CRS`'nin verdiği kapılardan erişilir; ondan önce `_REG` çağrılır. Yanıt vermeyen EC'den üç denemede vazgeçilir.
+- ACPI olayları (SCI) dinlenmez: fişi takmak en geç on saniyede görünür.
+- Sınama: `crates/pil/tests` ThinkPad'inkine benzeyen bir tabloyla, QEMU'da `GRUP=pil` sahte bir SSDT ile.
+
 ## Ağ
 
 ### Wi-Fi (MT7921)
@@ -198,6 +207,8 @@ Programlar `HttpOpen` ile istek açar, hiçbir işlev beklemez. İşlevlerin tam
 | `kernel/src/ayar.rs` | Kalıcı ayarlar |
 | `kernel/src/ekran.rs` | Açılışta ekran ve kip seçimi (UEFI GOP) |
 | `crates/ayirici/` | Bellek ayırıcısı: eş bloklar, küçük nesne sayfaları |
+| `crates/pil/`, `kernel/src/pil.rs` | Pil: ACPI kodunu (AML) yorumlar, EC ile konuşur; kendi görevinde on saniyede bir okur |
+| `disk/Notlar.HC` | Not defteri; `/Home/Notlar` içinde her not bir `.txt` |
 | `crates/wav/`, `kernel/src/wav.rs` | WAV çözme ve hız dönüştürme; 8 kanal, ses kartında notalarla karışır |
 | `kernel/src/goruntu.rs` | Ekran görüntüsü, PNG |
 | `crates/metin/` | Editörün metin arabelleği: seçim, geri alma, arama |

@@ -1,7 +1,7 @@
 //! HolyC'den çağrılabilen çekirdek işlevleri.
 use crate::gfx::{self, TRANSPARENT};
 use crate::pencere::{self, cur};
-use crate::{arch, ayar, con, disk, donanim, gorev, goruntu, heap, kbd, net, ses, wav, xhci};
+use crate::{arch, ayar, con, disk, donanim, gorev, goruntu, heap, kbd, net, pil, ses, wav, xhci};
 use alloc::format;
 use alloc::string::String;
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -185,6 +185,12 @@ host! {
             .ok_or_else(|| Error::msg("TimeSet: yıl 2000-2099, ay 1-12, gün 1-31, saat 0-23, dakika ve saniye 0-59 olmalı"))?;
         ayar::set("saatfark", fark).map(|_| Nil).map_err(Error::msg)
     };
+    // Pil: 0 yüzde, 1 durum (0 duruyor, 1 boşalıyor, 2 doluyor), 2 kalan dakika, 3-5 mWh olarak
+    // kalan, dolu ve tasarım, 6 mW olarak güç, 7 fişe takılı mı. Bilinmeyen -1.
+    "PilGet", 1, |_, a| Ok(I64(pil::al(int(a, 0))));
+    "PilMsg", 0, |vm: &mut Vm, _: &[Value]| vm.intern_str(&pil::mesaj());
+    "SndCard", 0, |_, _| Ok(Bool(crate::hda::var()));
+    "NotOpen", 0, |_, _| { pencere::notlar(); Ok(Nil) };
     "CfgOpen", 0, |_, _| { pencere::settings(); Ok(Nil) };
     "HomeDsk", 0, |_, _| Ok(Bool(hstd::kalici::mounted()));
     "Ticks", 0, |_, _| Ok(I64(arch::ticks() as i64));
