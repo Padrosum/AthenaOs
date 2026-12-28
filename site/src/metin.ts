@@ -1,7 +1,7 @@
 export type Dil = "tr" | "en";
 
 /** Yayındaki sürüm. Yeni sürüm GitHub'a yüklenince burayı da değiştir. */
-export const SURUM = "1.1.0";
+export const SURUM = "1.2.0";
 export const DEPO = "https://github.com/Padrosum/KatharsisOS";
 const indir = `${DEPO}/releases/download/v${SURUM}`;
 export const USB = `KatharsisOS-${SURUM}-usb.img.xz`;
@@ -132,7 +132,7 @@ export const metin = {
       h2: "İndir ve başlat",
       usb: {
         ad: "USB bellek",
-        dugme: "USB imajını indir (1,9 MB)",
+        dugme: "USB imajını indir (3,0 MB)",
         yazi: "512 MB ya da daha büyük bir bellek yeter. Dosyaların bellekte kalır.",
         uyari: "Bu işlem seçtiğin bellekteki her şeyi siler.",
         adimlar: [
@@ -144,7 +144,7 @@ export const metin = {
       },
       vm: {
         ad: "Sanal makine",
-        dugme: "ISO'yu indir (5,7 MB)",
+        dugme: "ISO'yu indir (7,8 MB)",
         yazi: "Kısa bir deneme için. Yaptıkların kapatınca silinir.",
         adimlar: ["Makineyi UEFI (OVMF) ile kur ve Secure Boot'u kapat.", "En az 512 MB bellek ver, ISO'yu tak."],
         komut: "QEMU ile",
@@ -266,7 +266,7 @@ export const metin = {
       h2: "Download and boot",
       usb: {
         ad: "USB stick",
-        dugme: "Get the USB image (1.9 MB)",
+        dugme: "Get the USB image (3.0 MB)",
         yazi: "Any stick of 512 MB or more will do. Your files stay on it.",
         uyari: "This erases everything on the stick you choose.",
         adimlar: [
@@ -278,7 +278,7 @@ export const metin = {
       },
       vm: {
         ad: "Virtual machine",
-        dugme: "Get the ISO (5.7 MB)",
+        dugme: "Get the ISO (7.8 MB)",
         yazi: "For a quick look. Everything you do is gone when you shut it down.",
         adimlar: ["Set the machine to UEFI (OVMF) and turn off Secure Boot.", "Give it at least 512 MB of memory and attach the ISO."],
         komut: "With QEMU",
