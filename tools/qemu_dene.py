@@ -1570,6 +1570,120 @@ def pil(r):
         vm.shot("p4-cubuk")
 
 
+def paylasim(r):
+    """paylas: telefonun yerine Python; indirme, gönderme, kod, klasör dışına çıkma, yarım ve büyük dosya."""
+    import http.client
+    import urllib.parse
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        kapi = s.getsockname()[1]
+
+    def iste(yol, govde=None, t=20):
+        b = http.client.HTTPConnection("127.0.0.1", kapi, timeout=t)
+        try:
+            b.request("GET" if govde is None else "POST", yol, body=govde)
+            y = b.getresponse()
+            return y.status, y.read(), dict(y.getheaders())
+        finally:
+            b.close()
+
+    def bak(ad, ok, ayrinti=""):
+        r.denetle(ad, ok, str(ayrinti)[:300])
+
+    ek = ("-netdev", f"user,id=ag,hostfwd=tcp:127.0.0.1:{kapi}-:8080", "-device", "virtio-net-pci,netdev=ag,romfile=")
+    with makine(r, "paylas", ek=ek) as vm:
+        vm.case("hazırlık", 'NewDir("/Home/Pay"); NewDir("/Home/Pay/Alt"); Write("/Home/Pay/şarkı 1.txt", "merhaba"); Write("/Home/Pay/Alt/ic.txt", "iç"); Write("/Home/gizli.txt", "x"); Write("/Home/Pay/WifiAglar2.txt", "y");')
+        vm.case("büyük dosya", 'U8 *bb = MAlloc(3000000); I64 bi; for (bi = 0; bi < 3000000; bi++) bb[bi] = bi * 7 + bi / 251; "%d\\n", FileWrite("/Home/Pay/buyuk.bin", bb, 3000000); Free(bb);', "3000000\n", t=40)
+        vm.case("olmayan yol", '"<%s>\\n", ShareOpen("/Home/yok");', "<Dosya ya da klasör yok: /Home/yok>\n")
+        vm.case("açılıyor", '"<%s>\\n", ShareOpen("/Home/Pay");', "<>\n", t=15)
+        vm.case("ikincisi olmaz", '"<%s>\\n", ShareOpen("/Home");', "<Başka bir pencerede paylaşım açık")
+        vm.case("adres", 'while (ShareGet(0) == 1) Sleep(50); "%d %s qr=%d %d\\n", ShareGet(0), ShareStr(0), ShareQr(-1, 0) > 20, ShareQr(0, 0);', "2 http://10.0.2.15:8080 qr=1 1\n", t=20)
+        n = len(vm.out())
+        vm.case("kod", '"kod=%s.\\n", ShareStr(1);', "kod=")
+        kod = re.search(r"kod=(\d{6})\.\r?\n", vm.out()[n:]).group(1)
+        d, g, _ = iste("/")
+        bak("kod sorulur", d == 200 and b"6 haneli" not in g and b"name=k" in g and b"Pay" not in g, g)
+        d, g, h = iste(f"/gir?k={kod}")
+        bak("kodla girilir", d == 303 and h.get("Location") == f"/{kod}/", (d, h))
+        yanlis = f"{(int(kod) + 1) % 1000000:06d}"
+        bak("yanlış kod", [iste(y)[0] for y in (f"/gir?k={yanlis}", f"/{yanlis}/", f"/{yanlis}/d/buyuk.bin")] == [403] * 3)
+        d, g, _ = iste(f"/{kod}/")
+        g = g.decode()
+        bak("liste", d == 200 and all(a in g for a in ("şarkı 1.txt", "buyuk.bin", "2,8 MB", f"/{kod}/k/Alt'")) and "gizli.txt" not in g, g[-1500:])
+        bak("alt klasör", "ic.txt" in iste(f"/{kod}/k/Alt")[1].decode())
+        d, g, h = iste(f"/{kod}/d/" + urllib.parse.quote("şarkı 1.txt"))
+        bak("indirme", (d, g) == (200, b"merhaba") and "attachment" in h["Content-Disposition"], (d, g, h))
+        tam = bytes((i * 7 + i // 251) & 255 for i in range(3000000))
+        t0 = time.time()
+        d, g, _ = iste(f"/{kod}/d/buyuk.bin", t=40)
+        bak("büyük indirme", d == 200 and g == tam, (d, len(g)))
+        r.say(f"3 MB indirme {time.time() - t0:.1f} sn")
+        kotu = ("../gizli.txt", "%2e%2e/gizli.txt", "Alt/..%2f..%2fgizli.txt", "/Home/gizli.txt", "Alt", "%00")
+        bak("klasörden çıkılmaz", [iste(f"/{kod}/d/{k}")[0] for k in kotu] == [404] * len(kotu))
+        # Telefondan gönderme
+        t0 = time.time()
+        d, g, _ = iste(f"/{kod}/g?ad=" + urllib.parse.quote("Fotoğraf.jpg"), tam, t=40)
+        bak("gönderme", (d, g.decode()) == (200, "gönderildi"), (d, g))
+        r.say(f"3 MB gönderme {time.time() - t0:.1f} sn")
+        bak("aynı ad", iste(f"/{kod}/g?ad=" + urllib.parse.quote("Fotoğraf.jpg"), b"ikinci")[0] == 200)
+        bak("ad temizlenir", iste(f"/{kod}/g?ad=..%2F..%2FAdam.HC", b"zararli")[0] == 200)
+        bak("boş dosya", iste(f"/{kod}/g?ad=bos.txt", b"")[0] == 200)
+        bak("gizli ada yazılmaz", iste(f"/{kod}/g?ad=WifiAglar.txt", b"x")[0] == 507)
+        with socket.create_connection(("127.0.0.1", kapi), 10) as s:
+            s.sendall(f"POST /{kod}/g?ad=dev.bin HTTP/1.1\r\nContent-Length: 99999999999\r\n\r\n".encode())
+            bak("çok büyük", b" 413 " in s.recv(4096))
+        with socket.create_connection(("127.0.0.1", kapi), 10) as s:
+            s.sendall(f"POST /{kod}/g?ad=yarim.bin HTTP/1.1\r\nContent-Length: 1000\r\n\r\nabc".encode())
+        with socket.create_connection(("127.0.0.1", kapi), 10) as s:
+            s.sendall(b"\x16\x03\x01\x00\r\n\r\n")
+            bak("anlamsız istek", b" 400 " in s.recv(4096))
+        vm.case("gelenler", '"%d %d <%s> %d %d %d\\n", FileSize("/Home/Gelen/Fotoğraf.jpg"), FileSize("/Home/Gelen/bos.txt"), FileRead("/Home/Gelen/Fotoğraf (2).jpg"), FileExists("/Home/Gelen/yarim.bin"), FileExists("/Home/Gelen/WifiAglar.txt"), FileSize("/Adam.HC") > 1000;', "3000000 0 <ikinci> 0 0 1\n")
+        vm.case("gelen içerik", 'U8 *gb = FileRead("/Home/Gelen/Fotoğraf.jpg"); "%s\\n", Sha256(gb, 3000000); Free(gb);', __import__("hashlib").sha256(tam).hexdigest())
+        # Aynı anda birkaç bağlantı; ikisi boş duruyor, tarayıcıların önceden açtıkları gibi.
+        bos = [socket.create_connection(("127.0.0.1", kapi), 10) for _ in range(2)]
+        with concurrent.futures.ThreadPoolExecutor(3) as ex:
+            s = list(ex.map(lambda _: iste(f"/{kod}/d/buyuk.bin", t=60)[1] == tam, range(3)))
+        for b in bos:
+            b.close()
+        bak("aynı anda üç indirme", s == [True] * 3, s)
+        vm.case("sayılar", '"%d %d %d\\n", ShareGet(1), ShareGet(2), ShareGet(3);', "5 4 3\n")
+        vm.case("kapanır", 'ShareClose; Sleep(300); "%d <%s>\\n", ShareGet(0), ShareStr(1);', "0 <>\n")
+        try:
+            d = iste(f"/{kod}/", t=3)[0]
+        except OSError as e:
+            d = type(e).__name__
+        except http.client.HTTPException as e:
+            d = type(e).__name__
+        bak("kapalıyken yanıt yok", isinstance(d, str), d)
+        # 20 yanlış kod
+        n = len(vm.out())
+        vm.case("yeni kod", '"<%s>", ShareOpen("/Home/gizli.txt"); "kod=%s.\\n", ShareStr(1);', "<>kod=")
+        kod = re.search(r"kod=(\d{6})\.\r?\n", vm.out()[n:]).group(1)
+        bak("tek dosya", iste(f"/{kod}/d/gizli.txt")[1] == b"x" and iste(f"/{kod}/d/Pay")[0] == 404 and iste(f"/{kod}/k/Pay")[0] == 404)
+        for i in range(20):
+            iste(f"/{(int(kod) + 1 + i) % 1000000:06d}/")
+        vm.case("deneme sınırı", 'Sleep(300); "%d <%s>\\n", ShareGet(0), ShareStr(2);', "0 <20 kez yanlış kod denendi")
+        # Pencere: göreli yol, karekod, Esc
+        vm.type("cd /Home\n")
+        vm.type("paylas Pay\n")
+        time.sleep(5)
+        vm.shot("y1-pencere")
+        d, g, _ = iste("/")
+        bak("pencere paylaşıyor", d == 200, d)
+        tus(vm, "esc")
+        time.sleep(1.5)
+        vm.type("cd /\n")
+        vm.case("Esc kapatır", '"%d\\n", ShareGet(0);', "0\n")
+        vm.type("paylas /Home/yok\n")
+        time.sleep(3)
+        vm.shot("y2-hata")
+        tus(vm, "esc")
+        time.sleep(1)
+        vm.type("paylas\n")
+        time.sleep(3)
+        vm.shot("y3-yalniz-alma")
+
+
 def notlar(r):
     """Not defteri: kısayol, birden çok not, kendiliğinden kayıt, silme, yeniden açılış, büyük ve bozuk dosya."""
     with tempfile.TemporaryDirectory(prefix="rt-not-") as d:
@@ -3663,7 +3777,7 @@ def ag_kart(r, d, net):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu, saat, donanim_raporu, kullanici, pil, notlar)
+    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu, saat, donanim_raporu, kullanici, pil, notlar, paylasim)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -3683,7 +3797,7 @@ jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik",
 jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("cozunurluk", cozunurluk), ("tekerlek", tekerlek), ("bellek", bellek)]
-jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu), ("saat", saat), ("rapor", donanim_raporu), ("kullanici", kullanici), ("pil", pil), ("not", notlar)]
+jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu), ("saat", saat), ("rapor", donanim_raporu), ("kullanici", kullanici), ("pil", pil), ("not", notlar), ("paylas", paylasim)]
 jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("wifi", wifi), ("kurulum", kurulum), ("pvim", pvim), ("pkg", pkg), ("arkheos", arkheos), ("arkheos2", arkheos2), ("arkheos3", arkheos3)]
 if os.environ.get("SURUM"):
     jobs += [("surum", surum)]

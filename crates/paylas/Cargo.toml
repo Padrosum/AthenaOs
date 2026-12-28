@@ -1,0 +1,9 @@
+[package]
+name = "paylas"
+description = "Ağdan dosya paylaşımının donanımsız yarısı: istek çözme, yol denetimi, sayfa, QR"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+qrcodegen-no-heap = "=1.8.1"

@@ -280,6 +280,11 @@ pub fn hazir() -> bool {
     AG.get().as_ref().is_some_and(|a| a.kablo && a.adres.is_some())
 }
 
+/// Bu bilgisayarın adresi.
+pub fn adres() -> Option<Ipv4Address> {
+    AG.get().as_ref().filter(|a| a.kablo).and_then(|a| a.adres).map(|c| c.address())
+}
+
 /// Kapanış ve panik.
 pub fn kapat() {
     super::mt7921::kapat();
@@ -401,7 +406,13 @@ pub fn coz(id: i64, ad: &str) -> Sonuc<Vec<Ipv4Address>> {
 pub struct Tcp {
     id: i64,
     h: SocketHandle,
+    /// Bu kadar ms hiçbir şey gelmezse ya da gitmezse vazgeçilir.
+    pub bos: u64,
+    bekle: Bekle,
 }
+
+/// Görevin uyuması: ağda bir şey değişince ya da verilen anda uyanır, süre dolduysa `false`.
+pub type Bekle = fn(i64, u64) -> Sonuc<bool>;
 
 impl Drop for Tcp {
     fn drop(&mut self) {
@@ -427,7 +438,7 @@ impl Tcp {
             s.set_nagle_enabled(false);
             let a = ag();
             s.connect(a.ag.context(), (*ip, kapi), yerel).map_err(|_| format!("{ip}:{kapi} adresine bağlanılamaz"))?;
-            let t = Self { id, h: a.soketler.add(s) };
+            let t = Self { id, h: a.soketler.add(s), bos: BOS_MS, bekle };
             let son = arch::ticks() + BAGLANMA_MS;
             loop {
                 match t.soket().state() {
@@ -447,6 +458,51 @@ impl Tcp {
         Err(hata)
     }
 
+    /// Kapıyı dinler, biri bağlanınca döner. Aynı kapıyı birkaç görev dinleyebilir.
+    pub fn dinle(id: i64, kapi: u16, bekle: Bekle) -> Sonuc<Self> {
+        let mut s = tcp::Socket::new(tcp::SocketBuffer::new(vec![0; ALMA]), tcp::SocketBuffer::new(vec![0; 2 * VERME]));
+        s.set_nagle_enabled(false);
+        s.listen(kapi).map_err(|_| format!("{kapi} kapısı dinlenemiyor"))?;
+        let a = ag();
+        let t = Self { id, h: a.soketler.add(s), bos: BOS_MS, bekle };
+        a.kirli = true;
+        loop {
+            match t.soket().state() {
+                tcp::State::Established | tcp::State::CloseWait => return Ok(t),
+                tcp::State::Listen | tcp::State::SynReceived => {}
+                _ => return Err(KOPTU.into()),
+            }
+            bekle(id, u64::MAX)?;
+        }
+    }
+
+    /// Yazılanların hepsi karşıya ulaşana kadar bekler ve bağlantıyı kapatır.
+    pub fn bitir(&mut self) -> Sonuc<()> {
+        self.soket().close();
+        ag().kirli = true;
+        let mut son = arch::ticks() + self.bos;
+        let mut kalan = usize::MAX;
+        loop {
+            let s = self.soket();
+            match s.state() {
+                tcp::State::Closed | tcp::State::TimeWait => {
+                    return if s.send_queue() == 0 { Ok(()) } else { Err(KOPTU.into()) };
+                }
+                // Hepsi alındı; karşı taraf kapatmıyorsa çok beklenmez.
+                tcp::State::FinWait2 if kalan != 0 => (kalan, son) = (0, arch::ticks() + 1000),
+                _ if s.send_queue() < kalan => (kalan, son) = (s.send_queue(), arch::ticks() + self.bos),
+                _ => {}
+            }
+            // Okunmayan veri pencereyi kapatıp kapanışı geciktirmesin.
+            while self.soket().can_recv() {
+                let _ = self.soket().recv(|b| (b.len(), ()));
+            }
+            if !(self.bekle)(self.id, son)? {
+                return if matches!(self.soket().state(), tcp::State::FinWait2) { Ok(()) } else { Err(KOPTU.into()) };
+            }
+        }
+    }
+
     /// Başvuru `bekle`nin öte yanına taşınmaz.
     fn soket(&self) -> &'static mut tcp::Socket<'static> {
         ag().soketler.get_mut(self.h)
@@ -457,7 +513,7 @@ const KOPTU: &str = "Bağlantı koptu";
 
 impl Akis for Tcp {
     fn oku(&mut self, buf: &mut [u8]) -> Sonuc<usize> {
-        let son = arch::ticks() + BOS_MS;
+        let son = arch::ticks() + self.bos;
         loop {
             let s = self.soket();
             if s.can_recv() {
@@ -469,21 +525,21 @@ impl Akis for Tcp {
                 tcp::State::Established => {}
                 _ => return Err(KOPTU.into()),
             }
-            if !bekle(self.id, son)? {
+            if !(self.bekle)(self.id, son)? {
                 return Err("Sunucu yanıt vermiyor".into());
             }
         }
     }
 
     fn yaz(&mut self, mut veri: &[u8]) -> Sonuc<()> {
-        let mut son = arch::ticks() + BOS_MS;
+        let mut son = arch::ticks() + self.bos;
         while !veri.is_empty() {
             let n = self.soket().send_slice(veri).map_err(|_| String::from(KOPTU))?;
             ag().kirli = true;
             veri = &veri[n..];
             if n > 0 {
-                son = arch::ticks() + BOS_MS;
-            } else if !bekle(self.id, son)? {
+                son = arch::ticks() + self.bos;
+            } else if !(self.bekle)(self.id, son)? {
                 return Err("Sunucu yanıt vermiyor".into());
             }
         }

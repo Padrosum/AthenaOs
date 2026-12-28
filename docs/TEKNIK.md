@@ -208,6 +208,7 @@ Programlar `HttpOpen` ile istek açar, hiçbir işlev beklemez. İşlevlerin tam
 | `kernel/src/ekran.rs` | Açılışta ekran ve kip seçimi (UEFI GOP) |
 | `crates/ayirici/` | Bellek ayırıcısı: eş bloklar, küçük nesne sayfaları |
 | `crates/pil/`, `kernel/src/pil.rs` | Pil: ACPI kodunu (AML) yorumlar, EC ile konuşur; kendi görevinde on saniyede bir okur |
+| `crates/paylas/`, `kernel/src/net/paylas.rs`, `disk/Paylas.HC` | `paylas`: yerel ağa dosya veren ve alan HTTP sunucusu; istek çözme ve yol denetimi crate'te, QEMU'da `GRUP=paylas` |
 | `disk/Notlar.HC` | Not defteri; `/Home/Notlar` içinde her not bir `.txt` |
 | `crates/wav/`, `kernel/src/wav.rs` | WAV çözme ve hız dönüştürme; 8 kanal, ses kartında notalarla karışır |
 | `kernel/src/goruntu.rs` | Ekran görüntüsü, PNG |

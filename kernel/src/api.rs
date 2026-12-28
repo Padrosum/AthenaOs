@@ -8,7 +8,7 @@ use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use alloc::vec::Vec;
 use holyp::host::HostFn;
 use net::istemci::{self, Istek};
-use net::{wifi, yigin};
+use net::{paylas, wifi, yigin};
 use holyp::{Error, Result, Value, Vm};
 use Value::{Bool, I64, Nil};
 
@@ -331,6 +331,15 @@ host! {
     "HttpLen", 1, |_, a| Ok(I64(istek(a)?.govde.len().saturating_sub(1) as i64));
     "HttpErr", 1, |vm: &mut Vm, a: &[Value]| vm.intern_str(&istek(a)?.hata);
     "HttpClose", 1, |_, a| { istemci::kapat(int(a, 0)); Ok(Nil) };
+    // Yerel ağda dosya paylaşımı; aynı anda bir tane. Sözleşme: Doc/Paylas.DD.
+    "ShareOpen", 1, |vm: &mut Vm, a: &[Value]| {
+        let r = paylas::ac(cur().id, &text(vm, a, 0));
+        vm.intern_str(&r.err().unwrap_or_default())
+    };
+    "ShareClose", 0, |_, _| { paylas::unut(); Ok(Nil) };
+    "ShareGet", 1, |_, a| Ok(I64(paylas::sayi(int(a, 0))));
+    "ShareStr", 1, |vm: &mut Vm, a: &[Value]| vm.intern_str(&paylas::yazi(int(a, 0)));
+    "ShareQr", 2, |_, a| Ok(I64(paylas::qr(int(a, 0), int(a, 1))));
     // Baytların SHA-256 özeti, küçük harfli onaltılık yazı.
     "Sha256", 2, |vm: &mut Vm, a: &[Value]| {
         use sha2::Digest;

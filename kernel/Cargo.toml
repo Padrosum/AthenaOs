@@ -33,6 +33,7 @@ hid = { path = "../crates/hid" }
 rtl8168 = { path = "../crates/rtl8168" }
 wav = { path = "../crates/wav" }
 pil = { path = "../crates/pil" }
+paylas = { path = "../crates/paylas" }
 miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
 uefi = "0.35"
 http = { path = "../crates/http" }

@@ -8,6 +8,18 @@ $HL,1$  NetRep;$HL,0$
 $FG,19$Wget(adres, dosya)$FG$ indirir. $FG,19$Ctrl+Alt+C$FG$ keser.
 $HL,1$  Wget("https://example.com/", "/Home/ornek.html");$HL,0$
 
+$FG,18$Telefonla dosya alıp vermek$FG$ $AN,"paylas"$
+Kabukta $FG,19$paylas resim.png$FG$ ya da $FG,19$paylas Belgeler$FG$ yaz. Açılan pencerede bir adres, 6 haneli kod ve karekod çıkar. Aynı ağdaki telefonla karekodu okut: tarayıcıda dosyalar listelenir, dokununca iner. Uygulama gerekmez; başka bir bilgisayar da adresi ve kodu yazıp girebilir. $FG,19$Esc$FG$ paylaşımı kapatır.
+Aynı sayfadaki düğmeyle telefondan dosya gönderilir. Gelenler /Home/Gelen klasörüne konur; aynı adda dosya varsa üstüne yazılmaz, yenisi "resim (2).png" olur. Yalnız almak için $FG,19$paylas$FG$ yeter.
+Yalnız seçtiğin dosya ya da klasör (içindekilerle) görünür; kodsuz girilmez, 20 yanlış denemede paylaşım kapanır. Ama bağlantı şifresizdir: aynı ağı dinleyen biri kodu ve dosyaları görebilir. Evindeki ağda kullan, kafede kullanma. Bazı misafir ağları cihazları birbirinden ayırır; orada telefon adrese ulaşamaz.
+Aynı anda tek paylaşım olur. Programdan:
+  Paylas(yol)          pencereyi açar
+  ShareOpen(yol)       pencere açmadan başlatır; "" başladı, yoksa nedeni
+  ShareClose           kapatır; başlatan pencere kapanınca da kapanır
+  ShareGet(no)         0 durum (0 kapalı, 1 ağ bekleniyor, 2 açık), 1 inen, 2 gelen, 3 yanlış kod
+  ShareStr(no)         0 adres, 1 kod, 2 son olay, 3 paylaşılan yol
+  ShareQr(x, y)        karekodun noktası, 1 koyu; ShareQr(-1, 0) eni
+
 $FG,18$Wi-Fi$FG$
 Kart: MediaTek MT7921. WPA2 ve WPA3 kişisel ağlara ve açık ağlara bağlanır; kurumsal ağlar, WEP ve eski WPA desteklenmez.
 En kolayı: $BT,"Ayarlar",LM="Ayarlar;"$ penceresinin Wi-Fi bölümü. Ağı seç, Enter, parolayı yaz, Enter. Bağlanılan ağ saklanır ve sistem açılınca kendiliğinden bağlanılır.

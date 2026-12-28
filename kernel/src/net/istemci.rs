@@ -135,6 +135,7 @@ pub fn kapat(id: i64) {
 /// Pencerenin `isaret`ten sonra açtıklarını kapatır; 0 hepsi.
 pub fn kapat_pencerenin(pencere: u32, isaret: i64) {
     kapat_eger(|i| i.pencere == pencere && i.id >= isaret);
+    super::paylas::kapat_pencerenin(pencere);
 }
 
 pub fn isaret() -> i64 {
@@ -148,10 +149,11 @@ pub fn tur(now: u64, next: u64) -> bool {
     let (degisti, daha) = yigin::yokla(now);
     let hepsi = ISTEKLER.get();
     if degisti {
+        super::paylas::uyandir();
         HAREKET.store(now, Relaxed);
     }
     // Veri akarken saat vuruşu beklenmez: sonraki paketler birazdan gelir.
-    let daha = daha || now <= HAREKET.load(Relaxed) + 1 && hepsi.iter().any(|i| i.gorev.is_some());
+    let daha = daha || now <= HAREKET.load(Relaxed) + 1 && (super::paylas::sayi(0) > 0 || hepsi.iter().any(|i| i.gorev.is_some()));
     if degisti {
         hepsi.iter_mut().filter_map(|i| i.gorev.as_mut()).filter(|t| t.wake != 0).for_each(|t| t.wake = 1);
     }

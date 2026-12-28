@@ -283,9 +283,13 @@ pub fn canonical(path: &str) -> String {
 /// taşımak korumayı aşmaz. Silmek serbesttir.
 const GIZLI: &str = "WifiAglar.txt";
 
-fn acik(p: &str) -> Result<()> {
+pub fn gizli(p: &str) -> bool {
     let ad = p.rsplit('/').next().unwrap_or(p);
-    if ad.eq_ignore_ascii_case(GIZLI) || fat::same_name(ad, GIZLI) { Err(Error::Gizli) } else { Ok(()) }
+    ad.eq_ignore_ascii_case(GIZLI) || fat::same_name(ad, GIZLI)
+}
+
+fn acik(p: &str) -> Result<()> {
+    if gizli(p) { Err(Error::Gizli) } else { Ok(()) }
 }
 
 pub fn read(path: &str) -> Result<Vec<u8>> {

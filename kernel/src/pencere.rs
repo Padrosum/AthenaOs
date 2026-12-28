@@ -1151,6 +1151,8 @@ pub fn run() -> ! {
         let now = arch::ticks();
         let busy = net::istemci::tur(now, next(now).min(now + 1));
         let now = arch::ticks();
+        let busy = net::paylas::tur(now, next(now).min(now + 1)) || busy;
+        let now = arch::ticks();
         pil::tur(now, next(now).min(now + 1));
         let now = arch::ticks();
         let Some(w) = pick(now, last) else {

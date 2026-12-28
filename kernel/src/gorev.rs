@@ -79,11 +79,11 @@ const LAYOUT: Layout = match Layout::from_size_align(STACK, 16) {
 };
 
 extern "sysv64" fn entry() -> ! {
-    let t = *CUR.get();
-    if let Some(body) = unsafe { (*t).body.take() } {
+    if let Some(body) = unsafe { (**CUR.get()).body.take() } {
         body();
     }
-    unsafe { (*t).done = true };
+    // Yeniden okunur: görev uyurken kaydı bellekte taşınmış olabilir.
+    unsafe { (**CUR.get()).done = true };
     loop {
         sleep_until(u64::MAX);
     }

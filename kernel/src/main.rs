@@ -171,7 +171,7 @@ const ALONE: [(&str, &str); 12] = [
     ("notlar", "Not;"),
     ("rapor", "#include \"/Lib/Rapor.HC\"\nRapor;"),
 ];
-const WITH_ARG: [(&str, &str); 12] = [
+const WITH_ARG: [(&str, &str); 13] = [
     ("cd", "Cd"),
     ("ls", "Ls"),
     ("pwd", "Pwd"),
@@ -182,6 +182,7 @@ const WITH_ARG: [(&str, &str); 12] = [
     ("pvim", "Pvim"),
     ("web", "Web"),
     ("wav", "Wav"),
+    ("paylas", "Paylas"),
     ("pkg", "Pkg"),
     ("arkheos", "Arkheos"),
 ];

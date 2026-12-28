@@ -152,6 +152,9 @@ U0 _Ac(U8 *kalip, U8 *arg, U8 *ad)
 // İnternet tarayıcısı; adres verilmezse başlangıç sayfası açılır.
 U0 Web(U8 *url = "") { _Ac("U8 *TrIlkUrl = \"%s\";\n#include \"/Demo/Tarayici.HC\"\nWinClose;", url, "Tarayıcı"); }
 
+// Dosyayı ya da klasörü aynı ağdaki telefona açar; adsız çağrı yalnız dosya almak içindir.
+U0 Paylas(U8 *yol = "") { _Ac("U8 *PaYol = \"%s\";\n#include \"/Paylas.HC\"\nWinClose;", yol, "Paylaşım"); }
+
 // vim benzeri editör.
 U0 Pvim(U8 *file = "") { _Ac("#include \"/Pvim.HC\"\nPvBaslat(\"%s\", 1);\nWinClose;", file, "pvim"); }
 
@@ -327,6 +330,7 @@ U0 HelpText()
   "  not          not defteri (Ctrl+Alt+N)      ressam   resim çiz\n";
   "  arkheos [betik]  Türkçe betik dili      Ad.motorice   betiği çalıştır\n";
   "  wav dosya    WAV çal            wav    sustur\n";
+  "  paylas dosya telefona gönder, telefondan al (aynı ağda)\n";
   "  gorev  yapılacaklar   yedek  /Home yedeği    giris  beş dakikalık rehber\n";
   "  help  ayarlar  wifi  rapor (donanım raporu)  clear  exit  shutdown\n\n";
   "$FG,18$HolyP$FG$  yazdığın öteki her satır derlenip çalışır\n";
