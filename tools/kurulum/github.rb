@@ -9,7 +9,7 @@ require "net/http"
 require "tmpdir"
 
 module Kurulum
-  ARAC_SURUMU = "1.0.0"
+  ARAC_SURUMU = "1.0.1"
   YAYIN_ADRESI = "https://api.github.com/repos/Padrosum/KatharsisOS/releases?per_page=100"
 
   # Yalnız HTTPS; yönlendirmeyi izler. Gelen parçaları bloka verir.
