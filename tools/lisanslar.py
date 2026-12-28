@@ -42,6 +42,7 @@ for p in sorted((paket[i] for i in gerek), key=lambda p: (p["name"], p["version"
         metinler.setdefault(f.read_text(errors="replace").strip(), []).append(f"{ad}: {f.name}")
 
 cizgi = "=" * 78
+TANZIL = "\n".join(s for s in (ROOT / "crates/kuran/veri/arapca.txt").read_text().splitlines() if s.startswith("#"))
 print(f"""KatharsisOS, GPL-3.0-or-later lisanslıdır. Kaynağı: https://github.com/Padrosum/KatharsisOS
 Yazı tipi TempleOS'un FontStd.HC dosyasındandır, kamu malıdır.
 Bu dosya, sisteme derlenen dış yazılımların lisans metinleridir. Bütün kitaplıkların kaynağı
@@ -55,7 +56,19 @@ crates/mt76 (Linux mt76 ve LeandrOS'tan uyarlandı)
 {cizgi}
 EFI/mediatek içindeki Wi-Fi firmware'i (yalnız USB imajında; KatharsisOS'un parçası değildir)
 {cizgi}
-{(ROOT / 'tools/kurulum/LICENCE.mediatek').read_text().strip()}""")
+{(ROOT / 'tools/kurulum/LICENCE.mediatek').read_text().strip()}
+
+{cizgi}
+Amiri ve Amiri Quran yazı tipleri (Amiri, Latin harflerine küçültülmüştür)
+{cizgi}
+{(ROOT / 'crates/dizgi/font/OFL.txt').read_text().strip()}
+
+{cizgi}
+Kur'an metni (Tanzil Project, CC BY 3.0) ve meal
+{cizgi}
+{TANZIL}
+
+{(ROOT / 'crates/kuran/veri/KAYNAK.md').read_text().strip()}""")
 for metin, kimler in metinler.items():
     print(f"\n{cizgi}\n" + "\n".join(kimler) + f"\n{cizgi}\n{metin}")
 if dosyasiz:

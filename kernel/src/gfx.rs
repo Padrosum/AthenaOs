@@ -48,12 +48,36 @@ const PALETTE: [u32; 16] = [
 pub const TEXT: u8 = 16;
 pub const GROUND: u8 = 17;
 pub const HEAD: u8 = 18;
-// 19: vurgu; yalnız belgeler ve programlar kullanır.
+/// Vurgu; yalnız belgeler ve programlar kullanır.
+const ACCENT: u8 = 19;
 pub const LINK: u8 = 20;
 pub const BAR_TEXT: u8 = 21;
 pub const BAR: u8 = 22;
 /// Kullanılabilen renk sayısı.
 pub const COLORS: u8 = 23;
+
+/// Yumuşak kenarlı yazının ara tonları: her çift 16 basamakta zeminden yazı rengine gider.
+const TON_AT: usize = 0x20;
+const TONLAR: [(u8, u8); 5] = [(TEXT, GROUND), (HEAD, GROUND), (ACCENT, GROUND), (LINK, GROUND), (BAR_TEXT, BAR)];
+
+/// `c` renginin zeminiyle karışımı; `pay` 0 zemin, 15 rengin kendisi. Zemini belli olmayan renk
+/// karışmaz: payı yarıyı geçiyorsa kendisi, geçmiyorsa saydamdır.
+pub fn ton(c: u8, pay: u8) -> u8 {
+    // Tonun tonu: soluk renkle yazılan yazının kenarı da yumuşak olur.
+    if let Some(i) = (c as usize).checked_sub(TON_AT).filter(|i| *i < TONLAR.len() * 16) {
+        return (TON_AT + i / 16 * 16 + (i % 16 * pay.min(15) as usize + 7) / 15) as u8;
+    }
+    match TONLAR.iter().position(|t| t.0 == c) {
+        Some(i) => (TON_AT + i * 16) as u8 + pay.min(15),
+        None if pay > 7 => c,
+        None => TRANSPARENT,
+    }
+}
+
+/// Programların verebildiği renk: temel renkler ve tonlar.
+pub fn gecerli(c: u8) -> bool {
+    c < COLORS || (TON_AT..TON_AT + TONLAR.len() * 16).contains(&(c as usize))
+}
 
 /// Sırasıyla `TEXT`..`BAR`: bordo, gece, TempleOS.
 pub const THEMES: [[u32; 7]; 3] = [
@@ -71,8 +95,8 @@ pub fn theme() -> usize {
 pub fn set_theme(n: usize) {
     THEME.store(n, Relaxed);
     let g = get();
-    for (to, c) in g.pal[TEXT as usize..].iter_mut().zip(THEMES[n]) {
-        *to = g.fb.color(c);
+    for i in TEXT as usize..TON_AT + TONLAR.len() * 16 {
+        g.pal[i] = g.fb.color(rgb(i as u8));
     }
     g.prev_cells.fill(None);
     g.shown.fill(TRANSPARENT);
@@ -130,6 +154,11 @@ impl Mode {
 /// Ekran dizinindeki rengin 0xRRGGBB karşılığı, açık temaya göre.
 pub fn rgb(i: u8) -> u32 {
     let i = i as usize;
+    if let Some((c, z)) = i.checked_sub(TON_AT).and_then(|t| TONLAR.get(t / 16)) {
+        let (c, z, pay) = (rgb(*c), rgb(*z), (i % 16) as u32);
+        let kanal = |k: u32| ((c >> k & 0xFF) * pay + (z >> k & 0xFF) * (15 - pay) + 7) / 15 << k;
+        return kanal(16) | kanal(8) | kanal(0);
+    }
     let own = i.checked_sub(POINTER_AT).and_then(|i| POINTER_PAL.get(i));
     let own = own.or(i.checked_sub(TEXT as usize).and_then(|i| THEMES[theme()].get(i)));
     *own.unwrap_or(&PALETTE[i & 15])

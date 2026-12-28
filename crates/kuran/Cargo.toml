@@ -1,0 +1,15 @@
+[package]
+name = "kuran"
+description = "Kur'an metni, Elmalılı Hamdi Yazır meali, yer bulma ve arama"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
+
+[build-dependencies]
+miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
+
+[dev-dependencies]
+sha2 = { version = "=0.11.3", default-features = false }

@@ -90,6 +90,9 @@ $HL,1$  U8 *kul = KulAd, *resim = KulResim;
   if (*kul) "Merhaba %s\n", kul;
   if (resim) GrSprite(280, 200, 64, 64, resim, 0);$HL,0$
 
+$FG,18$Kur'an okuma$FG$
+$FG,19$kuran$FG$ Arapça metni ve Elmalılı mealini açar, $FG,19$kuran 2:255$FG$ ayete gider. Ayrıntısı: $LK,"Kur'an okuma",A="FI:/Doc/Kuran.DD"$
+
 $FG,18$Not defteri$FG$ $AN,"not"$
 Kabukta $FG,19$not$FG$ yaz ya da her yerden $FG,19$Ctrl+Alt+N$FG$'ye bas. Solda notların, sağda açık notun yazısı durur; istediğin kadar not ekle ($FG,19$Ctrl+N$FG$), en çok 300. Notun ilk satırı adıdır. Kaydetmek gerekmez: yazmayı bırakınca kaydedilir. İçi boşaltılan not silinir.
 Her not /Home/Notlar klasöründe düz yazı (.txt) dosyasıdır; Linux'ta da açılır, oraya koyduğun .txt dosyaları da listede görünür. Bir not en çok 32000 bayttır. Programdan $FG,19$Not;$FG$ ya da $FG,19$NotOpen;$FG$ açar.

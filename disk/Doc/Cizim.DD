@@ -21,6 +21,11 @@ $FG,19$GrPrint(x, y, yazı, renk)$FG$ yazı çizer. Biçim almaz; sayı için $F
 $HL,1$  U8 *s = StrPrint("Puan %d", 10);
   GrPrint(8, 24, s, 1);
   Free(s);$HL,0$
+$FG,19$GrText(x, y, en, boy, yazı, renk, orta)$FG$ yumuşak kenarlı yazar. $AN,"yumuşak"$ Harf boyu 8-96 noktadır; yazı $FG,19$en$FG$ noktaya sığacak yerden alt satıra geçer. $FG,19$orta$FG$ 1 ise ortalar. Verdiği değer yazının yüksekliğidir; renk -1 ise çizmeden ölçer. Arapça sağdan sola dizilir; tek yazıda iki dil karışmaz. Kenarları tema renklerinde (16, 18-21) yumuşaktır, ötekilerde keskindir.
+$HL,1$  I64 h = GrText(20, 60, 300, 24, "Merhaba dünya", 18, 0);
+  GrText(20, 60 + h, 300, 16, "Bu yazı kendisi alt satıra geçer.", 16, 0);$HL,0$
+$FG,19$GrMix(renk, pay)$FG$ tema renginin zeminle karışımını verir: 0 zemin, 15 rengin kendisi.
+$HL,1$  GrRect(20, 150, 200, 30, GrMix(16, 2));$HL,0$
 $FG,19$GrPeek(x, y)$FG$ noktanın rengini verir; çizim yoksa ya da ekran dışıysa -1.
 $HL,1$  GrPlot(10, 30, 5);
   "%d %d\n", GrPeek(10, 30), GrPeek(-1, 0);$HL,0$

@@ -1684,6 +1684,70 @@ def paylasim(r):
         vm.shot("y3-yalniz-alma")
 
 
+def kuran(r):
+    """Kur'an okuma: sure listesi, ayete gitme, mealde arama, kaldığın yer, görünüm, yumuşak yazı."""
+    with tempfile.TemporaryDirectory(prefix="rt-kuran-") as d:
+        img = pathlib.Path(d) / "home.img"
+        part = yeni_disk(img, "64")
+        kayit = lambda: linux("mcopy", "-i", part, "::Kuran.txt", "-").stdout.split()
+        with makine(r, "kuran1", img) as vm:
+            vm.case("yer bulma", '"[%d %d %d %d %d]\\n", QuranPlace("2:255"), QuranPlace("yasin"), QuranPlace("Ali Imran 7"), QuranPlace("2:287"), QuranPlace("yok");', "[2255 36001 3007 0 0]", t=20)
+            vm.case("arama sırayla gider", 'I64 k1 = QuranFind("SABR", 0); "[%d %d %d %d]\\n", k1 > 0, QuranFind("SABR", k1) > k1, QuranFind("ne gaflet basar", 0), QuranFind("", 0);', "[1 1 2255 0]")
+            vm.case("yanlış yer boş", 'U8 *k2 = QuranStr(2, 115, 1); "[%d %d %d]\\n", StrLen(k2), QuranGet(1, 0), QuranGet(1, 114);', "[0 0 6]")
+            vm.case("GrText ölçer ve çizer", 'I64 k3 = GrText(0, 0, 300, 20, "bir iki", -1, 0); "[%d %d %d]\\n", k3 == GrText(0, 0, 300, 20, "bir iki", 16, 0), GrText(0, 0, 30, 20, "bir iki", -1, 0) > k3, GrMix(16, 15) != GrMix(16, 0); GrCls;', "[1 1 1]")
+            vm.type("kuran\n")
+            time.sleep(2)
+            vm.shot("k1-liste")
+            tus(vm, "ret")
+            time.sleep(1)
+            vm.shot("k2-fatiha")
+            tus(vm, "esc")
+            vm.type("bakara 255")
+            time.sleep(0.8)
+            vm.shot("k3-git")
+            tus(vm, "ret")
+            time.sleep(1)
+            vm.shot("k4-ayet")
+            tus(vm, "pgdn")
+            time.sleep(1)
+            vm.shot("k5-kaydi")
+            tus(vm, "m")
+            time.sleep(1)
+            vm.shot("k6-arapca")
+            tus(vm, "m", "m", "esc")
+            vm.type("sabr")
+            time.sleep(1.2)
+            vm.shot("k7-arama")
+            tus(vm, "down", "down", "ret")
+            time.sleep(1)
+            vm.shot("k8-sonuc")
+            tus(vm, "esc", "esc")
+            time.sleep(0.5)
+            vm.case("pencere kapandı", 'Type("/Home/Kuran.txt"); TaskRep;', "Uçbirim", no=["Kuran.HC", "error"])
+            kapat(vm)
+        son = kayit()
+        r.denetle("kaldığın yer saklandı", len(son) == 4 and son[2:] == ["30", "0"] and son[0] != "2", str(son))
+        with makine(r, "kuran2", img) as vm:
+            vm.type("kuran\n")
+            time.sleep(2)
+            vm.shot("k9-kaldigin-yer")
+            tus(vm, "ret", "end")
+            time.sleep(1)
+            vm.shot("k10-sure-sonu")
+            tus(vm, "esc", "esc")
+            vm.type("kuran nas\n")
+            time.sleep(1.5)
+            vm.shot("k11-nas")
+            tus(vm, "pgdn")
+            time.sleep(1)
+            vm.shot("k12-nas-son")
+            tus(vm, "esc", "esc")
+            time.sleep(0.5)
+            vm.case("ikinci kez de kapandı", "TaskRep;", "Uçbirim", no=["Kuran.HC", "error"])
+            kapat(vm)
+        r.denetle("yeni yer saklandı", kayit()[0] == "114", str(kayit()))
+
+
 def notlar(r):
     """Not defteri: kısayol, birden çok not, kendiliğinden kayıt, silme, yeniden açılış, büyük ve bozuk dosya."""
     with tempfile.TemporaryDirectory(prefix="rt-not-") as d:
@@ -3777,7 +3841,7 @@ def ag_kart(r, d, net):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu, saat, donanim_raporu, kullanici, pil, notlar, paylasim)
+    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu, saat, donanim_raporu, kullanici, pil, notlar, paylasim, kuran)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -3797,7 +3861,7 @@ jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik",
 jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("cozunurluk", cozunurluk), ("tekerlek", tekerlek), ("bellek", bellek)]
-jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu), ("saat", saat), ("rapor", donanim_raporu), ("kullanici", kullanici), ("pil", pil), ("not", notlar), ("paylas", paylasim)]
+jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu), ("saat", saat), ("rapor", donanim_raporu), ("kullanici", kullanici), ("pil", pil), ("not", notlar), ("paylas", paylasim), ("kuran", kuran)]
 jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("wifi", wifi), ("kurulum", kurulum), ("pvim", pvim), ("pkg", pkg), ("arkheos", arkheos), ("arkheos2", arkheos2), ("arkheos3", arkheos3)]
 if os.environ.get("SURUM"):
     jobs += [("surum", surum)]

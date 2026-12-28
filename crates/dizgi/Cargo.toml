@@ -1,0 +1,10 @@
+[package]
+name = "dizgi"
+description = "Yumuşak kenarlı yazı: Arap ve Latin harflerini şekillendirir, satırlara böler, noktalara çevirir"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rustybuzz = { version = "=0.20.1", default-features = false }
+ab_glyph_rasterizer = { version = "=0.1.10", default-features = false, features = ["libm"] }

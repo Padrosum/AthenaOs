@@ -117,6 +117,10 @@ Adı KatharsisOS olan ilk sürüm.
   - `paylas dosya`: telefon karekodu okutur, tarayıcıdan indirir ya da dosya gönderir.
   - **Bitti:** ThinkPad E16'da Wi-Fi üzerinden bir telefonla iki yönde de dosya aktarılıyor.
 
+### Sürüm bekleyen
+- **Kur'an okuma** (QEMU'da sınandı): `kuran`, Arapça metin ve Elmalılı'nın özgün meali, arama, kaldığın yer.
+  - Yumuşak kenarlı yazı (`GrText`) bütün programlara açık.
+
 ## Sıradakiler
 
 ### 1.2

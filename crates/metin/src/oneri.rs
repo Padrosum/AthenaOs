@@ -23,10 +23,10 @@ fn uzaklik(a: &str, b: &str) -> usize {
     son[b.len()]
 }
 
-/// `ad`a en yakın aday. Kısa adlarda yalnız harf boyu, 3-4 harfte bir, uzunlarda iki yanlış bağışlanır.
+/// `ad`a en yakın aday. Kısa adlarda yalnız harf boyu, 3-5 harfte bir, uzunlarda iki yanlış bağışlanır.
 pub fn yakin<'a>(ad: &str, adaylar: impl Iterator<Item = &'a str>) -> Option<&'a str> {
     let n = ad.chars().count();
-    let sinir = if n < 3 { 0 } else if n < 5 { 1 } else { 2 };
+    let sinir = if n < 3 { 0 } else if n < 6 { 1 } else { 2 };
     let bas = |s: &str| s.chars().next().map(|c| c.to_ascii_lowercase());
     adaylar
         .filter(|a| *a != ad && a.chars().count().abs_diff(n) <= sinir)
@@ -139,6 +139,7 @@ mod tests {
         assert_eq!(y("Shutdown"), Some("ShutDown"));
         assert_eq!(y("GrPolt"), Some("GrPlot"));
         assert_eq!(y("Tyep"), Some("Type"));
+        assert_eq!(yakin("kalan", ["kuran"].into_iter()), None);
         assert_eq!((y("x"), y("ab"), y("Merhaba"), y("")), (None, None, None, None));
         // Sıra sonucu değiştirmez.
         assert_eq!(yakin("Clr", ADLAR.into_iter().rev()), yakin("Clr", ADLAR.into_iter()));

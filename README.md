@@ -135,6 +135,7 @@ yanına al: Windows sonraki açılışta onu sorabilir.
 | `pvim not.txt` | vim benzeri editör |
 | `ayarlar` | Sistem Ayarları: adın ve profil resmin, tema, ekran, klavye, ses, Wi-Fi, saat |
 | `not` | Not defteri: birden çok not, kendisi kaydeder (`Ctrl+Alt+N`) |
+| `kuran`, `kuran 2:255` | Kur'an'ın Arapçası ve Elmalılı meali; arama yapar, kaldığın yeri hatırlar |
 | `paylas resim.png` | Aynı ağdaki telefon karekodu okutup dosyayı indirir, dosya da gönderir |
 | `ressam` | Fareyle resim çiz; profil resmi de bununla çizilir |
 | `web tr.wikipedia.org` | Tarayıcı |

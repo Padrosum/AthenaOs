@@ -25,6 +25,7 @@ mod hda;
 mod heap;
 mod ipucu;
 mod kbd;
+mod kuran;
 mod net;
 mod nvme;
 mod pci;
@@ -35,6 +36,7 @@ mod virtio;
 mod usbdisk;
 mod wav;
 mod xhci;
+mod yazi;
 
 use alloc::string::String;
 use core::arch::asm;
@@ -171,7 +173,7 @@ const ALONE: [(&str, &str); 12] = [
     ("notlar", "Not;"),
     ("rapor", "#include \"/Lib/Rapor.HC\"\nRapor;"),
 ];
-const WITH_ARG: [(&str, &str); 13] = [
+const WITH_ARG: [(&str, &str); 14] = [
     ("cd", "Cd"),
     ("ls", "Ls"),
     ("pwd", "Pwd"),
@@ -183,6 +185,7 @@ const WITH_ARG: [(&str, &str); 13] = [
     ("web", "Web"),
     ("wav", "Wav"),
     ("paylas", "Paylas"),
+    ("kuran", "Quran"),
     ("pkg", "Pkg"),
     ("arkheos", "Arkheos"),
 ];

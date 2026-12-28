@@ -1,7 +1,7 @@
 //! HolyC'den çağrılabilen çekirdek işlevleri.
 use crate::gfx::{self, TRANSPARENT};
 use crate::pencere::{self, cur};
-use crate::{arch, ayar, con, disk, donanim, gorev, goruntu, heap, kbd, net, pil, ses, wav, xhci};
+use crate::{arch, ayar, con, disk, donanim, gorev, goruntu, heap, kbd, kuran, net, pil, ses, wav, xhci, yazi};
 use alloc::format;
 use alloc::string::String;
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -19,7 +19,7 @@ fn int(a: &[Value], i: usize) -> i64 {
 }
 /// Renk 0-15 ya da tema rengi 16-22; dışındaki her değer (ör. TRANSPARENT) katmanı siler.
 fn color(a: &[Value], i: usize) -> u8 {
-    u8::try_from(int(a, i)).ok().filter(|c| *c < gfx::COLORS).unwrap_or(TRANSPARENT)
+    u8::try_from(int(a, i)).ok().filter(|c| gfx::gecerli(*c)).unwrap_or(TRANSPARENT)
 }
 
 /// Yazı bekleyen yerde sayı ya da `NULL` boş sayılır.
@@ -105,6 +105,11 @@ host! {
         Ok(Nil)
     };
     "GrPeek", 2, |_, a| Ok(I64(cur().layer.peek(int(a, 0), int(a, 1))));
+    "GrText", 7, |vm: &mut Vm, a: &[Value]| {
+        let s = text(vm, a, 4);
+        Ok(I64(yazi::ciz(&mut cur().layer, [int(a, 0), int(a, 1), int(a, 2), int(a, 3)], &s, color(a, 5), int(a, 6) != 0) as i64))
+    };
+    "GrMix", 2, |_, a| Ok(I64(gfx::ton(color(a, 0), int(a, 1).clamp(0, 15) as u8) as i64));
     "GrFlip", 0, |_, _| { pencere::flip(); Ok(Nil) };
     // Ekranı /Home/ScreenShot içine kaydeder, dosyanın yolunu verir.
     "ScrShot", 0, |vm: &mut Vm, _: &[Value]| {
@@ -332,6 +337,10 @@ host! {
     "HttpErr", 1, |vm: &mut Vm, a: &[Value]| vm.intern_str(&istek(a)?.hata);
     "HttpClose", 1, |_, a| { istemci::kapat(int(a, 0)); Ok(Nil) };
     // Yerel ağda dosya paylaşımı; aynı anda bir tane. Sözleşme: Doc/Paylas.DD.
+    "QuranGet", 2, |_, a| Ok(I64(kuran::sayi(int(a, 0), int(a, 1))));
+    "QuranStr", 3, |vm: &mut Vm, a: &[Value]| vm.intern_str(kuran::yazi(int(a, 0), int(a, 1), int(a, 2)));
+    "QuranPlace", 1, |vm: &mut Vm, a: &[Value]| { let s = text(vm, a, 0); Ok(I64(kuran::yer(&s))) };
+    "QuranFind", 2, |vm: &mut Vm, a: &[Value]| { let s = text(vm, a, 0); Ok(I64(kuran::ara(&s, int(a, 1)))) };
     "ShareOpen", 1, |vm: &mut Vm, a: &[Value]| {
         let r = paylas::ac(cur().id, &text(vm, a, 0));
         vm.intern_str(&r.err().unwrap_or_default())

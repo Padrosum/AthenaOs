@@ -1,0 +1,37 @@
+$TX+CX,"Kur'an okuma"$
+
+Kabukta $FG,19$kuran$FG$ yaz: sureler açılır. Arapça metin ve Elmalılı Hamdi Yazır'ın meali birlikte görünür. İnternet gerekmez.
+  kuran                listeyi açar; kaldığın yer en üsttedir, Enter oradan sürdürür
+  kuran yasin          sureyi açar
+  kuran 2:255          ayeti açar; "kuran bakara 255" de olur
+  kuran sabır          sözü mealde arar
+
+$FG,18$Listede$FG$
+Oklar ve Enter ya da fare ile sure seçilir. Yazmaya başlayınca arama açılır: sure adı, 2:255 gibi bir yer ya da mealde geçen en az üç harflik bir söz. Büyük küçük harf ve şapka fark etmez. Meal 1935 Türkçesiyledir: "iman" kimi yerde "iyman", "kitap" kimi yerde "kitab" yazar.
+
+$FG,18$Okurken$FG$
+  Yukarı Aşağı, tekerlek   kaydırır
+  PgUp PgDn, boşluk        sayfa sayfa gider
+  Sol Sağ                  önceki, sonraki ayet
+  Home End                 surenin başı, son ayeti
+  + -                      harf boyu
+  M                        Arapça ve meal, yalnız Arapça, yalnız meal
+  Esc                      listeye döner
+Kaldığın yer, harf boyu ve görünüm /Home/Kuran.txt dosyasında durur.
+
+$FG,18$Programdan$FG$
+  Quran(yer)                 pencereyi açar
+  QuranGet(ne, sure)         0 sure sayısı, 1 ayet sayısı, 2 Medine'de mi indi
+  QuranStr(ne, sure, ayet)   0 sure adı, 1 Arapça adı, 2 ayet, 3 meal, 4 baştaki besmele
+  QuranPlace(yazı)           "2:255" ya da "yasin 5"i sure * 1000 + ayet yapar; yoksa 0
+  QuranFind(söz, yer)        mealde sözün geçtiği sonraki ayet; baştan aramak için yer 0
+$HL,1$  U8 *a = QuranStr(3, 112, 1);
+  "%s\n", a;
+  Free(a);$HL,0$
+Yazıyı pencereye $LK,"GrText",A="FI:/Doc/Cizim.DD,yumuşak"$ çizer. Pencerenin kodu: $LK,"/Kuran.HC",A="FA:/Kuran.HC"$
+
+$FG,18$Metinler nereden$FG$
+Arapça metin: Tanzil Quran Text (Uthmani, Version 1.1), Copyright (C) 2007-2026 Tanzil Project, Creative Commons Attribution 3.0. Metin değiştirilmeden kopyalanabilir, değiştirilemez. Kaynağı ve güncellemeleri: tanzil.net
+Meal: Elmalılı Muhammed Hamdi Yazır (1878-1942), Hak Dini Kur'an Dili, özgün diliyle; Vikikaynak'tan, kaymış ayetler ikinci bir kaynakla düzeltilerek. Elmalılı kimi yerde iki ayeti tek cümleyle çevirmiştir; orada metin ilk ayettedir ve (100-101) ile başlar.
+Yazı tipleri: Amiri Quran ve Amiri, SIL Open Font License 1.1.
+Bir harf yanlışı görürsen basılı bir mushafa ya da meale bak; meal metni baştan sona elle okunmuş değildir.
