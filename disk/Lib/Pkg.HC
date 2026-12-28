@@ -101,7 +101,7 @@ U8 *PkListe()
   U8 *s = PkIndir("liste.txt", PK_LISTE_BOY);
   if (!s) return NULL;
   if (StrCmp(PkAlan(s, 0, 0), "HolyPKG") || StrCmp(PkAlan(s, 0, 1), "1")) {
-    "Paket listesi tanınmadı; AthenaOs'un yeni sürümü gerekebilir.\n";
+    "Paket listesi tanınmadı; KatharsisOS'un yeni sürümü gerekebilir.\n";
     return NULL;
   }
   return s;

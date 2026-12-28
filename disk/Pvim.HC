@@ -1,4 +1,4 @@
-// pvim - AthenaOs için vim benzeri metin editörü.
+// pvim - KatharsisOS için vim benzeri metin editörü.
 // Başlatma: kabukta  pvim dosya.txt  ya da  Pvim("dosya.txt");
 // Yardım: editör içinde  :help  (disk/Doc/Pvim.DD)
 

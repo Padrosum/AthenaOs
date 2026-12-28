@@ -1,7 +1,7 @@
 //! Kalıcı disk: FAT32 birimini bulur ve bağlar; `/Home` ve sistemdeki her değişiklik oradadır
 //! (bkz. `hstd::kalici`).
 //!
-//! Yalnız etiketi tam olarak `ATHENAOS` (ya da eski `RUSTTEMPLE`) olan birime yazılır; ötekiler yalnız okunur, çünkü
+//! Yalnız etiketi tam olarak `ATHENAOS` (ya da `KATHARSISOS`, `RUSTTEMPLE`) olan birime yazılır; ötekiler yalnız okunur, çünkü
 //! kullanıcının gerçek diskleri takılı olabilir. USB bellekten açılınca dahili disklerin
 //! denetleyicileri kurulmaz bile.
 //!
@@ -25,8 +25,8 @@ use uefi::proto::device_path::media::{HardDrive, PartitionSignature};
 use uefi::proto::device_path::DevicePath;
 use uefi::proto::loaded_image::LoadedImage;
 
-/// İkincisi projenin eski adı; o adla kurulan diskler de açılır.
-const LABELS: [&str; 2] = ["ATHENAOS", "RUSTTEMPLE"];
+/// Diskler eski adla kurulur: yayındaki sürümler yalnız onu tanır. Yeni ad da açılır ki ileride ona geçilebilsin.
+const LABELS: [&str; 3] = ["ATHENAOS", "KATHARSISOS", "RUSTTEMPLE"];
 
 /// Etiketi okurken aygıtı ödünç almak için. Yazmaz: tanınmayan birim güvende kalsın.
 struct ReadOnly<'a>(&'a mut Box<dyn BlockDev>);
@@ -97,7 +97,7 @@ fn ours(dev: &mut Box<dyn BlockDev>) -> Option<(bolum::Region, Option<Header>)> 
         let mut part = Part { dev: ReadOnly(dev), start: r.start, len: r.len };
         // Başkasının şifreli diski (ör. Linux'unki) etiketinden ayrılır, parolası sorulmaz.
         if let Some(h) = luks::probe(&mut part) {
-            return (h.label == LABELS[0]).then_some((r, Some(h)));
+            return (LABELS[..2].contains(&h.label.as_str())).then_some((r, Some(h)));
         }
         let mine = match Fat::mount(part) {
             Ok(f) => LABELS.contains(&f.label()),
@@ -155,7 +155,7 @@ const PASS_MAX: usize = 512;
 
 /// Şifreli bölümü parolayla açar. Vazgeçilirse aygıtı geri verir.
 fn unlock(mut part: Part<Box<dyn BlockDev>>, head: &Header) -> core::result::Result<Box<dyn BlockDev>, Box<dyn BlockDev>> {
-    con::print("$FG,18$AthenaOs$FG$\n\nBu bellek şifreli. Parolanı yaz, Enter'a bas.\n");
+    con::print("$FG,18$KatharsisOS$FG$\n\nBu bellek şifreli. Parolanı yaz, Enter'a bas.\n");
     con::print("Klavye Türkçe Q. $FG,19$Esc$FG$: açmadan devam et (dosyalar RAM'de kalır).\n\n");
     loop {
         let Some(mut pass) = ask() else { return Err(part.dev) };

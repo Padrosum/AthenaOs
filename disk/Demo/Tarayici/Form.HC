@@ -285,8 +285,8 @@ U0 TrBaslangicYukle(I64 gecmise)
 
   TrBuf html;
   TrBufAc(&html, 2048);
-  TrBufYazi(&html, "<html><head><title>AthenaOs Tarayıcı</title></head><body>");
-  TrBufYazi(&html, "<h1>AthenaOs Tarayıcı</h1>");
+  TrBufYazi(&html, "<html><head><title>KatharsisOS Tarayıcı</title></head><body>");
+  TrBufYazi(&html, "<h1>KatharsisOS Tarayıcı</h1>");
   TrBufYazi(&html, "<form action=\"https://html.duckduckgo.com/html/\" method=\"get\">");
   TrBufYazi(&html, "Ara: <input type=\"search\" name=\"q\" placeholder=\"DuckDuckGo\"> ");
   TrBufYazi(&html, "<input type=\"submit\" value=\"Ara\"></form><hr>");
@@ -332,7 +332,7 @@ U0 TrBaslangicYukle(I64 gecmise)
   TrBufKapat(&html);
   tr_kaydir = 0;
   TrYerlestir;
-  WinTitle("AthenaOs Tarayıcı");
+  WinTitle("KatharsisOS Tarayıcı");
   if (gecmise) {
     // Geçmişe ekle (önceki sayfanın kaydırma konumu TrAdreseGit'te kaydedildi)
     I64 k;

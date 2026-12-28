@@ -74,7 +74,7 @@ module Kurulum
       return "salt okunur (kilit düğmesine bakın)" if aygit.salt_okunur?
       return "2 TB'tan büyük" if aygit.boyut > EN_BUYUK_DISK
       return "çok küçük (#{Kurulum.boyut(aygit.boyut)}, en az #{Kurulum.boyut(en_az)})" if aygit.boyut < en_az
-      return "sektör boyu 512 değil; AthenaOs okuyamaz" unless aygit.veri["log-sec"].to_i == 512
+      return "sektör boyu 512 değil; KatharsisOS okuyamaz" unless aygit.veri["log-sec"].to_i == 512
 
       sistem = aygit.bagli_yerler.grep_v(KULLANICI_BAGLAMA)
       return "sistem kullanıyor (#{sistem.join(", ")})" unless sistem.empty?

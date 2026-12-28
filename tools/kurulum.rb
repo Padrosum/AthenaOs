@@ -1,18 +1,18 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
-# AthenaOs USB kurulum aracı. `ruby tools/kurulum.rb yardim` komutları gösterir.
+# KatharsisOS USB kurulum aracı. `ruby tools/kurulum.rb yardim` komutları gösterir.
 require "optparse"
 
 %w[komut aygit blok fat32 sifre firmware birim github isler qemu].each { |d| require_relative "kurulum/#{d}" }
 
 module Kurulum
   YARDIM = <<~METIN
-    AthenaOs USB kurulum aracı
+    KatharsisOS USB kurulum aracı
 
     Kullanım: ruby tools/kurulum.rb [komut] [seçenekler]
 
       (komutsuz)                    adım adım kurulum
-      kur [--aygit /dev/sdX]        belleği siler ve AthenaOs kurar
+      kur [--aygit /dev/sdX]        belleği siler ve KatharsisOS kurar
       liste                         takılı bellekler ve dokunulmayacak diskler
       guncelle [aygıt|imaj]         yalnız sistemi (EFI bölümü) yeniler; dosyalar kalır
       yedekle <aygıt|imaj> <klasör> /Home dosyalarını boş bir klasöre kopyalar

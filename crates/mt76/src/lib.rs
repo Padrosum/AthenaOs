@@ -3,7 +3,7 @@
 //!
 //! LeandrOS'tan alındı (https://github.com/forain/leandros, `drivers/src/mt76`, aadc1e7); orası da
 //! Linux'un mt76 sürücüsünden çevirmiş. Telif ve koşullar: `LICENSE.mt76`. Dosyalar olabildiğince
-//! özgün hâliyle durur ki yeni sürümü almak kolay olsun; AthenaOs'a özgü kısım `kernel/src/net/mt7921.rs`.
+//! özgün hâliyle durur ki yeni sürümü almak kolay olsun; KatharsisOS'a özgü kısım `kernel/src/net/mt7921.rs`.
 #![no_std]
 #![allow(dead_code, clippy::all)]
 extern crate alloc;

@@ -1,5 +1,5 @@
 # frozen_string_literal: true
-# GitHub'da yayımlanan sürümler: AthenaOs'un kendisi (v0.9.0) ve bu araç (arac-v1.0.0).
+# GitHub'da yayımlanan sürümler: KatharsisOS'un kendisi (v0.9.0) ve bu araç (arac-v1.0.0).
 #
 # İndirilen her dosya, GitHub'ın o dosya için bildirdiği SHA-256 ile karşılaştırılır.
 require "digest"
@@ -10,7 +10,7 @@ require "tmpdir"
 
 module Kurulum
   ARAC_SURUMU = "1.0.0"
-  YAYIN_ADRESI = "https://api.github.com/repos/Padrosum/AthenaOs/releases?per_page=100"
+  YAYIN_ADRESI = "https://api.github.com/repos/Padrosum/KatharsisOS/releases?per_page=100"
 
   # Yalnız HTTPS; yönlendirmeyi izler. Gelen parçaları bloka verir.
   def self.https_oku(adres, kalan = 5, &blok)
@@ -21,7 +21,7 @@ module Kurulum
 
     yeni = nil
     Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 30) do |http|
-      http.request_get(uri.request_uri, "User-Agent" => "AthenaOs-USB") do |cevap|
+      http.request_get(uri.request_uri, "User-Agent" => "KatharsisOS-USB") do |cevap|
         case cevap
         when Net::HTTPSuccess then cevap.read_body(&blok)
         when Net::HTTPRedirection then yeni = URI.join(adres, cevap["location"]).to_s
@@ -42,8 +42,8 @@ module Kurulum
       @oku = oku
     end
 
-    # En yeni AthenaOs ve en yeni araç; yayımlanmamışsa nil.
-    def sistem = en_yeni(/\Av(\d+(?:\.\d+)*)\z/, /\AAthenaOs-[\w.]+-usb\.img\.xz\z/)
+    # En yeni KatharsisOS ve en yeni araç; yayımlanmamışsa nil. 1.0.0 ve öncesi eski adla (AthenaOs) yayımlandı.
+    def sistem = en_yeni(/\Av(\d+(?:\.\d+)*)\z/, /\A(?:KatharsisOS|AthenaOs)-[\w.]+-usb\.img\.xz\z/)
     def arac = en_yeni(/\Aarac-v(\d+(?:\.\d+)*)\z/, /\A[\w.-]+\.AppImage\z/)
 
     def yeni_arac
@@ -103,7 +103,7 @@ module Kurulum
   end
 
   def self.onbellek
-    File.join(ENV["XDG_CACHE_HOME"] || File.join(Dir.home, ".cache"), "athenaos-usb")
+    File.join(ENV["XDG_CACHE_HOME"] || File.join(Dir.home, ".cache"), "katharsisos-usb")
   end
 
   # Yüzdeyi onar onar bildirir.
@@ -120,9 +120,9 @@ module Kurulum
   # Son sürümün USB imajını indirir, içindeki sistem dosyasını çıkarır ve yolunu döndürür.
   def self.sistem_indir(komut, ekran, yayinlar)
     ekran.adim("GitHub'da son sürüme bakılıyor")
-    yayin = yayinlar.sistem or raise Hata, "GitHub'da kurulabilecek bir AthenaOs sürümü yok."
-    paket = yayinlar.indir(yayin, onbellek, &ilerleme(ekran, "AthenaOs #{yayin.surum}"))
-    efi = File.join(onbellek, "AthenaOs-#{yayin.surum}.efi")
+    yayin = yayinlar.sistem or raise Hata, "GitHub'da kurulabilecek bir KatharsisOS sürümü yok."
+    paket = yayinlar.indir(yayin, onbellek, &ilerleme(ekran, "KatharsisOS #{yayin.surum}"))
+    efi = File.join(onbellek, "KatharsisOS-#{yayin.surum}.efi")
     Dir.mktmpdir("acik-", onbellek) do |dizin|
       img = File.join(dizin, "usb.img")
       FileUtils.cp(paket, "#{img}.xz")
@@ -131,12 +131,12 @@ module Kurulum
       esp = Kurulu.ac(komut, blok).esp
       veri = esp.oku(EFI_DOSYASI)
       blok.kapat
-      raise Hata, "AthenaOs #{yayin.surum} paketinde sistem dosyası yok." unless veri&.start_with?("MZ")
+      raise Hata, "KatharsisOS #{yayin.surum} paketinde sistem dosyası yok." unless veri&.start_with?("MZ")
 
       File.binwrite("#{img}.efi", veri)
       File.rename("#{img}.efi", efi)
     end
-    ekran.tamam("AthenaOs #{yayin.surum} indirildi, SHA-256 doğru")
+    ekran.tamam("KatharsisOS #{yayin.surum} indirildi, SHA-256 doğru")
     efi
   end
 

@@ -1,9 +1,9 @@
-/* Hallmark · v2.0.0 · genre: playful · theme: custom (AthenaOs) · job: try · shape: live program, then its screens · hero: editor beside running screen · nav: system bar · footer: index row · signature: HolyP compiled to WebAssembly, drawing in the hero */
+/* Hallmark · v2.0.0 · genre: playful · theme: custom (KatharsisOS) · job: try · shape: live program, then its screens · hero: editor beside running screen · nav: system bar · footer: index row · signature: HolyP compiled to WebAssembly, drawing in the hero */
 /* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V5 · weakest: R, dropped a second code sample and all icons */
 /* Hallmark · waive 47b · one frame, the textarea holds a real program that the compiler runs · the editor is the product being shown */
 @font-face {
-  font-family: "Athena Sistem";
-  src: url("../fonts/athena-sistem.woff2") format("woff2");
+  font-family: "Katharsis Sistem";
+  src: url("../fonts/katharsis-sistem.woff2") format("woff2");
   font-display: swap;
 }
 
@@ -23,7 +23,7 @@
   --color-edge: #b07a80;
   --color-screen: #050204;
   --color-overlay: rgb(38 6 15 / 0.88);
-  --font-display: "Athena Sistem", monospace;
+  --font-display: "Katharsis Sistem", monospace;
   --font-body: "Sofia Sans Variable", ui-sans-serif, sans-serif;
   --font-code: "Spline Sans Mono Variable", ui-monospace, monospace;
   --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 136px;

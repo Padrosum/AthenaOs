@@ -182,7 +182,7 @@ pub fn dene(asama: i64) -> Result<(), String> {
         return Err("WifiTest: başka bir deneme sürüyor".into());
     }
     let mut r = Rapor::Ekran(String::new());
-    r.yaz(&format!("WifiTest({asama}), AthenaOs {}", env!("CARGO_PKG_VERSION")));
+    r.yaz(&format!("WifiTest({asama}), KatharsisOS {}", env!("CARGO_PKG_VERSION")));
     let sonuc = kartla(&mut r, asama);
     r.yaz(&match &sonuc {
         Ok(()) => format!("SONUÇ: aşama {asama} TAMAM"),

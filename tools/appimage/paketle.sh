@@ -16,8 +16,8 @@ cp -r tools/pencere.rb tools/kurulum.rb tools/kurulum "$A/usr/arac/tools/"
 cp LICENSE "$A/usr/share/doc/"
 cp tools/appimage/ortam.sh "$A/usr/"
 install -m755 tools/appimage/AppRun "$A/AppRun"
-cp tools/appimage/athenaos-usb.desktop "$A/"
-cp site/public/favicon.svg "$A/athenaos-usb.svg"
+cp tools/appimage/katharsisos-usb.desktop "$A/"
+cp site/public/favicon.svg "$A/katharsisos-usb.svg"
 
 # --- Ruby ve gem'ler ---
 cp "$(readlink -f "$(command -v ruby)")" "$A/usr/bin/ruby"
@@ -77,5 +77,5 @@ indir runtime https://github.com/AppImage/type2-runtime/releases/download/202511
   2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 chmod +x "$is/appimagetool"
 ARCH=x86_64 "$is/appimagetool" --appimage-extract-and-run --no-appstream --runtime-file "$is/runtime" \
-  "$A" "$cikti/AthenaOs-USB-x86_64.AppImage"
-(cd "$cikti" && sha256sum AthenaOs-USB-x86_64.AppImage > SHA256SUMS && ls -lh && cat SHA256SUMS)
+  "$A" "$cikti/KatharsisOS-USB-x86_64.AppImage"
+(cd "$cikti" && sha256sum KatharsisOS-USB-x86_64.AppImage > SHA256SUMS && ls -lh && cat SHA256SUMS)

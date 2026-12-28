@@ -90,16 +90,16 @@ module Kurulum
 
     # Blok boyunca sudo'nun parola sorusunu dinler. Yuva yalnız kullanıcının açabildiği klasördedir.
     def parola_dinle
-      Dir.mktmpdir("athena-parola-", ENV["XDG_RUNTIME_DIR"]) do |dizin|
+      Dir.mktmpdir("katharsis-parola-", ENV["XDG_RUNTIME_DIR"]) do |dizin|
         sunucu = UNIXServer.new(File.join(dizin, "yuva"))
-        eski = ENV.to_h.slice("SUDO_ASKPASS", "ATHENA_PAROLA_YUVASI")
-        ENV.update("SUDO_ASKPASS" => ASKPASS, "ATHENA_PAROLA_YUVASI" => sunucu.path)
+        eski = ENV.to_h.slice("SUDO_ASKPASS", "KATHARSIS_PAROLA_YUVASI")
+        ENV.update("SUDO_ASKPASS" => ASKPASS, "KATHARSIS_PAROLA_YUVASI" => sunucu.path)
         dinleyici = Thread.new { loop { parolayi_ver(sunucu.accept) } }
         yield
       ensure
         dinleyici&.kill
         sunucu&.close
-        ENV.update("SUDO_ASKPASS" => nil, "ATHENA_PAROLA_YUVASI" => nil, **eski) if eski
+        ENV.update("SUDO_ASKPASS" => nil, "KATHARSIS_PAROLA_YUVASI" => nil, **eski) if eski
       end
     end
 

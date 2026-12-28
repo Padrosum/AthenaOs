@@ -36,7 +36,7 @@ fn islemci() -> String {
     String::from_utf8_lossy(&b).trim().into()
 }
 
-/// `SysInfo`: 0-2 üretici, ürün, sürüm; 3-4 anakart; 5-7 BIOS; 8 işlemci; 9 AthenaOs sürümü.
+/// `SysInfo`: 0-2 üretici, ürün, sürüm; 3-4 anakart; 5-7 BIOS; 8 işlemci; 9 KatharsisOS sürümü.
 pub fn bilgi(no: i64) -> String {
     let b = smbios();
     match no {

@@ -1,6 +1,6 @@
-# AthenaOs sitesi
+# KatharsisOS sitesi
 
-<https://padrosum.uk/AthenaOs/> (Türkçe) ve <https://padrosum.uk/AthenaOs/en/> (İngilizce).
+<https://padrosum.uk/KatharsisOS/> (Türkçe) ve <https://padrosum.uk/KatharsisOS/en/> (İngilizce).
 Astro, React, [Base UI](https://base-ui.com) ve [Radix UI](https://www.radix-ui.com) ile yazıldı.
 
 ```bash

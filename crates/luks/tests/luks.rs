@@ -11,7 +11,7 @@ fn cryptsetup(args: &[&str], pass: &str) -> bool {
 }
 
 fn image(name: &str, pass: &str, kdf: &[&str]) -> Option<Vec<u8>> {
-    let p = std::env::temp_dir().join(format!("athena-luks-{}-{name}", std::process::id()));
+    let p = std::env::temp_dir().join(format!("katharsis-luks-{}-{name}", std::process::id()));
     std::fs::write(&p, []).unwrap();
     std::fs::File::options().write(true).open(&p).unwrap().set_len(20 << 20).unwrap();
     let path = p.to_str().unwrap();

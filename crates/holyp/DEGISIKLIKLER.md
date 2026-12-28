@@ -1,7 +1,7 @@
 # Yukarı akıştan farklar
 
 Kaynak: https://github.com/padrosum/holyp, v1.10.0 sonrası `main` (`2e55030`), GPL-3.0-or-later.
-AthenaOs (eski adı RustTemple) için 2026-12-25'te değiştirildi. Yamalar elle değil `tools/holyp_yama.py` ile uygulanır;
+KatharsisOS (eski adları AthenaOs ve RustTemple) için 2026-12-25'te değiştirildi. Yamalar elle değil `tools/holyp_yama.py` ile uygulanır;
 yeni holyp sürümünü almak için aynı betik yeniden çalıştırılır.
 
 - `std` yerine `hstd` crate'i (RAM disk, konsol, saat) kullanılıyor.

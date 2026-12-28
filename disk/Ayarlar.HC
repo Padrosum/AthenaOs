@@ -127,12 +127,12 @@ U0 AySistemCiz()
   s = StrPrint("Değişen sistem dosyası: %d", SysDiff);
   GrPrint(16, AY_SATIR_Y + 48, s, AY_YAZI);
   Free(s);
-  s = StrPrint("Sürüm     AthenaOs %s", SysInfo(9));
+  s = StrPrint("Sürüm     KatharsisOS %s", SysInfo(9));
   GrPrint(16, AY_SATIR_Y + 64, s, AY_YAZI);
   Free(s);
   GrPrint(16, AY_SATIR_Y + 80, SysInfo(2), AY_YAZI);
   GrPrint(16, AY_SATIR_Y + 104, "Donanım listesi: kabukta rapor", AY_YAZI);
-  GrPrint(16, AY_SATIR_Y + 128, "AthenaOs - Alihan (Padros)", AY_BASLIK);
+  GrPrint(16, AY_SATIR_Y + 128, "KatharsisOS - Alihan (Padros)", AY_BASLIK);
 }
 
 U0 AySecenekCiz()
@@ -540,7 +540,7 @@ U0 AyAnaCiz()
   else
     GrPrint(92, 46, "Adını yaz", AY_BASLIK);
   Free(s);
-  s = StrPrint("AthenaOs %s", SysInfo(9));
+  s = StrPrint("KatharsisOS %s", SysInfo(9));
   GrPrint(92, 64, s, AY_YAZI);
   Free(s);
   GrPrint(92, 80, SysInfo(2), AY_YAZI);

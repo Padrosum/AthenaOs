@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AthenaOs'ı kalıcı diskle açar: sistemdeki değişiklikler kapanınca silinmez.
+# KatharsisOS'u kalıcı diskle açar: sistemdeki değişiklikler kapanınca silinmez.
 # Disk imajı kalici/home.img'dir (FAT32, ATHENAOS); yoksa yaratılır, varsa olduğu gibi kullanılır.
 #
 #   tools/kalici.sh [virtio|sata|nvme|usb]   aç (varsayılan virtio); ek seçenekler QEMU'ya geçer
@@ -16,7 +16,7 @@ bolum=$img@@1048576 # disk.sh bölümü 1 MB'tan başlatır
 
 hazir() { # sistem açıkken imaja dışarıdan dokunmak dosyaları bozar
   [ -e "$img" ] || dur "disk henüz yok, önce bir kez aç: tools/kalici.sh"
-  qemu-io -f raw -c quit "$img" >/dev/null 2>&1 || dur "AthenaOs açık (ya da imaj okunamıyor); önce ShutDown; ile kapat"
+  qemu-io -f raw -c quit "$img" >/dev/null 2>&1 || dur "KatharsisOS açık (ya da imaj okunamıyor); önce ShutDown; ile kapat"
 }
 
 is=${1:-virtio}

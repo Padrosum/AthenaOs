@@ -73,39 +73,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "athenaos"
-version = "1.0.0"
-dependencies = [
- "acpi-tablo",
- "arkheos",
- "ayirici",
- "blok",
- "doldoc",
- "fat",
- "getrandom 0.4.4",
- "hda-kodek",
- "hid",
- "holyp",
- "hstd",
- "http",
- "luks",
- "metin",
- "miniz_oxide",
- "mt76",
- "redsea",
- "renk",
- "rtl8168",
- "sha2",
- "smbios",
- "smoltcp",
- "tls",
- "uefi",
- "usbbellek",
- "wav",
- "wifi80211",
-]
-
-[[package]]
 name = "autocfg"
 version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -646,6 +613,39 @@ name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+
+[[package]]
+name = "katharsisos"
+version = "1.0.0"
+dependencies = [
+ "acpi-tablo",
+ "arkheos",
+ "ayirici",
+ "blok",
+ "doldoc",
+ "fat",
+ "getrandom 0.4.4",
+ "hda-kodek",
+ "hid",
+ "holyp",
+ "hstd",
+ "http",
+ "luks",
+ "metin",
+ "miniz_oxide",
+ "mt76",
+ "redsea",
+ "renk",
+ "rtl8168",
+ "sha2",
+ "smbios",
+ "smoltcp",
+ "tls",
+ "uefi",
+ "usbbellek",
+ "wav",
+ "wifi80211",
+]
 
 [[package]]
 name = "libc"

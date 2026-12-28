@@ -19,8 +19,9 @@ module Kurulum
   OLAGAN_VERI = 4 * GIB
   EN_AZ_DISK = VERI_BASI + EN_AZ_VERI + ESP_BOYU + SON_PAY
 
+  # Diskteki adlar eski kaldı: yayındaki sürümler (1.0.0 ve öncesi) yalnız bunları tanır.
   ETIKET = "ATHENAOS"
-  ESKI_ETIKET = "RUSTTEMPLE" # projenin eski adı
+  ESKI_ETIKET = "RUSTTEMPLE" # projenin ilk adı
   ESP_ETIKET = "ATHENA_EFI"
   VERI_TURU = "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
   ESP_TURU = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
@@ -74,7 +75,7 @@ module Kurulum
     json && JSON.parse(json.dup.force_encoding("UTF-8").scrub)["partitiontable"]
   end
 
-  # /Home olacak FAT32 birimi: AthenaOs belleği, eski disk imajı (MBR) ya da tablosuz FAT32.
+  # /Home olacak FAT32 birimi: KatharsisOS belleği, eski disk imajı (MBR) ya da tablosuz FAT32.
   # Şifreliyse `parola` ile açılır.
   def self.veri_birimi(komut, blok, parola: nil, kok: false)
     tablo = bolum_tablosu(komut, blok.yol, kok: kok)
@@ -95,13 +96,13 @@ module Kurulum
     raise Hata, "#{blok.yol}: #{ETIKET} (ya da #{ESKI_ETIKET}) etiketli FAT32 bölümü yok."
   end
 
-  # Kurulu bir AthenaOs belleğinin (ya da imajının) iki bölümü.
+  # Kurulu bir KatharsisOS belleğinin (ya da imajının) iki bölümü.
   # `veri`, bölüm şifreliyse ve `parola` verilmediyse nil.
   Kurulu = Struct.new(:veri, :veri_blok, :veri_boyu, :esp_konumu, :esp_boyu, :esp, :sifreli) do
     def self.ac(komut, blok, parola: nil, kok: false)
       tablo = Kurulum.bolum_tablosu(komut, blok.yol, kok: kok)
       bolumler = tablo ? tablo.fetch("partitions", []) : []
-      yabanci = "#{blok.yol} bir AthenaOs belleği değil"
+      yabanci = "#{blok.yol} bir KatharsisOS belleği değil"
       unless tablo && tablo["label"] == "gpt" && bolumler.size == 2 && bolumler[1]["type"].casecmp?(ESP_TURU)
         raise Hata, "#{yabanci}: iki bölümlü GPT bekleniyordu."
       end
@@ -135,7 +136,7 @@ module Kurulum
     # Geçici klasörde iki bölümü kurar. /tmp çoğu sistemde RAM olduğundan /var/tmp.
     def hazirla
       ust = ENV["TMPDIR"] || (File.writable?("/var/tmp") ? "/var/tmp" : Dir.tmpdir)
-      Dir.mktmpdir("athena-kurulum-", ust) do |dizin|
+      Dir.mktmpdir("katharsis-kurulum-", ust) do |dizin|
         @veri = veriyi_hazirla(File.join(dizin, "veri.img"))
         @esp = esp_hazirla(File.join(dizin, "esp.img"))
         if @parola

@@ -1,11 +1,11 @@
-$TX+CX,"AthenaOs"$
+$TX+CX,"KatharsisOS"$
 $TX+CX,"TempleOs-Like İşletim Sistemi"$
 $TX+CX,"Alihan (Padros) yazdı"$
 
 Açılınca karşında bir programlama ortamı bulursun. Yazdığın her satır $FG,19$HolyP$FG$ ile derlenir ve hemen çalışır. HolyP, Alihan'ın Rust ile yazdığı dildir; TempleOS'un dili HolyC'yi sürdürür.
 
 $FG,18$İlk kez mi açıyorsun?$FG$
-$LK,"5 Dakikada AthenaOs'a Giriş",A="FI:/Doc/Giris.DD"$: temel komutlar, dosya türleri, düzenleme ve çalıştırma.
+$LK,"5 Dakikada KatharsisOS'a Giriş",A="FI:/Doc/Giris.DD"$: temel komutlar, dosya türleri, düzenleme ve çalıştırma.
 
 $FG,18$Hemen dene$FG$
 Kabukta şunu yaz ve Enter'a bas:

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=KatharsisOS USB
+Comment=KatharsisOS'u USB belleğe kurar ve günceller
+Exec=AppRun
+Icon=katharsisos-usb
+Categories=System;
+Terminal=false

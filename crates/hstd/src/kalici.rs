@@ -23,10 +23,11 @@ use core::cell::UnsafeCell;
 use fat::{Fat, same_name};
 
 pub const ROOT: &str = "/Home";
-/// Ayrılmış klasörün adı. İlki kullanıcınınsa (içinde [`LIST`] yoksa) ikincisi denenir.
+/// Ayrılmış klasörün adı. Sistemin eski adını taşır; değişirse kurulu disklerdeki değişiklikler tanınmaz.
+/// İlki kullanıcınınsa (içinde [`LIST`] yoksa) ikincisi denenir.
 const DIRS: [&str; 2] = ["Sistem", "AthenaOs-Sistem"];
 const LIST: &str = "/.athenaos";
-const LIST_HEAD: &str = "AthenaOs sistem klasörü; bu dosyayı silmeyin. Silinen sistem dosyaları:\n";
+const LIST_HEAD: &str = "KatharsisOS sistem klasörü; bu dosyayı silmeyin. Silinen sistem dosyaları:\n";
 
 /// Aygıt türünü gizler; tek uygulayanı [`Disk`].
 pub(crate) trait Store {

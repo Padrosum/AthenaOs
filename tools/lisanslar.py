@@ -16,7 +16,7 @@ def cargo(*a):
 meta = json.loads(cargo("metadata", "--format-version", "1", "--locked", "--filter-platform", HEDEF))
 paket = {p["id"]: p for p in meta["packages"]}
 bag = {n["id"]: n for n in meta["resolve"]["nodes"]}
-kok = next(i for i, p in paket.items() if p["name"] == "athenaos")
+kok = next(i for i, p in paket.items() if p["name"] == "katharsisos")
 gerek, sira = set(), [kok]
 while sira:
     i = sira.pop()
@@ -42,7 +42,7 @@ for p in sorted((paket[i] for i in gerek), key=lambda p: (p["name"], p["version"
         metinler.setdefault(f.read_text(errors="replace").strip(), []).append(f"{ad}: {f.name}")
 
 cizgi = "=" * 78
-print(f"""AthenaOs, GPL-3.0-or-later lisanslıdır. Kaynağı: https://github.com/Padrosum/AthenaOs
+print(f"""KatharsisOS, GPL-3.0-or-later lisanslıdır. Kaynağı: https://github.com/Padrosum/KatharsisOS
 Yazı tipi TempleOS'un FontStd.HC dosyasındandır, kamu malıdır.
 Bu dosya, sisteme derlenen dış yazılımların lisans metinleridir. Bütün kitaplıkların kaynağı
 https://crates.io adresinde, tam sürümleri depodaki Cargo.lock dosyasındadır.
@@ -53,7 +53,7 @@ crates/mt76 (Linux mt76 ve LeandrOS'tan uyarlandı)
 {(ROOT / 'crates/mt76/LICENSE.mt76').read_text().strip()}
 
 {cizgi}
-EFI/mediatek içindeki Wi-Fi firmware'i (yalnız USB imajında; AthenaOs'un parçası değildir)
+EFI/mediatek içindeki Wi-Fi firmware'i (yalnız USB imajında; KatharsisOS'un parçası değildir)
 {cizgi}
 {(ROOT / 'tools/kurulum/LICENCE.mediatek').read_text().strip()}""")
 for metin, kimler in metinler.items():

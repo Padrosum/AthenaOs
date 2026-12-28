@@ -1,4 +1,4 @@
-//! AthenaOs: UEFI'den açılan, ring 0'da HolyC çalıştıran pencereli sistem.
+//! KatharsisOS: UEFI'den açılan, ring 0'da HolyC çalıştıran pencereli sistem.
 #![no_main]
 #![no_std]
 
@@ -87,7 +87,7 @@ fn main() -> Status {
         // Ürün yazılımının yazı tipinde yalnız Latin-1 var; metin ona göre seçildi.
         uefi::system::with_stdout(|o| {
             let _ = o.output_string(cstr16!(
-                "\r\nAthenaOs: 640x480 veya daha büyük, uygun bir ekran yok (GOP).\r\n10 saniye sonra geri dönülüyor.\r\n"
+                "\r\nKatharsisOS: 640x480 veya daha büyük, uygun bir ekran yok (GOP).\r\n10 saniye sonra geri dönülüyor.\r\n"
             ));
         });
         boot::stall(10_000_000);

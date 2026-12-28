@@ -177,14 +177,14 @@ U0 Rapor()
 {
   Free(NetInfo);  // ağ kartı henüz aranmadıysa arar
   RpMetin = StrPrint("");
-  RpYaz(StrPrint("AthenaOs %s donanım raporu, %02d.%02d.%d\n\n", SysInfo(9), TimeGet(2), TimeGet(1), TimeGet(0)));
+  RpYaz(StrPrint("KatharsisOS %s donanım raporu, %02d.%02d.%d\n\n", SysInfo(9), TimeGet(2), TimeGet(1), TimeGet(0)));
   RpSatir("Bilgisayar", RpEkle(RpEkle(SysInfo(0), SysInfo(1)), SysInfo(2)));
   RpSatir("Anakart", RpEkle(SysInfo(3), SysInfo(4)));
   RpSatir("BIOS", RpEkle(RpEkle(SysInfo(5), SysInfo(6)), SysInfo(7)));
   RpSatir("İşlemci", SysInfo(8));
   U8 *takili = "";
   if (RamTotal) takili = StrPrint("%d MB takılı, ", RamTotal);
-  RpSatir("Bellek", StrPrint("%s%d MB AthenaOs'un", takili, MemTotal / 1048576));
+  RpSatir("Bellek", StrPrint("%s%d MB KatharsisOS'un", takili, MemTotal / 1048576));
   RpSatir("Ekran", StrPrint("%dx%d, çalışma alanı %s", ScrW, ScrH, ScrOptName(-1)));
   RpSatir("Dosyalar", HomeDsk ? "kalıcı diskte" : "yalnız bellekte");
   RpSatir("Ağ", NetUp ? "bağlı" : "bağlı değil");

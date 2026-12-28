@@ -1,4 +1,4 @@
-# AthenaOs: teknik ayrıntılar
+# KatharsisOS: teknik ayrıntılar
 
 Genel bakış ve kurulum [README](../README.md)'dedir.
 
@@ -31,7 +31,7 @@ tools/disk.sh                      # kalici/home.img, 256 MB; var olan dosyanın
 tools/disk.sh yedek.img 512        # dosya ve MB cinsinden boyut
 ```
 
-AthenaOs kapalıyken Linux aynı bölümü okuyup yazabilir. Bölüm 2048. sektörde, yani 1048576.
+KatharsisOS kapalıyken Linux aynı bölümü okuyup yazabilir. Bölüm 2048. sektörde, yani 1048576.
 baytta başlar:
 
 ```bash

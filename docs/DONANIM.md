@@ -1,7 +1,7 @@
 # Donanım
 
 Aşağıdaki sürücüler QEMU'da sınandı. Gerçek donanımda yalnız bir bilgisayarda, ThinkPad E16 Gen 1'de denendi.
-Başka bir bilgisayarda denersen sonucu [bildir](https://github.com/Padrosum/AthenaOs/issues).
+Başka bir bilgisayarda denersen sonucu [bildir](https://github.com/Padrosum/KatharsisOS/issues).
 
 | Parça | Durum |
 |---|---|

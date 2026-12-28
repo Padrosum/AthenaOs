@@ -107,5 +107,5 @@ module Kurulum
   end
 
   # Anahtar diske değil, bellekteki dosya sistemine iner.
-  def self.anahtar_dizini(&) = Dir.mktmpdir("athena-anahtar-", File.writable?("/dev/shm") ? "/dev/shm" : nil, &)
+  def self.anahtar_dizini(&) = Dir.mktmpdir("katharsis-anahtar-", File.writable?("/dev/shm") ? "/dev/shm" : nil, &)
 end

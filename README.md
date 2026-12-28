@@ -1,11 +1,11 @@
-# AthenaOs
+# KatharsisOS
 
 **TempleOs-Like İşletim Sistemi.** USB bellekten açılan, içinde programlama ortamı, internet, oyunlar ve
 Türkçe dersler olan küçük bir işletim sistemi. Alihan (Padros) Rust ile sıfırdan yazıyor.
 
 ![Kabuk ve Ayarlar yan yana](docs/ekran/kabuk.png)
 
-**Site:** [padrosum.uk/AthenaOs](https://padrosum.uk/AthenaOs/) · [English](https://padrosum.uk/AthenaOs/en/)
+**Site:** [padrosum.uk/KatharsisOS](https://padrosum.uk/KatharsisOS/) · [English](https://padrosum.uk/KatharsisOS/en/)
 
 Eski ev bilgisayarları gibi: açarsın ve hemen program yazmaya başlarsın. Kabuğa yazdığın her satır
 [HolyP](https://github.com/padrosum/holyp) ile derlenip o anda çalışır. HolyP, TempleOS'un dili HolyC'yi
@@ -38,7 +38,8 @@ ve bir bilgisayarın içini kurcalamak içindir.
 
 ## İndir
 
-Derlemene gerek yok: [son sürüm](https://github.com/Padrosum/AthenaOs/releases/latest).
+Derlemene gerek yok: [son sürüm](https://github.com/Padrosum/KatharsisOS/releases/latest).
+KatharsisOS'un eski adı AthenaOs'tu; 1.0.0 dosyaları ve USB belleğin etiketi hâlâ o adı taşır.
 
 | Dosya | Ne için |
 |---|---|
@@ -68,8 +69,8 @@ Bilgisayarına bir şey kurmadan, Linux'ta bir pencerede açmak için
 kaynaktan derlenir:
 
 ```bash
-git clone https://github.com/Padrosum/AthenaOs.git
-cd AthenaOs
+git clone https://github.com/Padrosum/KatharsisOS.git
+cd KatharsisOS
 rustup target add x86_64-unknown-uefi
 tools/kalici.sh
 ```
@@ -88,7 +89,7 @@ desteklenip desteklenmediğine [docs/DONANIM.md](docs/DONANIM.md) sayfasından b
 > **Seçtiğin bellekteki her şey silinir.** Araç yalnız USB ya da çıkarılabilir diskleri kabul eder;
 > bilgisayarın kendi diski listede "dokunulmayacak" diye görünür ve bunu aşan bir seçenek yoktur.
 
-**Pencereyle (derlemek gerekmez):** [Sürümler](https://github.com/Padrosum/AthenaOs/releases) sayfasındaki en yeni
+**Pencereyle (derlemek gerekmez):** [Sürümler](https://github.com/Padrosum/KatharsisOS/releases) sayfasındaki en yeni
 "USB aracı" başlığından `AthenaOs-USB-x86_64.AppImage` dosyasını indir, sonra:
 
 ```bash
@@ -96,7 +97,7 @@ chmod +x AthenaOs-USB-x86_64.AppImage
 ./AthenaOs-USB-x86_64.AppImage
 ```
 
-Kurar, günceller, yedekler, geri yükler ve denetler. Son AthenaOs sürümünü GitHub'dan kendisi indirir, kendi yeni
+Kurar, günceller, yedekler, geri yükler ve denetler. Son KatharsisOS sürümünü GitHub'dan kendisi indirir, kendi yeni
 sürümü çıkınca haber verir. 2024 ortası ya da sonrası bir Linux (Ubuntu 24.04, Fedora 40, Debian 13, Arch) ile sudo,
 mtools, dosfstools, util-linux ve şifreli kurulum için cryptsetup ister. Kaynak koddan açmak için:
 `gem install --user-install adwaita`, sonra `ruby tools/pencere.rb`.
@@ -109,7 +110,7 @@ ruby tools/kurulum.rb kur --sifreli    # kurar: belleği sorar, onay ister, paro
 ```
 
 Şifre istemiyorsan `--sifreli` yerine `--sifresiz` yaz. Aracı `sudo` ile başlatma, yönetici iznini gerektiğinde
-kendisi ister. QEMU'daki dosyalarını da taşımak için AthenaOs'u kapatıp `--veri kalici/home.img` ekle.
+kendisi ister. QEMU'daki dosyalarını da taşımak için KatharsisOS'u kapatıp `--veri kalici/home.img` ekle.
 
 **Açmak için:**
 
@@ -118,7 +119,7 @@ kendisi ister. QEMU'daki dosyalarını da taşımak için AthenaOs'u kapatıp `-
 3. Önyükleme menüsünü aç (ThinkPad'de F12) ve USB belleği seç.
 4. Şifreli kurduysan parolanı yaz.
 
-AthenaOs USB'den açıldığında bilgisayarın kendi disklerine hiç dokunmaz. Belleği çıkarıp yeniden başlatınca
+KatharsisOS USB'den açıldığında bilgisayarın kendi disklerine hiç dokunmaz. Belleği çıkarıp yeniden başlatınca
 eski sistemin olduğu gibi gelir. Windows'ta BitLocker açıksa, Secure Boot'u kapatmadan önce kurtarma anahtarını
 yanına al: Windows sonraki açılışta onu sorabilir.
 
@@ -152,7 +153,7 @@ MT7921 kartı desteklenir; kartın firmware'ini kurulum aracı Linux'undan belle
 
 ## Arkheos: küçük araçlar
 
-Arkheos, AthenaOs'un Türkçe betik dilidir; Bash gibi dosya, metin ve internet işleri için kullanılır:
+Arkheos, KatharsisOS'un Türkçe betik dilidir; Bash gibi dosya, metin ve internet işleri için kullanılır:
 
 ```ruby
 # Buyukler.motorice
@@ -168,7 +169,7 @@ son
 
 ## Paketler
 
-[HolyPKG](https://github.com/Padrosum/HolyPKG), AthenaOs'un paket deposudur. İnternete bağlıyken kabukta:
+[HolyPKG](https://github.com/Padrosum/HolyPKG), KatharsisOS'un paket deposudur. İnternete bağlıyken kabukta:
 
 ```
 pkg ara            paketleri listeler
@@ -197,7 +198,7 @@ bağlanabilir. Kendi programını eklemek için HolyPKG sayfasına bak.
 
 ## Güncelle ve yedekle
 
-Belleği Linux'a tak. [USB aracının](#usb-belleğe-kur) penceresinde **Güncelle** düğmesi son sürümü indirip yazar. Uçbirimde ise AthenaOs
+Belleği Linux'a tak. [USB aracının](#usb-belleğe-kur) penceresinde **Güncelle** düğmesi son sürümü indirip yazar. Uçbirimde ise KatharsisOS
 klasöründe çalıştır:
 
 ```bash
@@ -207,7 +208,7 @@ ruby tools/kurulum.rb guncelle --github            # derlemeden, GitHub'daki son
 ```
 
 `guncelle` sözcüğünü unutma: komutsuz çalıştırırsan yeni kurulum başlar. Paketler için buna gerek yok, onları
-AthenaOs'un içinde `pkg guncelle` yeniler.
+KatharsisOS'un içinde `pkg guncelle` yeniler.
 
 `/dev/sdX` yerine kendi belleğini yaz; adını `ruby tools/kurulum.rb liste` gösterir:
 
@@ -230,7 +231,7 @@ gerekebilir. Ayrıntı: [docs/DONANIM.md](docs/DONANIM.md).
 
 **Benim bilgisayarımda bir şey çalışmıyor, nasıl bildiririm?**
 Kabukta `rapor` yaz. Donanımın ve çalışan sürücülerin listesi `/Home/Rapor.txt` dosyasına kaydedilir; dosyayı
-[bildirimine](https://github.com/Padrosum/AthenaOs/issues) ekle. İçinde parola, Wi-Fi adı, MAC ve IP adresi, seri
+[bildirimine](https://github.com/Padrosum/KatharsisOS/issues) ekle. İçinde parola, Wi-Fi adı, MAC ve IP adresi, seri
 numarası yoktur.
 
 **Bir sistem dosyasını bozdum, ne yapayım?**
@@ -247,7 +248,7 @@ kitaplıklarının bir bölümü bağımsız denetimden geçmedi. Programlar da 
 Dosyalarını. Bölüm standart LUKS2'dir (AES-256-XTS, Argon2id), Linux da aynı parolayla açar:
 
 ```bash
-sudo cryptsetup open /dev/sdX1 athena && sudo mount /dev/mapper/athena /mnt
+sudo cryptsetup open /dev/sdX1 katharsis && sudo mount /dev/mapper/katharsis /mnt
 ```
 
 - Parolayı unutursan dosyalar geri gelmez, kurtarma yolu yoktur.
@@ -269,7 +270,7 @@ ruby tools/kurulum_test.rb             # kurulum aracı; gerçek aygıta dokunma
 - [docs/DONANIM.md](docs/DONANIM.md): desteklenen donanım
 - [ROADMAP.md](ROADMAP.md): bitenler ve sıradakiler
 
-Hata bulursan [bildir](https://github.com/Padrosum/AthenaOs/issues): ne yazdığını, ne olduğunu ve
+Hata bulursan [bildir](https://github.com/Padrosum/KatharsisOS/issues): ne yazdığını, ne olduğunu ve
 bilgisayarının modelini ekle.
 
 ## Lisans

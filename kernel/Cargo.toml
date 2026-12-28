@@ -1,12 +1,12 @@
 [package]
-name = "athenaos"
+name = "katharsisos"
 description = "TempleOS'tan esinlenen, HolyC kabuklu Rust çekirdeği"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "athenaos"
+name = "katharsisos"
 path = "src/main.rs"
 test = false
 bench = false

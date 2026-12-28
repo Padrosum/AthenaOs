@@ -2,8 +2,9 @@ export type Dil = "tr" | "en";
 
 /** Yayındaki sürüm. Yeni sürüm GitHub'a yüklenince burayı da değiştir. */
 export const SURUM = "1.0.0";
-export const DEPO = "https://github.com/Padrosum/AthenaOs";
+export const DEPO = "https://github.com/Padrosum/KatharsisOS";
 const indir = `${DEPO}/releases/download/v${SURUM}`;
+// 1.0.0 eski adla yayımlandı; sonraki sürümde dosyalar KatharsisOS- ile başlar.
 export const USB = `AthenaOs-${SURUM}-usb.img.xz`;
 export const ISO = `AthenaOs-${SURUM}.iso`;
 export const USB_URL = `${indir}/${USB}`;
@@ -32,7 +33,7 @@ for (r = 8; r < 232; r += 4) {
   GrFlip;
   Sleep(30);
 }
-GrPrint(288, 236, "AthenaOs", 15);`;
+GrPrint(276, 236, "KatharsisOS", 15);`;
 const fib = `I64 Fib(I64 n)
 {
   if (n < 2)
@@ -51,16 +52,16 @@ for (i = 1; i <= 10; i++)
 
 export const metin = {
   tr: {
-    baslik: "AthenaOs: USB bellekten açılan küçük işletim sistemi",
+    baslik: "KatharsisOS: USB bellekten açılan küçük işletim sistemi",
     aciklama:
-      "AthenaOs, Rust ile sıfırdan yazılmış, HolyP kabuklu, TempleOs-Like bir işletim sistemi. USB bellekten açılır; içinde editör, tarayıcı, oyunlar ve dersler var.",
+      "KatharsisOS, Rust ile sıfırdan yazılmış, HolyP kabuklu, TempleOs-Like bir işletim sistemi. USB bellekten açılır; içinde editör, tarayıcı, oyunlar ve dersler var.",
     atla: "İçeriğe geç",
     oteki: { ad: "English", dil: "en" as Dil },
     menu: { ekranlar: "İçinde ne var", paketler: "Paketler", donanim: "Donanım", indir: "İndir" },
     hero: {
       h1: ["Yazdığın satır", "hemen çalışır."],
-      alt: "AthenaOs, USB bellekten açılan, TempleOs-Like küçük bir işletim sistemi.",
-      indir: "AthenaOs'u indir",
+      alt: "KatharsisOS, USB bellekten açılan, TempleOs-Like küçük bir işletim sistemi.",
+      indir: "KatharsisOS'u indir",
       kod: "Kaynak kodu",
     },
     dene: {
@@ -75,7 +76,7 @@ export const metin = {
       coktu: "Program HolyP'yi düşürdü; oturum baştan başladı.",
       durdu: "Durduruldu.",
       sessiz: "Program bitti, çıktı yok.",
-      not: "Kodu değiştir, yeniden çalıştır. Sistemdeki HolyP derleyicisi burada tarayıcının içinde çalışıyor; dosya, ses ve klavye işlevleri yalnız AthenaOs'ta var.",
+      not: "Kodu değiştir, yeniden çalıştır. Sistemdeki HolyP derleyicisi burada tarayıcının içinde çalışıyor; dosya, ses ve klavye işlevleri yalnız KatharsisOS'ta var.",
       liste: [
         { ad: "Çizgi", kod: cizgi("Seken çizgi. Sayıları değiştirip yeniden dene.") },
         { ad: "Çember", kod: cember },
@@ -94,7 +95,7 @@ export const metin = {
         { ad: "İstila", resim: "istila", yazi: "Uzaylı gemilerini vur. Paket deposundan kurulur.", alt: "İstila oyunu: üç renk uzaylı sırası, altta siperler ve gemi" },
         { ad: "Tarayıcı", resim: "tarayici", yazi: "Vikipedi gibi sade sayfaları HTTPS ile açar. JavaScript, resim ve video yok.", alt: "Tarayıcıda Vikipedi'nin Arkeoloji maddesi" },
         { ad: "pvim", resim: "pvim", yazi: "Vim benzeri editör. F5 yazdığın programı çalıştırır.", alt: "pvim editöründe renklendirilmiş HolyP kodu" },
-        { ad: "Rehber", resim: "giris", yazi: "Kabuğa giris yaz: beş dakikada dosyalar, editör ve ilk programın.", alt: "5 Dakikada AthenaOs'a Giriş belgesi" },
+        { ad: "Rehber", resim: "giris", yazi: "Kabuğa giris yaz: beş dakikada dosyalar, editör ve ilk programın.", alt: "5 Dakikada KatharsisOS'a Giriş belgesi" },
       ],
     },
     arkheos: {
@@ -173,7 +174,7 @@ export const metin = {
       bildir: "Denediysen sonucu bildir",
     },
     alt: {
-      yazi: "AthenaOs'u Alihan (Padros) yazıyor.",
+      yazi: "KatharsisOS'u Alihan (Padros) yazıyor.",
       lisans: "GPL-3.0 ya da sonrası. Başlıklardaki yazı tipi sistemin kendi 8x8 yazı tipidir ve kamu malıdır. Tarayıcı görüntüsündeki yazı Vikipedi'dendir (CC BY-SA 4.0).",
       baglar: [
         ["Kaynak kodu", DEPO],
@@ -185,16 +186,16 @@ export const metin = {
     },
   },
   en: {
-    baslik: "AthenaOs: a small operating system that boots from USB",
+    baslik: "KatharsisOS: a small operating system that boots from USB",
     aciklama:
-      "AthenaOs is a TempleOs-Like operating system written from scratch in Rust, with a HolyP shell. It boots from a USB stick and comes with an editor, a browser, games and lessons.",
+      "KatharsisOS is a TempleOs-Like operating system written from scratch in Rust, with a HolyP shell. It boots from a USB stick and comes with an editor, a browser, games and lessons.",
     atla: "Skip to content",
     oteki: { ad: "Türkçe", dil: "tr" as Dil },
     menu: { ekranlar: "What's inside", paketler: "Packages", donanim: "Hardware", indir: "Download" },
     hero: {
       h1: ["Type a line,", "and it runs."],
-      alt: "AthenaOs is a small TempleOs-Like operating system that boots from a USB stick.",
-      indir: "Download AthenaOs",
+      alt: "KatharsisOS is a small TempleOs-Like operating system that boots from a USB stick.",
+      indir: "Download KatharsisOS",
       kod: "Source code",
     },
     dene: {
@@ -209,7 +210,7 @@ export const metin = {
       coktu: "The program crashed HolyP, so the session started over.",
       durdu: "Stopped.",
       sessiz: "The program finished without output.",
-      not: "Change the code and run it again. This is the system's own HolyP compiler, running inside your browser; file, sound and keyboard functions only exist in AthenaOs.",
+      not: "Change the code and run it again. This is the system's own HolyP compiler, running inside your browser; file, sound and keyboard functions only exist in KatharsisOS.",
       liste: [
         { ad: "Lines", kod: cizgi("A bouncing line. Change the numbers and run it again.") },
         { ad: "Circles", kod: cember },
@@ -307,7 +308,7 @@ export const metin = {
       bildir: "Tell us how it ran for you",
     },
     alt: {
-      yazi: "AthenaOs is written by Alihan (Padros).",
+      yazi: "KatharsisOS is written by Alihan (Padros).",
       lisans: "GPL-3.0 or later. The headings use the system's own 8x8 font, which is in the public domain. The text in the browser screenshot is from Wikipedia (CC BY-SA 4.0).",
       baglar: [
         ["Source code", DEPO],

@@ -122,8 +122,8 @@ fn govde() {
 #[test]
 fn istek_ve_yonlendirme() {
     let a = Adres::coz("http://a:8080/x?y#z").unwrap();
-    let s = String::from_utf8(istek(&a, "AthenaOs/0.6", None)).unwrap();
-    assert!(s.starts_with("GET /x?y HTTP/1.1\r\nHost: a:8080\r\nUser-Agent: AthenaOs/0.6\r\n") && s.ends_with("\r\n\r\n"));
+    let s = String::from_utf8(istek(&a, "KatharsisOS/0.6", None)).unwrap();
+    assert!(s.starts_with("GET /x?y HTTP/1.1\r\nHost: a:8080\r\nUser-Agent: KatharsisOS/0.6\r\n") && s.ends_with("\r\n\r\n"));
     let s = String::from_utf8(istek(&a, "R", Some((b"q=1", "text/x\r\nKotu: 1")))).unwrap();
     assert!(s.starts_with("POST ") && s.ends_with("Content-Type: text/xKotu: 1\r\nContent-Length: 3\r\n\r\nq=1"));
     let y = |d: u16, yer: &str| yonlendirme(&a, &bas(&format!("HTTP/1.1 {d} X\r\nLocation: {yer}\r\n\r\n")).unwrap());

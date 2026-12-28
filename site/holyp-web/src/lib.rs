@@ -1,4 +1,4 @@
-//! HolyP'nin tarayıcı konağı. Derleyici ve VM, AthenaOs'taki `crates/holyp` ile aynıdır; burada yalnız
+//! HolyP'nin tarayıcı konağı. Derleyici ve VM, KatharsisOS'taki `crates/holyp` ile aynıdır; burada yalnız
 //! donanımın yerini tutan katman vardır: yazı, saat ve 640x480 çizim alanı.
 //!
 //! Dosya, ağ, ses ve klavye işlevleri yoktur. Program bir Web Worker içinde koşar.

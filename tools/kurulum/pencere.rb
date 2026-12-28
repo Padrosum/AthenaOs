@@ -11,7 +11,7 @@ module Kurulum
     # komut => [iş sürerken, bitince]
     BASLIKLAR = {
       "guncelle" => ["Güncelleniyor", "Bellek güncellendi", "Yeni sistem yazıldı ve doğrulandı. Dosyalarına dokunulmadı."],
-      "kur" => ["Kuruluyor", "AthenaOs kuruldu", "Belleği güvenle kaldırıp bilgisayarı ondan açabilirsin. Secure Boot kapalı olmalı."],
+      "kur" => ["Kuruluyor", "KatharsisOS kuruldu", "Belleği güvenle kaldırıp bilgisayarı ondan açabilirsin. Secure Boot kapalı olmalı."],
       "yedekle" => ["Yedekleniyor", "Yedek alındı", nil],
       "geri-yukle" => ["Geri yükleniyor", "Dosyalar geri yüklendi", "Yazılanlar geri okunup doğrulandı."],
       "arac" => ["Araç güncelleniyor", "Araç güncellendi", "Yeni sürümü kullanmak için pencereyi kapatıp yeniden aç."],
@@ -56,7 +56,7 @@ module Kurulum
 
     private
 
-    # AthenaOs'un ve aracın son sürümünü arkada sorar.
+    # KatharsisOS'un ve aracın son sürümünü arkada sorar.
     def surumlere_bak
       Thread.new do
         @olaylar.push([:surumler, [@yayinlar.sistem, @yayinlar.yeni_arac]])
@@ -95,7 +95,7 @@ module Kurulum
       Gtk::StyleContext.add_provider_for_display(Gdk::Display.default, bicem, Gtk::StyleProvider::PRIORITY_APPLICATION)
 
       @pencere = Adwaita::ApplicationWindow.new(uygulama)
-      @pencere.title = "AthenaOs USB"
+      @pencere.title = "KatharsisOS USB"
       @pencere.set_default_size(600, 880)
       @pencere.signal_connect("close-request") { kapanmasin? }
       @yigin = Gtk::Stack.new
@@ -133,7 +133,7 @@ module Kurulum
       @sifreli.subtitle = "Parola her açılışta sorulur. Unutulursa dosyalar geri gelmez."
       @sifreli.active = true
       yeni.add(@sifreli)
-      @kur = is_satiri(yeni, "AthenaOs kur", "Önce belleği gösterip onay ister", "Sil ve kur", "destructive-action") do
+      @kur = is_satiri(yeni, "KatharsisOS kur", "Önce belleği gösterip onay ister", "Sil ve kur", "destructive-action") do
         basla("kur", "--aygit", yol, @sifreli.active? ? "--sifreli" : "--sifresiz", *efi)
       end
       sayfa.add(yeni)
@@ -244,7 +244,7 @@ module Kurulum
       ilk = nil
       bellekler.map do |a|
         ad = a.model.empty? ? "USB bellek" : a.model
-        satir = bos_satir(ad, [a.yol, Kurulum.boyut(a.boyut), ("AthenaOs kurulu" if kurulu?(a)),
+        satir = bos_satir(ad, [a.yol, Kurulum.boyut(a.boyut), ("KatharsisOS kurulu" if kurulu?(a)),
                                ("harici disk olabilir" unless a.cikarilabilir?)].compact.join("  ·  "))
         isaret = Gtk::CheckButton.new
         isaret.valign = :center
@@ -294,7 +294,7 @@ module Kurulum
         @github_yazisi = ["Son sürüm öğrenilemedi", sonuc]
       else
         sistem, arac = sonuc
-        @github_yazisi = sistem ? ["AthenaOs #{sistem.surum}", "GitHub'daki son sürüm; kendiliğinden indirilir"] : ["Yayımlanmış sürüm yok", ""]
+        @github_yazisi = sistem ? ["KatharsisOS #{sistem.surum}", "GitHub'daki son sürüm; kendiliğinden indirilir"] : ["Yayımlanmış sürüm yok", ""]
         if arac && appimage
           @arac_haberi.title = "Bu aracın #{arac.surum} sürümü çıktı"
           @arac_haberi.revealed = true
@@ -304,13 +304,13 @@ module Kurulum
     end
 
     def dosya_sec
-      sec("AthenaOs EFI dosyasını seç", :open) { |y| kaynak_sec(y) }
+      sec("KatharsisOS EFI dosyasını seç", :open) { |y| kaynak_sec(y) }
     end
 
     def yedekle
       bellek = yol
       sec("Yedeğin konacağı klasörü seç", :select_folder) do |ust|
-        basla("yedekle", bellek, File.join(ust, "AthenaOs-yedek-#{Time.now.strftime("%Y-%m-%d-%H%M%S")}"))
+        basla("yedekle", bellek, File.join(ust, "KatharsisOS-yedek-#{Time.now.strftime("%Y-%m-%d-%H%M%S")}"))
       end
     end
 

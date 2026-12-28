@@ -1,4 +1,4 @@
-// AthenaOs Web Tarayıcısı.
+// KatharsisOS Web Tarayıcısı.
 // Başlatma: #include "Tarayici.HC"   veya kabuktan   Web("https://...");  /  Web;
 
 #include "/Demo/Tarayici/Sabit.HC"

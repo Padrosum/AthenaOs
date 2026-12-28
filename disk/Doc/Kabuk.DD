@@ -82,15 +82,15 @@ $HL,1$  "%dx%d, %d kat\n", ScrW, ScrH, ScrScale;
 $FG,19$Reboot;$FG$ yeniden başlatır. $FG,19$ShutDown;$FG$ kapatır. İkisi de önce bekleyen dosyaları diske yazar. Editörde kaydedilmemiş metin varsa bir kez uyarır; yine istiyorsan komutu yinele.
 
 $FG,18$Kullanıcı ve profil resmi$FG$ $AN,"kullanici"$
-Kalıcı diskle ilk açılışta AthenaOs adını sorar ($FG,19$KulKarsila;$FG$). Adını sonra Ayarlar'ın Kullanıcı bölümünden değiştirirsin; profil resmini de oradan açılan Ressam ile çizersin: kare tuvale çiz, $FG,19$S$FG$ ile kaydet. Ad /Home/Kullanici.txt, 64x64 noktalık resim /Home/Profil.BMP dosyasındadır; ikisi de bilgisayarından çıkmaz.
+Kalıcı diskle ilk açılışta KatharsisOS adını sorar ($FG,19$KulKarsila;$FG$). Adını sonra Ayarlar'ın Kullanıcı bölümünden değiştirirsin; profil resmini de oradan açılan Ressam ile çizersin: kare tuvale çiz, $FG,19$S$FG$ ile kaydet. Ad /Home/Kullanici.txt, 64x64 noktalık resim /Home/Profil.BMP dosyasındadır; ikisi de bilgisayarından çıkmaz.
 $FG,19$Ressam;$FG$ ya da kabukta $FG,19$ressam$FG$ çizim aracını açar, $FG,19$Ressam(TRUE);$FG$ profil resmini. Programların $FG,19$KulAd$FG$ ile adı, $FG,19$KulResim$FG$ ile resmi okur (4096 renk, yoksa NULL); $FG,19$KulAdYaz(ad)$FG$ adı saklar.
 $HL,1$  U8 *kul = KulAd, *resim = KulResim;
   if (*kul) "Merhaba %s\n", kul;
   if (resim) GrSprite(280, 200, 64, 64, resim, 0);$HL,0$
 
 $FG,18$Donanım raporu$FG$ $AN,"rapor"$
-Kabukta $FG,19$rapor$FG$ yazınca bilgisayarın modeli, belleği, ekranı, PCI ve USB aygıtları, hangi sürücünün çalıştığı ekrana ve $FG,19$/Home/Rapor.txt$FG$ dosyasına yazılır. AthenaOs bir bilgisayarda sorun çıkarırsa bu dosyayı gönder. Parola, Wi-Fi adı, MAC ve IP adresi, seri numarası rapora girmez. Kodu: $LK,"/Lib/Rapor.HC",A="FA:/Lib/Rapor.HC"$.
-Kendi programın aynı bilgiyi okuyabilir. $FG,19$SysInfo(no)$FG$: 0 üretici, 1 ürün, 2 sürüm, 3 ve 4 anakart, 5-7 BIOS, 8 işlemci, 9 AthenaOs sürümü. $FG,19$RamTotal$FG$ takılı belleği MB olarak verir, bilinmiyorsa 0.
+Kabukta $FG,19$rapor$FG$ yazınca bilgisayarın modeli, belleği, ekranı, PCI ve USB aygıtları, hangi sürücünün çalıştığı ekrana ve $FG,19$/Home/Rapor.txt$FG$ dosyasına yazılır. KatharsisOS bir bilgisayarda sorun çıkarırsa bu dosyayı gönder. Parola, Wi-Fi adı, MAC ve IP adresi, seri numarası rapora girmez. Kodu: $LK,"/Lib/Rapor.HC",A="FA:/Lib/Rapor.HC"$.
+Kendi programın aynı bilgiyi okuyabilir. $FG,19$SysInfo(no)$FG$: 0 üretici, 1 ürün, 2 sürüm, 3 ve 4 anakart, 5-7 BIOS, 8 işlemci, 9 KatharsisOS sürümü. $FG,19$RamTotal$FG$ takılı belleği MB olarak verir, bilinmiyorsa 0.
 $FG,19$PciCnt$FG$ PCI aygıtlarını tarar ve sayar. $FG,19$PciGet(sıra, no)$FG$: 0 üretici, 1 aygıt, 2 sınıf, 3 sürücünün durumu (0 sürücü yok, 1 çalışıyor, 2 başlatılamadı, 3 kullanılmıyor). $FG,19$PciDrv(sıra)$FG$ sürücünün adıdır. USB için $FG,19$UsbCnt$FG$ ve $FG,19$UsbGet(sıra, no)$FG$: 0 üretici, 1 ürün, 2 ve sonrası arayüz sınıfları. Olmayan sıra ya da no -1 verir.
 $HL,1$  I64 pci, adet = PciCnt;
   "%s, %d MB\n", SysInfo(8), RamTotal;

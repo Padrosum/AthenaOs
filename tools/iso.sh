@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# ISO üretir (UEFI): tools/iso.sh [dosya], olağanı dist/AthenaOs.iso. Değişiklikler kapanınca silinir.
+# ISO üretir (UEFI): tools/iso.sh [dosya], olağanı dist/KatharsisOS.iso. Değişiklikler kapanınca silinir.
 # EFI=dosya derlemek yerine onu kullanır; EK=dosya ISO köküne eklenir.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-cikti=${1:-dist/AthenaOs.iso}
-efi=${EFI:-target/x86_64-unknown-uefi/release/athenaos.efi}
+cikti=${1:-dist/KatharsisOS.iso}
+efi=${EFI:-target/x86_64-unknown-uefi/release/katharsisos.efi}
 [ -n "${EFI:-}" ] || cargo cekirdek
 kok=target/iso; rm -rf $kok; mkdir -p $kok "$(dirname "$cikti")"
 [ -z "${EK:-}" ] || cp "$EK" $kok/

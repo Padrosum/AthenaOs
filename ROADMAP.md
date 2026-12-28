@@ -1,6 +1,6 @@
 # Yol haritası
 
-AthenaOs, TempleOS'un fikrini taşır: açılınca doğrudan programlama ortamına düşen, tek kişinin
+KatharsisOS, TempleOS'un fikrini taşır: açılınca doğrudan programlama ortamına düşen, tek kişinin
 baştan sona anlayabileceği, dili HolyP olan bir sistem. Kodunu çevirmeyi amaçlamaz.
 
 Her aşama tek başına kullanılabilir bir sistem bırakır. "Bitti" satırı sağlanmadan ve

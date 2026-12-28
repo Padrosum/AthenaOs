@@ -50,8 +50,8 @@ jobs:
       # Araç root olarak açılmaz; sıradan bir kullanıcı gerekir.
       - run: |
           useradd -m deneme
-          install -m755 cikti/AthenaOs-USB-x86_64.AppImage tools/appimage/pencere_dene.sh /home/deneme/
-          runuser -u deneme -- env HOME=/home/deneme sh -c 'cd; xvfb-run -a -s "-screen 0 700x900x24" ./pencere_dene.sh ./AthenaOs-USB-x86_64.AppImage pencere.png'
+          install -m755 cikti/KatharsisOS-USB-x86_64.AppImage tools/appimage/pencere_dene.sh /home/deneme/
+          runuser -u deneme -- env HOME=/home/deneme sh -c 'cd; xvfb-run -a -s "-screen 0 700x900x24" ./pencere_dene.sh ./KatharsisOS-USB-x86_64.AppImage pencere.png'
           cp /home/deneme/pencere.png .
       - uses: actions/upload-artifact@v7
         if: always()
@@ -70,9 +70,9 @@ jobs:
           sudo useradd -m deneme && echo 'deneme:Deneme-Parola-1' | sudo chpasswd
           echo 'deneme ALL=(ALL:ALL) ALL' | sudo tee /etc/sudoers.d/deneme
           truncate -s 8M disk.img && aygit=$(sudo losetup -f --show disk.img)
-          sudo install -m755 cikti/AthenaOs-USB-x86_64.AppImage tools/appimage/sudo_dene.rb /home/deneme/
+          sudo install -m755 cikti/KatharsisOS-USB-x86_64.AppImage tools/appimage/sudo_dene.rb /home/deneme/
           sudo -u deneme -H env -i HOME=/home/deneme PATH=/usr/bin:/bin LANG=C.UTF-8 AYGIT=$aygit PAROLA=Deneme-Parola-1 bash -c '
-            cd; ./AthenaOs-USB-x86_64.AppImage --appimage-mount > yer & p=$!
+            cd; ./KatharsisOS-USB-x86_64.AppImage --appimage-mount > yer & p=$!
             for _ in $(seq 50); do [ -s ~/yer ] && break; sleep 0.1; done
             export A=$(cat ~/yer); . "$A/usr/ortam.sh"; ruby ~/sudo_dene.rb; s=$?; kill $p; exit $s'
 
@@ -85,10 +85,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with: { name: appimage, path: cikti }
-      # latest=false: "son sürüm" bağlantısı AthenaOs'un kendisinde kalır.
+      # latest=false: "son sürüm" bağlantısı KatharsisOS'un kendisinde kalır.
       - run: >
           gh release create "$GITHUB_REF_NAME" cikti/* --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false
           --title "USB aracı ${GITHUB_REF_NAME#arac-v}"
-          --notes "AthenaOs'u USB belleğe kuran ve güncelleyen pencere. İndir, çalıştırma izni ver, aç. Son AthenaOs sürümünü kendisi indirir."
+          --notes "KatharsisOS'u USB belleğe kuran ve güncelleyen pencere. İndir, çalıştırma izni ver, aç. Son KatharsisOS sürümünü kendisi indirir."
         env:
           GH_TOKEN: ${{ github.token }}

@@ -8,7 +8,7 @@ export GSETTINGS_BACKEND=memory
 trap 'kill $p 2>/dev/null || true' EXIT
 for _ in $(seq 40); do
   kill -0 $p || { echo "araç kapandı" >&2; exit 1; }
-  pencere=$(xdotool search --name '^AthenaOs USB$' 2>/dev/null | head -1) && [ -n "$pencere" ] && break
+  pencere=$(xdotool search --name '^KatharsisOS USB$' 2>/dev/null | head -1) && [ -n "$pencere" ] && break
   sleep 0.5
 done
 [ -n "${pencere:-}" ] || { echo "pencere açılmadı" >&2; exit 1; }

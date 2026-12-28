@@ -605,7 +605,7 @@ fn test_5000_lines_speed_and_memory() {
     init_env();
     let mut big = String::with_capacity(200_000);
     for i in 1..=5000 {
-        big.push_str(&format!("Satir {i:04}: AthenaOs pvim hiz sinamasi metni.\n"));
+        big.push_str(&format!("Satir {i:04}: KatharsisOS pvim hiz sinamasi metni.\n"));
     }
     write_file("/Home/besbin.txt", big.as_bytes());
     let t0 = Instant::now();

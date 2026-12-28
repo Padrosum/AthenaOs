@@ -13,7 +13,7 @@ Kart: MediaTek MT7921. WPA2 ve WPA3 kişisel ağlara ve açık ağlara bağlanı
 En kolayı: $BT,"Ayarlar",LM="Ayarlar;"$ penceresinin Wi-Fi bölümü. Ağı seç, Enter, parolayı yaz, Enter. Bağlanılan ağ saklanır ve sistem açılınca kendiliğinden bağlanılır.
 $FG,19$wifi$FG$ kabukta durumu ve bulunan ağları yazar.
 $HL,1$  Wifi;$HL,0$
-Parolalar /Home/WifiAglar.txt dosyasında durur. AthenaOs içinde bu dosyayı hiçbir program ya da editör açamaz. Ama yazı şifresizdir: bellek şifresizse onu başka bir bilgisayara takan okuyabilir; şifreli kurulum bunu önler. $FG,19$WifiConn$FG$ ile yazdığın parola History'de de görünür.
+Parolalar /Home/WifiAglar.txt dosyasında durur. KatharsisOS içinde bu dosyayı hiçbir program ya da editör açamaz. Ama yazı şifresizdir: bellek şifresizse onu başka bir bilgisayara takan okuyabilir; şifreli kurulum bunu önler. $FG,19$WifiConn$FG$ ile yazdığın parola History'de de görünür.
 
   WifiOn, WifiOff       radyoyu açar, kapatır
   WifiScan              arar; bağlıyken aranmaz

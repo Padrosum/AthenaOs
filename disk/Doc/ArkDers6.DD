@@ -1,6 +1,6 @@
 $TX+CX,"Arkheos 6: Kabuk komutları"$
 
-$FG,19$$$$FG$ ile başlayan satır AthenaOs kabuğunda çalışır. Kabukta ne yazabiliyorsan buraya da yazarsın:
+$FG,19$$$$FG$ ile başlayan satır KatharsisOS kabuğunda çalışır. Kabukta ne yazabiliyorsan buraya da yazarsın:
 $HL,1$  $$ ls /Demo
   $$ Date$HL,0$
 $FG,19$$$(...)$FG$ komutun yazdığını ekrana değil değişkene verir:

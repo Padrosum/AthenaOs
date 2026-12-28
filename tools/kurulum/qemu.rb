@@ -34,7 +34,7 @@ module Kurulum
       kod = ENV["OVMF"] || KODLAR.find { |k| File.file?(k) }
       raise Hata, "OVMF bulunamadı (paket: edk2-ovmf / ovmf); ya da OVMF=yol verin." unless kod
 
-      Dir.mktmpdir("athena-dene-") do |dizin|
+      Dir.mktmpdir("katharsis-dene-") do |dizin|
         degiskenler = File.join(dizin, "vars.fd")
         argv = Qemu.komut_satiri(hedef, kod, degiskenler, ekransiz: @ekransiz)
         next @ekran.yaz("  [kuru] #{argv.shelljoin}") if kuru

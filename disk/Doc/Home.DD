@@ -1,6 +1,6 @@
 $TX+CX,"Kalıcı dosyalar"$
 
-AthenaOs kalıcı bir diskle açıldıysa yaptığın her değişiklik saklanır: $FG,19$/Home$FG$ klasörü, /Demo, /Doc, /Adam.HC, kök dizinde açtığın klasörler. Disk yoksa her şey bellektedir ve kapanınca silinir.
+KatharsisOS kalıcı bir diskle açıldıysa yaptığın her değişiklik saklanır: $FG,19$/Home$FG$ klasörü, /Demo, /Doc, /Adam.HC, kök dizinde açtığın klasörler. Disk yoksa her şey bellektedir ve kapanınca silinir.
 
 $FG,18$Ne zaman kalıcı?$FG$
 Bilgisayarda etiketi tam olarak $FG,19$ATHENAOS$FG$ olan bir FAT32 birim varsa o birim kullanılır. Birden çoksa sistemin açıldığı diskteki seçilir. virtio, SATA ve NVMe diskler ile USB bellekler olur. Sistem USB bellekten açıldıysa bilgisayarın kendi disklerine hiç bakılmaz. USB bellek bilgisayar açılmadan önce takılı olmalıdır. Açıkken çıkarırsan dosyalar yazılamaz; yeniden başlatman gerekir.
@@ -18,7 +18,7 @@ $HL,1$  Write("/Home/kayit.txt", "önemli");
 Elektrik yazma sırasında kesilirse dosyanın ya eski ya yeni hâli kalır.
 
 $FG,18$Sistem dosyaları ve geri alma$FG$
-Sistemle gelen bir dosyayı değiştirir ya da silersen sonraki açılışta da öyle kalır. Yeni AthenaOs sürümü senin değiştirdiğin dosyanın üstüne yazmaz.
+Sistemle gelen bir dosyayı değiştirir ya da silersen sonraki açılışta da öyle kalır. Yeni KatharsisOS sürümü senin değiştirdiğin dosyanın üstüne yazmaz.
 
 $FG,19$FileReset(yol)$FG$ sistemle gelen dosyayı ya da klasörü ilk hâline döndürür, silindiyse geri getirir. O dosyadaki değişikliğin kaybolur; klasöre eklediğin kendi dosyaların durur. $FG,19$SysDiff$FG$ /Home dışında kaç dosyanın ilk hâlinden farklı olduğunu verir (yeni ve silinenler de sayılır).
 $HL,1$  Append("/Demo/Fib.HC", "// benim\n");
@@ -29,8 +29,8 @@ $HL,1$  Append("/Demo/Fib.HC", "// benim\n");
 $FG,18$Sınırlar$FG$
 - Öteki birimlere hiç yazılmaz.
 - Diskteki dosyalar açılışta belleğe yüklenir. Belleğe sığmazlarsa disk bağlanmaz ve kırmızı uyarı çıkar. Dosyalara dokunulmaz.
-- Birimin kökü /Home klasörüdür. /Home dışındaki değişiklikler birimdeki $FG,19$Sistem$FG$ klasöründe durur; AthenaOs bu adı /Home içinde açtırmaz. O klasörü elle değiştirme.
-- AthenaOs kapalıyken Linux aynı bölümü okuyup yazabilir. Disk imajını $FG,19$tools/disk.sh$FG$ oluşturur.
+- Birimin kökü /Home klasörüdür. /Home dışındaki değişiklikler birimdeki $FG,19$Sistem$FG$ klasöründe durur; KatharsisOS bu adı /Home içinde açtırmaz. O klasörü elle değiştirme.
+- KatharsisOS kapalıyken Linux aynı bölümü okuyup yazabilir. Disk imajını $FG,19$tools/disk.sh$FG$ oluşturur.
 
 $FG,18$TempleOS diski$FG$
 $FG,19$RedSea;$FG$ takılı bir TempleOS diskindeki dosyaları bellekteki /TempleOS klasörüne kopyalar; kalıcı disk varsa oraya da yazılır, yer yetmezse kopyalama durur. Başka klasör için $FG,19$RedSea("/Home/T");$FG$ yaz. O diske yazılmaz. Aynı işi $FG,19$RsCopy(klasör)$FG$ yapar ve kopyalanan dosya sayısını geri verir.

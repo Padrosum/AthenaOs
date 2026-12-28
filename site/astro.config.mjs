@@ -3,7 +3,7 @@ import react from "@astrojs/react";
 
 export default defineConfig({
   site: "https://padrosum.uk",
-  base: "/AthenaOs",
+  base: "/KatharsisOS",
   trailingSlash: "always",
   integrations: [react()],
   i18n: { defaultLocale: "tr", locales: ["tr", "en"] },

@@ -100,7 +100,7 @@ end
 
 $gecici = nil
 # Sınamalar bu bilgisayardaki pakete bağlı kalmasın; isteyen sınama kendi klasörünü verir.
-ENV["ATHENA_FIRMWARE"] = "/yok"
+ENV["KATHARSIS_FIRMWARE"] = "/yok"
 def yol(ad) = File.join($gecici, ad)
 
 def efi_dosyasi(ad, icerik = ad)
@@ -310,7 +310,7 @@ sinama "Wi-Fi firmware'i: düz ve sıkıştırılmış dosya EFI bölümüne gid
   Dir.mkdir(yol("fw"))
   icerik = Random.new(1).bytes(90_000)
   File.binwrite(yol("fw/#{yama}"), icerik)
-  ENV["ATHENA_FIRMWARE"] = yol("fw")
+  ENV["KATHARSIS_FIRMWARE"] = yol("fw")
   eksik = yol("w.img")
   dogrula basarili("imaj", eksik, "--boyut", "200", "--efi", efi_dosyasi("w.efi")).include?("bulunamadı"), "eksik dosya söylenmedi"
   esit "", mtools("mdir", "-b", "-i", esp.(eksik), "::/EFI/").lines.grep(/mediatek/i).join
@@ -323,22 +323,22 @@ sinama "Wi-Fi firmware'i: düz ve sıkıştırılmış dosya EFI bölümüne gid
   File.binwrite(yol("fw/#{yama}"), "yeni".b)
   basarili("guncelle", eksik, "--efi", efi_dosyasi("w.efi"))
   esit "yeni", oku.(eksik, yama)
-  ENV["ATHENA_FIRMWARE"] = "/yok"
+  ENV["KATHARSIS_FIRMWARE"] = "/yok"
   basarili("guncelle", eksik, "--efi", efi_dosyasi("w.efi"))
   esit icerik.reverse, oku.(eksik, ram)
   basarili("denetle", eksik, "--efi", yol("w.efi"))
 ensure
-  ENV["ATHENA_FIRMWARE"] = "/yok"
+  ENV["KATHARSIS_FIRMWARE"] = "/yok"
 end
 
-sinama "guncelle AthenaOs olmayan imaja dokunmaz" do
+sinama "guncelle KatharsisOS olmayan imaja dokunmaz" do
   img = yol("baska.img")
   File.open(img, "wb") { |f| f.truncate(100 * K::MIB) }
   IO.popen(["sfdisk", "-q", img], "w") { |f| f.puts "label: gpt\nstart=2048, size=100000" }
   once = Digest::SHA256.file(img).hexdigest
   kod, cikti = arac("guncelle", img, "--efi", efi_dosyasi("x.efi"))
   esit 1, kod
-  dogrula cikti.include?("AthenaOs belleği değil"), cikti
+  dogrula cikti.include?("KatharsisOS belleği değil"), cikti
   esit once, Digest::SHA256.file(img).hexdigest
 end
 
@@ -390,7 +390,7 @@ PAROLA = "Şifreli ığöç 1"
 sinama "--sifreli: LUKS2, düz metin sızmaz; güncelleme parolasız, ötekiler parolayla" do
   img = yol("gizli.img")
   efi = efi_dosyasi("g.efi")
-  # Kısa, uyuşmayan ve AthenaOs'ta yazılamayan parolalar yeniden sorulur.
+  # Kısa, uyuşmayan ve KatharsisOS'ta yazılamayan parolalar yeniden sorulur.
   girdi = "kisa\nparola日本語x\n#{PAROLA}\nbaşka bir şey\n#{PAROLA}\n#{PAROLA}\n"
   basarili("imaj", img, "--boyut", "200", "--efi", efi, "--sifreli", girdi: girdi)
   Dir.mkdir(yol("koy"))
@@ -675,13 +675,13 @@ ensure
 end
 
 sinama "github: en yeni sürüm sayıyla seçilir; taslak, deneme ve araç karışmaz" do
-  y, = sahte_github(["v0.9.0", { "AthenaOs-0.9.0-usb.img.xz" => "a" }], ["v0.10.0", { "AthenaOs-0.10.0-usb.img.xz" => "b" }],
-                    ["v2.0.0", { "AthenaOs-2.0.0-usb.img.xz" => "c" }, { "draft" => true }],
-                    ["v3.0.0", { "AthenaOs-3.0.0-usb.img.xz" => "d" }, { "prerelease" => true }],
-                    ["v4.0.0", { "AthenaOs-4.0.0.iso" => "e" }], ["arac-v99.1", { "AthenaOs-USB-x86_64.AppImage" => "f" }])
+  y, = sahte_github(["v0.9.0", { "KatharsisOS-0.9.0-usb.img.xz" => "a" }], ["v0.10.0", { "KatharsisOS-0.10.0-usb.img.xz" => "b" }],
+                    ["v2.0.0", { "KatharsisOS-2.0.0-usb.img.xz" => "c" }, { "draft" => true }],
+                    ["v3.0.0", { "KatharsisOS-3.0.0-usb.img.xz" => "d" }, { "prerelease" => true }],
+                    ["v4.0.0", { "KatharsisOS-4.0.0.iso" => "e" }], ["arac-v99.1", { "KatharsisOS-USB-x86_64.AppImage" => "f" }])
   esit "0.10.0", y.sistem.surum
   esit "99.1", y.yeni_arac.surum
-  y, = sahte_github(["arac-v#{K::ARAC_SURUMU}", { "AthenaOs-USB-x86_64.AppImage" => "f" }])
+  y, = sahte_github(["arac-v#{K::ARAC_SURUMU}", { "KatharsisOS-USB-x86_64.AppImage" => "f" }])
   esit nil, y.yeni_arac
   esit nil, y.sistem
   hata_bekle("güvenli olmayan") { K.https_oku("http://ornek/") }
@@ -690,20 +690,20 @@ end
 sinama "github: son sürüm imajından sistem dosyası çıkar; bozuk indirme kullanılmaz" do
   img = imaj("yayin.img")
   dogrula system("xz", "-T0", "-0", img)
-  y, icerikler = sahte_github(["v1.2.3", { "AthenaOs-1.2.3-usb.img.xz" => File.binread("#{img}.xz") }])
+  y, icerikler = sahte_github(["v1.2.3", { "KatharsisOS-1.2.3-usb.img.xz" => File.binread("#{img}.xz") }])
   ekran = K::Ekran.new(StringIO.new, StringIO.new)
   komut = K::Komut.new(ekran)
   onbellekle do
     efi = K.sistem_indir(komut, ekran, y)
     esit File.binread(yol("yayin.img.efi")), File.binread(efi)
-    esit %w[AthenaOs-1.2.3-usb.img.xz AthenaOs-1.2.3.efi], Dir.children(K.onbellek).sort
+    esit %w[KatharsisOS-1.2.3-usb.img.xz KatharsisOS-1.2.3.efi], Dir.children(K.onbellek).sort
 
     # İkinci kez indirmez; bozulmuş önbelleği de kullanmaz.
-    adres = "https://ornek/v1.2.3/AthenaOs-1.2.3-usb.img.xz"
+    adres = "https://ornek/v1.2.3/KatharsisOS-1.2.3-usb.img.xz"
     iyi = icerikler[adres]
     icerikler[adres] = "bozuk"
     K.sistem_indir(komut, ekran, y)
-    File.binwrite(File.join(K.onbellek, "AthenaOs-1.2.3-usb.img.xz"), "x")
+    File.binwrite(File.join(K.onbellek, "KatharsisOS-1.2.3-usb.img.xz"), "x")
     hata_bekle("özeti tutmuyor") { K.sistem_indir(komut, ekran, y) }
     icerikler[adres] = "#{iyi}fazla"
     hata_bekle("beklenenden büyük") { K.sistem_indir(komut, ekran, y) }
@@ -715,11 +715,11 @@ sinama "github: araç kendini yeniler; bozuk indirmede eskisi kalır" do
   eski = yol("arac.AppImage").tap { |a| File.write(a, "eski") }
   ekran = K::Ekran.new(StringIO.new, StringIO.new)
   onbellekle do
-    y, icerikler = sahte_github(["arac-v99.0", { "AthenaOs-USB-x86_64.AppImage" => "yeni" }])
-    icerikler["https://ornek/arac-v99.0/AthenaOs-USB-x86_64.AppImage"] = "kötü"[0, 3]
+    y, icerikler = sahte_github(["arac-v99.0", { "KatharsisOS-USB-x86_64.AppImage" => "yeni" }])
+    icerikler["https://ornek/arac-v99.0/KatharsisOS-USB-x86_64.AppImage"] = "kötü"[0, 3]
     hata_bekle("özeti tutmuyor") { K.araci_guncelle(ekran, y, eski) }
     esit "eski", File.read(eski)
-    icerikler["https://ornek/arac-v99.0/AthenaOs-USB-x86_64.AppImage"] = "yeni"
+    icerikler["https://ornek/arac-v99.0/KatharsisOS-USB-x86_64.AppImage"] = "yeni"
     K.araci_guncelle(ekran, y, eski)
     esit "yeni", File.read(eski)
     dogrula File.executable?(eski)
@@ -735,7 +735,7 @@ ust = ENV["TMPDIR"] || Dir.tmpdir
 # SINAMA=parça yalnız adında o parça geçenleri çalıştırır.
 SINAMALAR.select! { |ad, _| ad.include?(ENV["SINAMA"].to_s) }
 SINAMALAR.each do |ad, blok|
-  Dir.mktmpdir("athena-sinama-", ust) do |d|
+  Dir.mktmpdir("katharsis-sinama-", ust) do |d|
     $gecici = d
     t = Time.now
     blok.call

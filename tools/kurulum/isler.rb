@@ -58,7 +58,7 @@ module Kurulum
     end
 
     def kur(yol = @s[:aygit])
-      @ekran.baslik("AthenaOs'ı USB belleğe kurma")
+      @ekran.baslik("KatharsisOS'u USB belleğe kurma")
       gereksinimler("lsblk", "sfdisk", "wipefs", "blockdev", "udevadm", "mkfs.fat", "mcopy",
                     *kaynak_programi)
       veri = veri_kaynagi
@@ -79,7 +79,7 @@ module Kurulum
         kurucu.yaz(AygitBlok.new(@komut, aygit.yol, aygit.boyut), aygit: true)
       end
       @durum = "Kurulum tamamlanmıştı."
-      @ekran.adim("bitti: #{aygit.yol} AthenaOs belleği oldu.")
+      @ekran.adim("bitti: #{aygit.yol} KatharsisOS belleği oldu.")
       @ekran.yaz("Çıkarmadan önce, masaüstü belleği bağladıysa \"güvenle kaldır\" deyin.")
       nasil_acilir
     end
@@ -259,7 +259,7 @@ module Kurulum
 
     def yeni_parola
       @ekran.yaz("\nParola her açılışta sorulur. UNUTURSANIZ DOSYALAR GERİ GELMEZ; kurtarma yolu yoktur.")
-      @ekran.yaz("AthenaOs açılışta Türkçe Q klavye kullanır.")
+      @ekran.yaz("KatharsisOS açılışta Türkçe Q klavye kullanır.")
       loop do
         parola = @ekran.gizli_sor("Yeni parola (en az #{EN_KISA_PAROLA} karakter):")
         raise Vazgecildi, "vazgeçildi; hiçbir şey yazılmadı." if parola.to_s.empty?
@@ -268,7 +268,7 @@ module Kurulum
         if !parola.valid_encoding? || parola.length < EN_KISA_PAROLA || parola.bytesize > 500
           @ekran.uyari("en az #{EN_KISA_PAROLA} karakter olmalı")
         elsif parola.match?(/[^\x20-\x7eçğıöşüÇĞİÖŞÜ]/)
-          @ekran.uyari("AthenaOs'ta yazılamayan bir karakter var; harf, rakam ve olağan işaretler kullanın")
+          @ekran.uyari("KatharsisOS'ta yazılamayan bir karakter var; harf, rakam ve olağan işaretler kullanın")
         elsif @ekran.gizli_sor("Bir daha:").to_s.dup.force_encoding("UTF-8") != parola
           @ekran.uyari("iki parola aynı değil")
         else
@@ -330,7 +330,7 @@ module Kurulum
       end
       unless yol
         hedef = ENV["CARGO_TARGET_DIR"] || File.join(KOK_DIZIN, "target")
-        yol = File.join(hedef, "x86_64-unknown-uefi/release/athenaos.efi")
+        yol = File.join(hedef, "x86_64-unknown-uefi/release/katharsisos.efi")
         if kuru?
           @ekran.yaz("  [kuru] cargo cekirdek  (#{yol})")
           return yol
@@ -387,7 +387,7 @@ module Kurulum
       return hepsi if @s[:tumu]
       return olagan if olagan == hepsi
 
-      @ekran.yaz("\nVeri bölümü #{Kurulum.boyut(olagan.veri_boyu)} olacak: AthenaOs onu açılışta belleğe " \
+      @ekran.yaz("\nVeri bölümü #{Kurulum.boyut(olagan.veri_boyu)} olacak: KatharsisOS onu açılışta belleğe " \
                  "yükler. Kalan #{Kurulum.boyut(hepsi.veri_boyu - olagan.veri_boyu)} boş kalır.")
       return olagan if kuru? || !@ekran.uctan_uca?
 
@@ -502,7 +502,7 @@ module Kurulum
     end
 
     def ozet_yaz(esp, veri)
-      Dir.mktmpdir("athena-ozet-") do |dizin|
+      Dir.mktmpdir("katharsis-ozet-") do |dizin|
         File.write("#{dizin}/ozet", "#{Digest::SHA256.hexdigest(veri)}\n")
         esp.calistir("mdel", EFI_OZETI, serbest: true)
         esp.calistir("mcopy", "#{dizin}/ozet", EFI_OZETI)
@@ -522,7 +522,7 @@ module Kurulum
         return 1
       end
       @ekran.tamam("BOOTX64.EFI #{Kurulum.boyut(veri.bytesize)}, SHA-256 #{ozet}")
-      yerel = @s[:efi] || File.join(KOK_DIZIN, "target/x86_64-unknown-uefi/release/athenaos.efi")
+      yerel = @s[:efi] || File.join(KOK_DIZIN, "target/x86_64-unknown-uefi/release/katharsisos.efi")
       if File.file?(yerel) && Digest::SHA256.file(yerel).hexdigest != ozet
         @ekran.yaz("         (buradaki derlemeden farklı; yenilemek için `guncelle`)")
       end
@@ -534,7 +534,7 @@ module Kurulum
       veri_blok, veri_basi = kurulu.veri_blok
       bolumler = [["veri bölümü", veri_blok, veri_basi, kurulu.veri.dolu_uzunluk],
                   ["EFI bölümü", blok, kurulu.esp_konumu, kurulu.esp_boyu]]
-      Dir.mktmpdir("athena-denetle-", ENV["TMPDIR"] || "/var/tmp") do |dizin|
+      Dir.mktmpdir("katharsis-denetle-", ENV["TMPDIR"] || "/var/tmp") do |dizin|
         bolumler.each_with_index.count do |(ad, kaynak, konum, boyu), i|
           # Şifreli bölümün düğümü okunamaz; çözülmüş geçici kopyası denetlenir.
           dugumden = aygit && !(kurulu.sifreli && i.zero?)

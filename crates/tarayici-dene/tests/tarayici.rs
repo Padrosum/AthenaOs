@@ -8,10 +8,10 @@ fn baslangic_sayfasi_ve_web_komutu() {
     env.push_key(KEY_ESC);
     let r = run_browser(env, "").unwrap();
     let f = r.env.last_frame().expect("kare çizilmedi");
-    assert_eq!(f.title, "AthenaOs Tarayıcı");
+    assert_eq!(f.title, "KatharsisOS Tarayıcı");
     let txt = f.all_text();
     for want in [
-        "AthenaOs Tarayıcı",
+        "KatharsisOS Tarayıcı",
         "https://tr.wikipedia.org",
         "https://en.wikipedia.org/wiki/TempleOS",
         "https://templeos.org",
@@ -571,7 +571,7 @@ fn ucyuz_kb_sayfa_hiz_ve_gorunur_cizim() {
     // ~300 KB HTML üret
     let mut big = String::with_capacity(320_000);
     big.push_str("<html><head><title>Büyük Sayfa</title></head><body><h1>300 KB</h1>");
-    let chunk = "<p>AthenaOs tarayıcı hız sınaması için <b>örnek</b> <i>metin</i> satırı ve <a href=\"/x\">bağlantı</a> &amp; veri.</p>\n";
+    let chunk = "<p>KatharsisOS tarayıcı hız sınaması için <b>örnek</b> <i>metin</i> satırı ve <a href=\"/x\">bağlantı</a> &amp; veri.</p>\n";
     while big.len() < 305_000 {
         big.push_str(chunk);
     }
@@ -660,7 +660,7 @@ fn fare_tiklama_kaydirma_cubugu_capa_ve_yenile() {
         "F5 önbelleği atlayıp yeniden yüklemedi"
     );
     let last = r.env.last_frame().unwrap();
-    assert_eq!(last.title, "AthenaOs Tarayıcı", "[Ev] başlangıç sayfasına dönmedi");
+    assert_eq!(last.title, "KatharsisOS Tarayıcı", "[Ev] başlangıç sayfasına dönmedi");
 }
 
 

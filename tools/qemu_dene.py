@@ -66,7 +66,7 @@ class Vm(Rapor):
                     "-device", "scsi-cd,drive=cd"]
         else:
             (tmp / "esp/EFI/BOOT").mkdir(parents=True)
-            shutil.copy(ROOT / "target/x86_64-unknown-uefi/release/athenaos.efi", tmp / "esp/EFI/BOOT/BOOTX64.EFI")
+            shutil.copy(ROOT / "target/x86_64-unknown-uefi/release/katharsisos.efi", tmp / "esp/EFI/BOOT/BOOTX64.EFI")
             disk = ["-drive", f"if=virtio,format=raw,file=fat:rw:{tmp}/esp"]
         for d in diskler:
             disk += ["-drive", f"if=virtio,format=raw,file={d}"]
@@ -274,7 +274,7 @@ def kapat(vm):
 
 def komutlar(vm):
     vm.case("Clear", "Clear;", no=["error"])
-    vm.case("Ver", "Ver;", "AthenaOs " + re.search(r'^version = "(.+)"', (ROOT / "Cargo.toml").read_text(), re.M)[1])
+    vm.case("Ver", "Ver;", "KatharsisOS " + re.search(r'^version = "(.+)"', (ROOT / "Cargo.toml").read_text(), re.M)[1])
     vm.case("Date", "Date;", ".2026 " if time.gmtime().tm_year == 2026 else ":")
     vm.case("Uptime", "Uptime;", "0 sa 0 dk")
     vm.case("Mem", "Mem;", "KB toplam")
@@ -385,7 +385,7 @@ def makine(r, name, *diskler, ek=(), dene=1, **kw):
                 vm.__init__(name, diskler, ek, **kw)
                 break
             except AssertionError:
-                if not kalan or "AthenaOs" in vm.out():
+                if not kalan or "KatharsisOS" in vm.out():
                     raise
                 vm.close()
         yield vm
@@ -480,7 +480,7 @@ def kalici(r):
 def kurulum(r):
     """tools/kurulum.rb'nin imajı USB bellek olarak açılır: sistem ondan başlar, /Home onda kalır."""
     arac = ["ruby", str(ROOT / "tools/kurulum.rb")]
-    efi = ROOT / "target/x86_64-unknown-uefi/release/athenaos.efi"
+    efi = ROOT / "target/x86_64-unknown-uefi/release/katharsisos.efi"
 
     def calistir(name, *args):
         c = linux(*arac, *args)
@@ -592,6 +592,7 @@ def sistem(r):
         r.denetle("değişiklik yoksa disk aynı", ozet(img) == once, "imaj değişmiş")
 
         # 2) Değiştir, sil, taşı, yeni klasör; Linux'tan denetle.
+        assert linux("mlabel", "-i", part, "::KATHARSISOS").returncode == 0  # yeni ad da tanınır
         with makine(r, "sistem-yaz", img) as vm:
             vm.case("değiştir", 'Append("/demo/fib.hc","// benim\\n");', no=yok)
             vm.case("sil", 'Rm("/Doc/Terry.DD");', no=yok)
@@ -680,7 +681,7 @@ def sistem(r):
         for bas, ad in ((2048, "ATHENAOS"), (167936, "ATHENA_EFI")):
             c = linux("mkfs.fat", "-F32", "-n", ad, "--offset", str(bas), str(usb), "81920")
             assert c.returncode == 0, c.stderr
-        efi = ROOT / "target/x86_64-unknown-uefi/release/athenaos.efi"
+        efi = ROOT / "target/x86_64-unknown-uefi/release/katharsisos.efi"
         assert linux("mmd", "-i", f"{usb}@@82M", "::EFI", "::EFI/BOOT").returncode == 0
         assert linux("mcopy", "-i", f"{usb}@@82M", str(efi), "::EFI/BOOT/BOOTX64.EFI").returncode == 0
         assert linux("mcopy", "-i", f"{usb}@@1M", "-", "::Kullanici.txt", girdi="").returncode == 0  # ad sorulmasın
@@ -1764,7 +1765,7 @@ def donanim_raporu(r):
             vm.case("olmayan sıra", '"%d %d %d <%s>\\n", PciGet(999, 0), PciGet(0, 9), UsbGet(-1, 0), PciDrv(-5);', "-1 -1 -1 <>\n")
             kapat(vm)
         c = linux("mcopy", "-i", part, "::Rapor.txt", "-")
-        vm_r.denetle("Linux dosyayı okuyor", c.stdout.startswith("AthenaOs ") and "USB aygıtları\n" in c.stdout, c.stdout + c.stderr)
+        vm_r.denetle("Linux dosyayı okuyor", c.stdout.startswith("KatharsisOS ") and "USB aygıtları\n" in c.stdout, c.stdout + c.stderr)
         gizli = [s for s in ("GIZLI", mac, mac.replace(":", ""), "10.0.2.", "11111111") if s.lower() in c.stdout.lower()]
         vm_r.denetle("kimlik bilgisi yok", c.stdout and not gizli, str(gizli))
         uzun = [s for s in c.stdout.splitlines() if len(s) > 80]
@@ -2792,7 +2793,7 @@ def wifi(r):
         vm.case("kart yok", "WifiTest(1);", "MT7921 kartı bulunamadı", "Günlük: /Home/Wifi.txt")
         vm.case("olmayan aşama", "WifiTest(4);", "aşama 1, 2 ya da 3 olmalı")
         vm.case("kartsız wifi", "wifi", "MT7921 kartı bulunamadı")
-    efi = ROOT / "target/wifi-sim/x86_64-unknown-uefi/release/athenaos.efi"
+    efi = ROOT / "target/wifi-sim/x86_64-unknown-uefi/release/katharsisos.efi"
     if not efi.exists():
         return r.say("ATLANDI sahte kart: CARGO_TARGET_DIR=target/wifi-sim cargo cekirdek --features wifi-sim")
     kaynak = [p for k in ("kernel", "crates", "disk") for p in (ROOT / k).rglob("*") if p.is_file()]
@@ -2945,7 +2946,7 @@ U0 Kart(U8 *ad) { I64 s = Ticks + 30000; while (Ticks < s && !(NetUp && Icinde(N
     with tempfile.TemporaryDirectory(prefix="rt-wifi-") as d:
         tam, bos = pathlib.Path(d) / "tam.img", pathlib.Path(d) / "bos.img"
         with concurrent.futures.ThreadPoolExecutor(7) as ex:
-            list(ex.map(lambda f: f(), (lambda: imaj(tam), lambda: imaj(bos, ATHENA_FIRMWARE="/yok"))))
+            list(ex.map(lambda f: f(), (lambda: imaj(tam), lambda: imaj(bos, KATHARSIS_FIRMWARE="/yok"))))
             alt = os.environ.get("ALT", "").split()  # yalnız adı verilenler, ör. GRUP=wifi ALT=wifi-kablo
             isler = [ex.submit(biri, *a, **k) for a, k in (
                 (("wifi-sahte", tam, sahte), {}), (("wifi-dosyasiz", bos, dosyasiz), {}),
@@ -3311,7 +3312,7 @@ def surum(r):
         cdrom = ["-device", "virtio-scsi-pci", "-drive", f"if=none,id=cd,media=cdrom,readonly=on,file={cd}", "-device", "scsi-cd,drive=cd"]
         for ad, ek in (("iso-cd", cdrom), ("iso-usb", usb(d / "iso.img"))):
             with makine(r, ad, ek=ek, esp=False, dene=5) as vm:
-                vm.case("sürüm", "Ver;", f"AthenaOs {no}")
+                vm.case("sürüm", "Ver;", f"KatharsisOS {no}")
                 vm.case("geçici", "DskInfo;", no=["Kalıcı disk: ATHENAOS"])
                 vm.case("araç", "gorev", "Yapılacak iş yok")
                 kapat(vm)
@@ -3320,7 +3321,7 @@ def surum(r):
             with makine(r, f"usb-{i + 1}", ek=usb(d / "usb.img"), esp=False, dene=5, **ilk) as vm:
                 if ilk:
                     vm.check("ad", lambda: vm.type("Işıl\n"), "Hoş geldin, Işıl.")
-                vm.case("sürüm", "Ver;", f"AthenaOs {no}")
+                vm.case("sürüm", "Ver;", f"KatharsisOS {no}")
                 vm.case("kalıcı", "DskInfo;", "Kalıcı disk: ATHENAOS")
                 if i:
                     vm.case("görev duruyor", "gorev", "1. deneme işi")
@@ -3488,7 +3489,7 @@ def ag_kart(r, d, net):
             vm.case(ad_, satir, *want, t=20)
         vm.denetle("reddedilen https'e istek gitmedi", sn.sir == 0, sn.sir)
         ajan = {i[2].get("user-agent") for i in sn.istekler}
-        vm.denetle("User-Agent", ajan == {"AthenaOs/0.6"}, ajan)
+        vm.denetle("User-Agent", ajan == {"KatharsisOS/0.6"}, ajan)
 
         vm.case("HttpHead", 'I64 h=HttpOpen(StrPrint("%s/latin5",u),0,0); while(!HttpState(h)) Sleep(5); "<%s|%s>\\n", HttpHead(h,"x-ek"), HttpHead(h,"yok");', "<evet|>")
         vm.case("HttpClose", 'HttpClose(h); HttpClose(h); HttpState(h);', "açık istek yok")

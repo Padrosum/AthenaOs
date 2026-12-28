@@ -20,7 +20,7 @@ use tls::{Akis, ClientConfig, Sonuc, Tls};
 const EN_COK: usize = 8;
 const YONLENDIRME: usize = 10;
 const EN_BUYUK: usize = 16 << 20;
-const AJAN: &str = "AthenaOs/0.6";
+const AJAN: &str = "KatharsisOS/0.6";
 /// Bir kerede çözülen ya da çevrilen veri; aralarda sıra bırakılır.
 const PARCA: usize = 32 << 10;
 

@@ -1,6 +1,6 @@
 $TX+CX,"pvim - Vim benzeri editör"$
 
-$FG,19$pvim$FG$, AthenaOs için HolyP ile yazılmış vim benzeri metin editörüdür. Kabukta $FG,19$pvim dosya$FG$ ya da $FG,19$Pvim("dosya");$FG$ ile kendi penceresinde açılır; çıkınca pencere kendiliğinden kapanır. Göreli yollar bulunduğun klasörden ($FG,19$pwd$FG$) açılır. Dosya yoksa $FG,19$[Yeni]$FG$ olarak başlar ve ilk $FG,19$:w$FG$ ile oluşur.
+$FG,19$pvim$FG$, KatharsisOS için HolyP ile yazılmış vim benzeri metin editörüdür. Kabukta $FG,19$pvim dosya$FG$ ya da $FG,19$Pvim("dosya");$FG$ ile kendi penceresinde açılır; çıkınca pencere kendiliğinden kapanır. Göreli yollar bulunduğun klasörden ($FG,19$pwd$FG$) açılır. Dosya yoksa $FG,19$[Yeni]$FG$ olarak başlar ve ilk $FG,19$:w$FG$ ile oluşur.
 
 $HL,1$  Pvim("/Home/not.txt");$HL,0$
 
@@ -110,7 +110,7 @@ Değişiklik varsa metin ~20 saniyede bir $FG,19$/Home/.pvim-kurtarma$FG$ dosyas
 $FG,18$İlk kez vim kullananlar için kısa alıştırma$FG$
 1. Kabukta $FG,19$pvim /Home/deneme.txt$FG$ yazıp Enter'a bas.
 2. Yazmak için $FG,19$i$FG$ tuşuna bas (altta $FG,19$INSERT$FG$ yazar). Birkaç satır yaz:
-   Merhaba AthenaOs
+   Merhaba KatharsisOS
    Bu ilk deneme satırı
    Üçüncü satır
 3. $FG,19$Esc$FG$ tuşuna bas: $FG,19$NORMAL$FG$ moduna döndün.

@@ -9,9 +9,9 @@ module Kurulum
   FIRMWARE_LISANSI = File.join(__dir__, "LICENCE.mediatek")
 
   # { ad => içerik }; biri bile eksikse boş, çünkü kart ikisini de ister.
-  # ATHENA_FIRMWARE dosyaların aranacağı klasörü değiştirir.
+  # KATHARSIS_FIRMWARE dosyaların aranacağı klasörü değiştirir.
   def self.firmware_bul(komut)
-    klasor = ENV["ATHENA_FIRMWARE"] || "/lib/firmware/mediatek"
+    klasor = ENV["KATHARSIS_FIRMWARE"] || "/lib/firmware/mediatek"
     bulunan = FIRMWARE_ADLARI.to_h do |ad|
       yol = File.join(klasor, ad)
       veri = if File.file?(yol) then File.binread(yol)
@@ -29,7 +29,7 @@ module Kurulum
 
     esp.calistir("mmd", FIRMWARE_KLASORU, serbest: true) unless esp.calistir("mdir", "-b", FIRMWARE_KLASORU, serbest: true)
     dosyalar = dosyalar.merge(File.basename(FIRMWARE_LISANSI) => File.binread(FIRMWARE_LISANSI))
-    Dir.mktmpdir("athena-firmware-") do |dizin|
+    Dir.mktmpdir("katharsis-firmware-") do |dizin|
       dosyalar.all? do |ad, veri|
         hedef = "#{FIRMWARE_KLASORU}/#{ad}"
         next true if esp.oku(hedef) == veri

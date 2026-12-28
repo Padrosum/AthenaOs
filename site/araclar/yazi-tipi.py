@@ -63,11 +63,11 @@ fb.setupCharacterMap(cmap)
 fb.setupGlyf(glifler)
 fb.setupHorizontalMetrics({a: (8 * PX, getattr(glifler[a], "xMin", 0) or 0) for a in adlar})
 fb.setupHorizontalHeader(ascent=7 * PX, descent=-PX)
-fb.setupNameTable({"familyName": "Athena Sistem", "styleName": "Regular"})
+fb.setupNameTable({"familyName": "Katharsis Sistem", "styleName": "Regular"})
 fb.setupOS2(sTypoAscender=7 * PX, sTypoDescender=-PX, usWinAscent=7 * PX, usWinDescent=PX, sxHeight=5 * PX, sCapHeight=7 * PX)
 fb.setupPost(isFixedPitch=1)
 fb.font.flavor = "woff2"
-fb.save(SITE / "src/fonts/athena-sistem.woff2")
+fb.save(SITE / "src/fonts/katharsis-sistem.woff2")
 
 # İmleç: Alihan'ın çizdiği P.
 satirlar = re.findall(r'b"([a-f ]{14})"', gfx.split("const POINTER:")[1].split("\n];")[0])

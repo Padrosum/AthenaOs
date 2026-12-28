@@ -41,7 +41,7 @@ const KEYS: &str = " Kısayollar ";
 fn keys_at() -> usize {
     settings_at() - 13
 }
-const NAME: &str = " AthenaOs ";
+const NAME: &str = " KatharsisOS ";
 fn name_at() -> usize {
     cols() - NAME.len()
 }

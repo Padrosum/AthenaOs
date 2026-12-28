@@ -3,7 +3,7 @@
 > 26 Aralık 2026'da yazıldı, QEMU'da ve gerçek bilgisayarda (ThinkPad E16 Gen 1) denendi. İşlevlerin tam listesi ve dersler
 > sistemin içindedir: `help` > Arkheos (`disk/Doc/Arkheos.DD`).
 
-Arkheos, AthenaOs'un betik dilidir: Linux'ta Bash ne işe yararsa burada o işe yarar. Dosyaları toplu taşımak,
+Arkheos, KatharsisOS'un betik dilidir: Linux'ta Bash ne işe yararsa burada o işe yarar. Dosyaları toplu taşımak,
 metin ayıklamak, sayfa indirmek, birkaç komutu art arda çalıştırmak gibi küçük araçlar için yazılır. Sözcükleri
 Türkçedir, yazımı Ruby'ye benzer: tür yazılmaz, bellek kendiliğinden temizlenir. Adı Yunanca *arkhe* sözcüğünden gelir: ilk, başlangıç, temel.
 
@@ -57,7 +57,7 @@ yaz geçen.anahtarlar.birleştir(", ")
 
 ## Betik özellikleri
 
-- **Kabuk komutu:** `$` ile başlayan satır AthenaOs kabuğunda çalışır: `$ ls /Home`. Çıktısı `$(ls /Home)` ile
+- **Kabuk komutu:** `$` ile başlayan satır KatharsisOS kabuğunda çalışır: `$ ls /Home`. Çıktısı `$(ls /Home)` ile
   metin olarak alınır. `ls` gibi kısa komutlarda `#{...}` tek parça sayılır, boşluklu ad bölünmez. HolyP satırında
   metin değer yalnız tırnak içinde olur ve kaçışlanır; dosya adındaki yazı komut olarak çalışamaz.
 - **Boru:** `a | f(b)`, `f(a, b)` demektir. Metin değil değer taşır; süreç açmaz.
