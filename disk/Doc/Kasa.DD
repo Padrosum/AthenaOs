@@ -1,0 +1,31 @@
+$TX+CX,"Parola kasası"$
+
+Kabukta $FG,19$kasa$FG$ yaz, ana parolanı gir. KeePass 4 dosyasını (.kdbx) açar; aynı dosya KeePassXC, KeePassDX ve Tılsım ile de açılır. Kasa burada $FG,19$yalnız okunur$FG$: dosyaya hiç dokunulmaz, kayıt eklemek ve değiştirmek için KeePassXC kullan.
+  kasa                  /Home/Kasa.kdbx; yoksa /Home ya da /Home/Gelen içindeki ilk .kdbx
+  kasa Yedek.kdbx       verdiğin dosya
+
+$FG,18$Kasayı buraya getirmek$FG$
+KeePassXC'de Veritabanı > Yeni ile KDBX 4 biçiminde bir kasa oluştur, uzun bir ana parola seç. Dosyayı Kasa.kdbx adıyla /Home klasörüne koy ya da kabukta $FG,19$paylas$FG$ yazıp telefondan gönder. Ana parolayı unutursan kasa açılamaz; kurtarma yolu yoktur.
+
+$FG,18$Listede$FG$
+  Harfler              başlıkta, kullanıcı adında, adreste ve grupta arar
+  Yukarı Aşağı         kayıt seçer
+  Ctrl+C               parolayı kopyalar
+  Ctrl+B  Ctrl+U       kullanıcı adını, adresi kopyalar
+  Enter                sağdaki alanlara geçer
+  Ctrl+L               kilitler
+  Esc                  aramayı siler, sonra pencereyi kapatır
+$FG,18$Alanlarda$FG$
+  Boşluk               gizli alanı gösterir, örter (fareyle ikinci tıklama da)
+  Enter                alanı kopyalar
+  PgUp PgDn            uzun notta gezer
+Kopyalanan değer 20 saniye sonra panodan silinir. Uçbirime orta düğmeyle, editöre Ctrl+V ile yapıştırılır; uçbirime yapıştırdığın parola ekranda ve komut geçmişinde kalır.
+
+$FG,18$Güvenlik$FG$
+Beş dakika dokunulmayan kasa kilitlenir; pencere kapanınca açılmış parolalar bellekten silinir. Pencerenin kodu çekirdektedir, kurulan programlar onu değiştiremez.
+Bilmen gerekenler: bu kod bağımsız bir denetimden geçmedi. Programlar kasa dosyasını silebilir ya da değiştirebilir (içini ana parolasız okuyamazlar); bir kopyasını başka yerde tut. Ekran görüntüsü alırsan görünen parola da resme girer.
+Açılmayanlar: KDBX 3 ve öncesi, Twofish ile şifrelenen kasalar, anahtar dosyası isteyen kasalar.
+
+$FG,18$Programdan$FG$
+  Kasa(yol)            pencereyi açar
+  VaultOpen(yol)       aynısı; yol "" ise kasa kendisi bulunur

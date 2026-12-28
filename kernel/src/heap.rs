@@ -2,7 +2,11 @@
 use ayirici::Ayirici;
 use core::alloc::{GlobalAlloc, Layout};
 use core::cell::UnsafeCell;
+use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use hstd::hal::Mem;
+
+/// Açıkken bırakılan her bellek parçası sıfırlanır (parola kasası).
+pub static SIL: AtomicBool = AtomicBool::new(false);
 
 struct State {
     a: Ayirici,
@@ -51,6 +55,11 @@ unsafe impl GlobalAlloc for Heap {
         unsafe { (*self.0.get()).a.alloc(l) }
     }
     unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+        if SIL.load(Relaxed) {
+            unsafe { p.write_bytes(0, l.size()) };
+            // Derleyici ölü yazma sayıp atmasın.
+            core::hint::black_box(p);
+        }
         unsafe { (*self.0.get()).a.dealloc(p, l) }
     }
 }

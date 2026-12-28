@@ -1,7 +1,7 @@
 //! HolyC'den çağrılabilen çekirdek işlevleri.
 use crate::gfx::{self, TRANSPARENT};
 use crate::pencere::{self, cur};
-use crate::{arch, ayar, con, disk, donanim, gorev, goruntu, heap, kbd, kuran, net, pil, ses, wav, xhci, yazi};
+use crate::{arch, ayar, con, disk, donanim, gorev, goruntu, heap, kasa, kbd, kuran, net, pil, ses, wav, xhci, yazi};
 use alloc::format;
 use alloc::string::String;
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -196,6 +196,7 @@ host! {
     "PilMsg", 0, |vm: &mut Vm, _: &[Value]| vm.intern_str(&pil::mesaj());
     "SndCard", 0, |_, _| Ok(Bool(crate::hda::var()));
     "NotOpen", 0, |_, _| { pencere::notlar(); Ok(Nil) };
+    "VaultOpen", 1, |vm: &mut Vm, a: &[Value]| { let s = text(vm, a, 0); kasa::ac(&s); Ok(Nil) };
     "CfgOpen", 0, |_, _| { pencere::settings(); Ok(Nil) };
     "HomeDsk", 0, |_, _| Ok(Bool(hstd::kalici::mounted()));
     "Ticks", 0, |_, _| Ok(I64(arch::ticks() as i64));

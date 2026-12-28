@@ -36,6 +36,8 @@ pil = { path = "../crates/pil" }
 paylas = { path = "../crates/paylas" }
 dizgi = { path = "../crates/dizgi" }
 kuran = { path = "../crates/kuran" }
+kdbx = { path = "../crates/kdbx" }
+zeroize = { version = "1", default-features = false, features = ["alloc"] }
 miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
 uefi = "0.35"
 http = { path = "../crates/http" }

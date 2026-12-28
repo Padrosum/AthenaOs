@@ -155,6 +155,9 @@ U0 Web(U8 *url = "") { _Ac("U8 *TrIlkUrl = \"%s\";\n#include \"/Demo/Tarayici.HC
 // Dosyayı ya da klasörü aynı ağdaki telefona açar; adsız çağrı yalnız dosya almak içindir.
 U0 Paylas(U8 *yol = "") { _Ac("U8 *PaYol = \"%s\";\n#include \"/Paylas.HC\"\nWinClose;", yol, "Paylaşım"); }
 
+// KeePass kasası (.kdbx); yol verilmezse /Home/Kasa.kdbx. Pencere çekirdektedir: kernel/src/kasa.rs
+U0 Kasa(U8 *yol = "") { VaultOpen(yol); }
+
 // Kur'an ve meali; yer: "yasin", "2:255" ya da mealde aranacak söz.
 U0 Quran(U8 *yer = "") { _Ac("U8 *KuIlk = \"%s\";\n#include \"/Kuran.HC\"\nWinClose;", yer, "Kur'an-ı Kerim"); }
 
@@ -334,6 +337,7 @@ U0 HelpText()
   "  arkheos [betik]  Türkçe betik dili      Ad.motorice   betiği çalıştır\n";
   "  wav dosya    WAV çal            wav    sustur\n";
   "  paylas dosya telefona gönder, telefondan al (aynı ağda)\n";
+  "  kasa         parola kasası (KeePass, .kdbx)\n";
   "  kuran        Kur'an ve meali      kuran yasin   kuran 2:255   kuran sabır\n";
   "  gorev  yapılacaklar   yedek  /Home yedeği    giris  beş dakikalık rehber\n";
   "  help  ayarlar  wifi  rapor (donanım raporu)  clear  exit  shutdown\n\n";

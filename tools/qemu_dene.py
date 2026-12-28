@@ -1684,6 +1684,125 @@ def paylasim(r):
         vm.shot("y3-yalniz-alma")
 
 
+def kasa_kilit(r):
+    """Beş dakika dokunulmayan kasa kilitlenir. Yalnız UZUN=1 ile."""
+    with tempfile.TemporaryDirectory(prefix="rt-kilit-") as d:
+        img = pathlib.Path(d) / "home.img"
+        linux("mcopy", "-i", yeni_disk(img, "64"), str(ROOT / "crates/kdbx/tests/veri/agir.kdbx"), "::Kasa.kdbx")
+        with makine(r, "kilit", img) as vm:
+            vm.type("kasa\n")
+            time.sleep(1)
+            vm.type("p\n")
+            vm.wait("[Kasa] açıldı\n", t=40)
+            time.sleep(285)
+            r.denetle("süre dolmadan açık", bellekte(vm, "p299-ğ")[0] != (0, 0))
+            time.sleep(25)
+            r.denetle("beş dakikada kilitlendi", bellekte(vm, "p299-ğ")[0] == (0, 0))
+            vm.shot("v12-kendi-kilidi")
+            tus(vm, "esc")
+            kapat(vm)
+
+
+def bellekte(vm, *sozler):
+    """Makinenin bütün belleğini döker; sözlerin UTF-8 ve UTF-32 hâllerinin geçiş sayıları."""
+    f = vm.tmp / "bellek.bin"
+    vm("pmemsave", val=0, size=512 << 20, filename=str(f))
+    b = f.read_bytes()
+    f.unlink()
+    return [(b.count(s.encode()), b.count(s.encode("utf-32-le"))) for s in sozler]
+
+
+def kasa(r):
+    """KeePass kasası: yanlış parola, arama, gösterme, kopyalama, panonun silinmesi, kapanınca belleğin temizliği."""
+    veri = ROOT / "crates/kdbx/tests/veri"
+    GIZLI, NOT, ANA = "Il1O0-zQx#9v{Kd}", "Kart kaybolursa", "deneme123"
+
+    def ac(vm, parola, sonuc="açıldı"):
+        t = len(vm.out())
+        vm.type(parola + "\n")
+        vm.wait(f"[Kasa] {sonuc}\n", t, 40)
+        time.sleep(0.4)
+
+    with tempfile.TemporaryDirectory(prefix="rt-kasa-") as d:
+        img = pathlib.Path(d) / "home.img"
+        part = yeni_disk(img, "64")
+        linux("mcopy", "-i", part, str(veri / "ornek.kdbx"), "::Kasa.kdbx")
+        linux("mcopy", "-i", part, str(veri / "agir.kdbx"), "::agir.kdbx")
+        with makine(r, "kasa1", img) as vm:
+            vm.type("kasa\n")
+            time.sleep(1)
+            ac(vm, "yanlis", "açılmadı")
+            vm.shot("v1-yanlis")
+            vm.type(ANA)
+            vm.shot("v2-parola")
+            ac(vm, "")
+            vm.shot("v3-acik")
+            vm.type("banka")
+            tus(vm, "ret", "down", "down", "down", "spc")
+            time.sleep(0.4)
+            vm.shot("v4-not")
+            var = bellekte(vm, NOT)
+            r.denetle("ölçü çalışıyor: açıkken not bellekte", sum(var[0]) > 0, str(var))
+            tus(vm, "esc", "esc")
+            vm.type("git")
+            tus(vm, "ret", "down", "spc")
+            time.sleep(0.4)
+            vm.shot("v5-parola-acik")
+            tus(vm, "ret")
+            vm.shot("v6-kopya")
+            tus(vm, "esc", "esc", "ctrl-l")
+            time.sleep(0.4)
+            vm.shot("v7-kilit")
+            tus(vm, "esc")
+            time.sleep(0.4)
+            # Panodaki değer yapıştırılabiliyor: orta düğme.
+            git(vm, 200, 300)
+            t = len(vm.out())
+            vm.type('"')
+            olay(vm, "btn", down=True, button="middle")
+            time.sleep(0.1)
+            olay(vm, "btn", down=False, button="middle")
+            time.sleep(0.3)
+            vm.type('\\n";\n')
+            time.sleep(0.5)
+            r.denetle("parola yapıştırıldı", vm.out()[t:].count(GIZLI) == 2, vm.out()[t:])
+            kapat(vm)
+        with makine(r, "kasa2", img) as vm:
+            vm.type("kasa\n")
+            time.sleep(1)
+            ac(vm, ANA)
+            vm.type("git")
+            tus(vm, "ctrl-c", "ret", "down", "spc")
+            time.sleep(0.3)
+            pano = bellekte(vm, GIZLI)[0]
+            r.denetle("pano dolu", pano[1] > 0, str(pano))
+            tus(vm, "esc", "esc", "esc")
+            time.sleep(21)
+            kalan = bellekte(vm, GIZLI, NOT, ANA, "mavi-kaplan-71")
+            r.denetle("kapanınca bellekte parola kalmadı", kalan == [(0, 0)] * 4, str(kalan))
+            vm.type("kasa agir.kdbx\n")  # 64 MB, 14 tur
+            time.sleep(1)
+            t0 = time.time()
+            ac(vm, "p")
+            r.say(f"ağır kasa {time.time() - t0:.1f} sn")
+            vm.shot("v9-agir")
+            tus(vm, "esc", "esc")
+            time.sleep(0.5)
+            vm.type("kasa /Home/Kullanici.txt\n")
+            time.sleep(1)
+            ac(vm, "p", "açılmadı")
+            vm.shot("v10-yabanci")
+            tus(vm, "esc")
+            vm.type("kasa yok.kdbx\n")
+            time.sleep(1)
+            vm.shot("v11-yok")
+            tus(vm, "esc")
+            time.sleep(0.5)
+            vm.case("pencere kapandı", "TaskRep;", "Uçbirim", no=["Kasa", "error"])
+            kapat(vm)
+        r.denetle("dosya değişmedi", subprocess.run(["mcopy", "-i", part, "::Kasa.kdbx", "-"], capture_output=True).stdout == (veri / "ornek.kdbx").read_bytes())
+
+
 def kuran(r):
     """Kur'an okuma: sure listesi, ayete gitme, mealde arama, kaldığın yer, görünüm, yumuşak yazı."""
     with tempfile.TemporaryDirectory(prefix="rt-kuran-") as d:
@@ -3841,7 +3960,7 @@ def ag_kart(r, d, net):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu, saat, donanim_raporu, kullanici, pil, notlar, paylasim, kuran)
+    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu, saat, donanim_raporu, kullanici, pil, notlar, paylasim, kuran, kasa, kasa_kilit)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -3861,8 +3980,10 @@ jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik",
 jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("cozunurluk", cozunurluk), ("tekerlek", tekerlek), ("bellek", bellek)]
-jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu), ("saat", saat), ("rapor", donanim_raporu), ("kullanici", kullanici), ("pil", pil), ("not", notlar), ("paylas", paylasim), ("kuran", kuran)]
+jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu), ("saat", saat), ("rapor", donanim_raporu), ("kullanici", kullanici), ("pil", pil), ("not", notlar), ("paylas", paylasim), ("kuran", kuran), ("kasa", kasa)]
 jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("wifi", wifi), ("kurulum", kurulum), ("pvim", pvim), ("pkg", pkg), ("arkheos", arkheos), ("arkheos2", arkheos2), ("arkheos3", arkheos3)]
+if os.environ.get("UZUN"):
+    jobs += [("kasakilit", kasa_kilit)]
 if os.environ.get("SURUM"):
     jobs += [("surum", surum)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil

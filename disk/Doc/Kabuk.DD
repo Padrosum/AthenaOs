@@ -90,6 +90,9 @@ $HL,1$  U8 *kul = KulAd, *resim = KulResim;
   if (*kul) "Merhaba %s\n", kul;
   if (resim) GrSprite(280, 200, 64, 64, resim, 0);$HL,0$
 
+$FG,18$Parola kasası$FG$
+$FG,19$kasa$FG$ KeePass dosyanı (/Home/Kasa.kdbx) açar. Ayrıntısı: $LK,"Parola kasası",A="FI:/Doc/Kasa.DD"$
+
 $FG,18$Kur'an okuma$FG$
 $FG,19$kuran$FG$ Arapça metni ve Elmalılı mealini açar, $FG,19$kuran 2:255$FG$ ayete gider. Ayrıntısı: $LK,"Kur'an okuma",A="FI:/Doc/Kuran.DD"$
 

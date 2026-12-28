@@ -1,0 +1,15 @@
+[package]
+name = "kdbx"
+description = "KeePass 4 (KDBX4) kasasını açar: Argon2 ya da AES-KDF, AES-CBC ya da ChaCha20. Dosyaya yazmaz"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aes = { version = "=0.9.4", default-features = false }
+argon2 = { version = "=0.6.0", default-features = false }
+chacha20 = { version = "=0.10.2", default-features = false, features = ["cipher"] }
+hmac = { version = "=0.13.0", default-features = false }
+miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
+sha2 = { version = "=0.11.3", default-features = false }
+zeroize = { version = "1", default-features = false, features = ["alloc"] }

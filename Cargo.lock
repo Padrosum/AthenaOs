@@ -663,6 +663,7 @@ dependencies = [
  "holyp",
  "hstd",
  "http",
+ "kdbx",
  "kuran",
  "luks",
  "metin",
@@ -681,6 +682,20 @@ dependencies = [
  "usbbellek",
  "wav",
  "wifi80211",
+ "zeroize",
+]
+
+[[package]]
+name = "kdbx"
+version = "1.1.0"
+dependencies = [
+ "aes",
+ "argon2",
+ "chacha20",
+ "hmac",
+ "miniz_oxide",
+ "sha2",
+ "zeroize",
 ]
 
 [[package]]

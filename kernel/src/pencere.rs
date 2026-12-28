@@ -554,6 +554,10 @@ pub fn settings() {
     tek("Sistem Ayarları", Place::Beside, crate::settings);
 }
 
+pub fn kasa() {
+    tek("Kasa", Place::Full, crate::kasa::run);
+}
+
 pub fn notlar() {
     tek("Notlar", Place::Full, crate::notlar);
 }
@@ -1139,6 +1143,7 @@ pub fn run() -> ! {
         hstd::kalici::tick(now);
         crate::xhci::tick();
         wav::topla();
+        ed::pano_tur(now);
         input();
         let since = now - LAST_DRAW.load(Relaxed);
         let flip = FLIP.load(Relaxed);

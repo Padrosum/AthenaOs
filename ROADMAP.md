@@ -118,6 +118,9 @@ Adı KatharsisOS olan ilk sürüm.
   - **Bitti:** ThinkPad E16'da Wi-Fi üzerinden bir telefonla iki yönde de dosya aktarılıyor.
 
 ### Sürüm bekleyen
+- **Parola kasası, 1. adım** (QEMU'da sınandı): `kasa`, KeePass 4 dosyasını açar; arama, gösterme, kopyalama, kendiliğinden kilit.
+  - Dosyaya yazmaz. KDBX 3, Twofish ve anahtar dosyası desteklenmez. Bağımsız denetimden geçmedi.
+  - **2. adım:** yeni kasa, kayıt ekleme, değiştirme, silme. KeePassXC ile iki yönlü sınanmadan açılmaz.
 - **Kur'an okuma** (QEMU'da sınandı): `kuran`, Arapça metin ve Elmalılı'nın özgün meali, arama, kaldığın yer.
   - Yumuşak kenarlı yazı (`GrText`) bütün programlara açık.
 

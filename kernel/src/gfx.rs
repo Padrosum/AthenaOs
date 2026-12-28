@@ -74,6 +74,12 @@ pub fn ton(c: u8, pay: u8) -> u8 {
     }
 }
 
+/// `var`, `yeni` ile aynı tonların daha koyusu mu?
+pub fn ton_koyu(var: i64, yeni: u8) -> bool {
+    let sira = |c: i64| usize::try_from(c).ok()?.checked_sub(TON_AT).filter(|i| *i < TONLAR.len() * 16);
+    sira(var).zip(sira(yeni.into())).is_some_and(|(v, y)| v / 16 == y / 16 && v > y)
+}
+
 /// Programların verebildiği renk: temel renkler ve tonlar.
 pub fn gecerli(c: u8) -> bool {
     c < COLORS || (TON_AT..TON_AT + TONLAR.len() * 16).contains(&(c as usize))
@@ -425,6 +431,16 @@ impl Layer {
             } else {
                 x -= 1;
                 e += 2 * (y - x) + 1;
+            }
+        }
+    }
+
+    /// İki kat büyük tek harf.
+    pub fn harf2(&mut self, x: i64, y: i64, ch: char, c: u8) {
+        let g = glyph(ch) as usize * 8;
+        for r in 0..8 {
+            for b in (0..8).filter(|b| FONT[g + r] >> b & 1 != 0) {
+                self.rect(x + b * 2, y + r as i64 * 2, 2, 2, c);
             }
         }
     }

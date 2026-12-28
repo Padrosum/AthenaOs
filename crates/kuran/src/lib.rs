@@ -56,7 +56,7 @@ impl Metin {
 
 /// Aramada ayrı sayılmayan yazımları birleştirir: büyük küçük harf, şapka, kesme imi, Türkçe harfin
 /// noktasızı. Sonuç `out`a yazılır.
-fn katla(s: &str, out: &mut String) {
+pub fn katla(s: &str, out: &mut String) {
     out.clear();
     for c in s.chars() {
         out.push(match c {

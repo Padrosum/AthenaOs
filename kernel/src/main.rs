@@ -24,6 +24,7 @@ mod gorev;
 mod hda;
 mod heap;
 mod ipucu;
+mod kasa;
 mod kbd;
 mod kuran;
 mod net;
@@ -173,7 +174,7 @@ const ALONE: [(&str, &str); 12] = [
     ("notlar", "Not;"),
     ("rapor", "#include \"/Lib/Rapor.HC\"\nRapor;"),
 ];
-const WITH_ARG: [(&str, &str); 14] = [
+const WITH_ARG: [(&str, &str); 15] = [
     ("cd", "Cd"),
     ("ls", "Ls"),
     ("pwd", "Pwd"),
@@ -186,6 +187,7 @@ const WITH_ARG: [(&str, &str); 14] = [
     ("wav", "Wav"),
     ("paylas", "Paylas"),
     ("kuran", "Quran"),
+    ("kasa", "Kasa"),
     ("pkg", "Pkg"),
     ("arkheos", "Arkheos"),
 ];

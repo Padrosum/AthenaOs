@@ -40,17 +40,36 @@ pub fn ciz(l: &mut Layer, yer: [i64; 4], s: &str, renk: u8, orta: bool) -> usize
         }
     };
     let yuk = d.blok.boy;
-    if renk != TRANSPARENT {
-        for (j, satir) in d.blok.px.chunks_exact(d.blok.en).enumerate() {
-            let y = y.saturating_add(j as i64);
-            if !(0..gfx::h() as i64).contains(&y) {
-                continue;
-            }
-            for (i, p) in satir.iter().enumerate().filter(|p| *p.1 != 0) {
-                l.plot(x.saturating_add(i as i64), y, gfx::ton(renk, *p));
+    bas(l, x, y, &d.blok, renk);
+    hazir.push(d);
+    yuk
+}
+
+/// `ciz` gibi, ama metin saklanmaz.
+pub fn gizli(l: &mut Layer, yer: [i64; 4], s: &str, renk: u8, orta: bool) -> usize {
+    let [x, y, en, boy] = yer;
+    let en = en.clamp(1, gfx::w() as i64) as usize;
+    let hiza = if orta { Hiza::Orta } else { Hiza::Dogal };
+    let b = DIZGI.get().get_or_insert_with(Dizgi::new).diz(s, en, boy as usize, hiza);
+    bas(l, x, y, &b, renk);
+    b.boy
+}
+
+fn bas(l: &mut Layer, x: i64, y: i64, b: &Blok, renk: u8) {
+    if renk == TRANSPARENT {
+        return;
+    }
+    for (j, satir) in b.px.chunks_exact(b.en).enumerate() {
+        let y = y.saturating_add(j as i64);
+        if !(0..gfx::h() as i64).contains(&y) {
+            continue;
+        }
+        for (i, p) in satir.iter().enumerate().filter(|p| *p.1 != 0) {
+            // Gölgeli zeminde harfin soluk kenarı zeminden açık kalmasın.
+            let (x, t) = (x.saturating_add(i as i64), gfx::ton(renk, *p));
+            if !gfx::ton_koyu(l.peek(x, y), t) {
+                l.plot(x, y, t);
             }
         }
     }
-    hazir.push(d);
-    yuk
 }

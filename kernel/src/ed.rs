@@ -1,5 +1,6 @@
 //! Metin editörü. `Ed` verilen hücre dikdörtgenine çizer, tuşları tek tek alır ve genel durum
 //! tutmaz; `run` onun penceresinin görevidir. F5, programı ayrı bir pencerede çalıştırır.
+use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use crate::belge::light;
 use crate::gfx::{Cell, cols, glyph};
 use crate::global::Global;
@@ -32,7 +33,32 @@ pub fn set_clip(part: Part) -> bool {
         return false;
     }
     *CLIP.get() = Some(part);
+    CLIP_SON.store(u64::MAX, Relaxed);
     true
+}
+
+/// Panodaki değerin silineceği an; süresizse `u64::MAX`.
+static CLIP_SON: AtomicU64 = AtomicU64::new(u64::MAX);
+
+/// Panoya `son` anına kadar yazar.
+pub fn set_clip_sureli(part: Part, son: u64) -> bool {
+    let tamam = set_clip(part);
+    if tamam {
+        CLIP_SON.store(son, Relaxed);
+    }
+    tamam
+}
+
+/// Süresi dolan panoyu siler. Zamanlayıcıdan.
+pub fn pano_tur(now: u64) {
+    if now >= CLIP_SON.load(Relaxed) {
+        CLIP_SON.store(u64::MAX, Relaxed);
+        for l in CLIP.get().iter_mut().flatten() {
+            l.text.fill('\0');
+            core::hint::black_box(&l.text);
+        }
+        *CLIP.get() = None;
+    }
 }
 
 /// Panodaki metni kabuğa yapıştırılmak üzere `out`a ekler.
