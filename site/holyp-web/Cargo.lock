@@ -10,7 +10,7 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "blok"
-version = "1.0.0"
+version = "1.1.0"
 
 [[package]]
 name = "equivalent"
@@ -20,7 +20,7 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
 name = "fat"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "blok",
 ]
@@ -59,7 +59,7 @@ dependencies = [
 
 [[package]]
 name = "hstd"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "blok",
  "fat",
