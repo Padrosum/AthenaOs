@@ -5,7 +5,7 @@
 
 U0 Clear() { Cls; }
 
-U0 Ver() { "KatharsisOS 1.0.0, HolyP 1.10 Veronica\n"; }
+U0 Ver() { "KatharsisOS 1.1.0, HolyP 1.10 Veronica\n"; }
 
 // Tema, çözünürlük, klavye ve ses; seçimler /Home'da saklanır.
 U0 Ayarlar() { CfgOpen; }
@@ -359,5 +359,5 @@ U0 Help()
     HelpText;
 }
 
-"$FG,18$KatharsisOS 1.0.0$FG$\n";
+"$FG,18$KatharsisOS 1.1.0$FG$\n";
 "TempleOs-Like İşletim Sistemi\n\n";

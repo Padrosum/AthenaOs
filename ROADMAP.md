@@ -107,9 +107,19 @@ Yazıldı, QEMU'da sınandı, ThinkPad E16 Gen 1'de denendi. İlk indirilebilir 
   - **Bitti:** QEMU'daki aygıtlar raporda doğru görünüyor; ThinkPad E16'da alınan dosya Linux'ta okunuyor.
 - Türkçe kullanım kılavuzu ve HolyP dersleri sistemin içinde.
 
+### 1.1
+Adı KatharsisOS olan ilk sürüm.
+- **Pil göstergesi, ses düzeyi, not defteri** (QEMU'da sınandı, gerçek bilgisayarda denenecek)
+  - Pil ACPI'den okunur: üst çubuk, Ayarlar > Sistem, `rapor`, %10 uyarısı.
+  - Ses düzeyi Ayarlar > Ses'te ve klavyenin ses tuşlarında; not defteri `not` ya da `Ctrl+Alt+N`.
+  - **Bitti:** ThinkPad E16'da pilin yüzdesi Linux'un gösterdiğiyle aynı; ses tuşları çalışıyor.
+- **Ağdan dosya paylaşımı** (QEMU'da sınandı, gerçek bilgisayarda denenecek)
+  - `paylas dosya`: telefon karekodu okutur, tarayıcıdan indirir ya da dosya gönderir.
+  - **Bitti:** ThinkPad E16'da Wi-Fi üzerinden bir telefonla iki yönde de dosya aktarılıyor.
+
 ## Sıradakiler
 
-### 1.1
+### 1.2
 1. **Sistemin içinden güncelleme**
    - Yeni sürümü GitHub'dan indirir, SHA-256 özetini denetler, eski sürümü yedekte tutar.
    - **Bitti:** Güncellemeden sonra kullanıcının dosyaları duruyor; yarıda kesilen ya da bozuk inen güncellemede eski sürüm açılıyor.
@@ -118,13 +128,6 @@ Yazıldı, QEMU'da sınandı, ThinkPad E16 Gen 1'de denendi. İlk indirilebilir 
    - **Bitti:** Rehber yeni kurulumda bir kez açılıyor; seçilenler yeniden açılışta duruyor.
 3. **İkinci bilgisayar:** sistem ThinkPad E16 dışında bir bilgisayarda denenir.
 4. **I2C dokunmatik yüzey:** yetişirse girer, sürümü bekletmez.
-5. **Pil göstergesi, ses düzeyi, not defteri** (yazıldı, QEMU'da sınandı)
-   - Pil ACPI'den okunur: üst çubuk, Ayarlar > Sistem, `rapor`, %10 uyarısı.
-   - Ses düzeyi Ayarlar > Ses'te ve klavyenin ses tuşlarında; not defteri `not` ya da `Ctrl+Alt+N`.
-   - **Bitti:** ThinkPad E16'da pilin yüzdesi Linux'un gösterdiğiyle aynı; ses tuşları çalışıyor.
-6. **Ağdan dosya paylaşımı** (yazıldı, QEMU'da sınandı)
-   - `paylas dosya`: telefon karekodu okutur, tarayıcıdan indirir ya da dosya gönderir.
-   - **Bitti:** ThinkPad E16'da Wi-Fi üzerinden bir telefonla iki yönde de dosya aktarılıyor.
 
 ### Sonrası
 Sırası belli değil.
