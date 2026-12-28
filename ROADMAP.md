@@ -117,24 +117,27 @@ Adı KatharsisOS olan ilk sürüm.
   - `paylas dosya`: telefon karekodu okutur, tarayıcıdan indirir ya da dosya gönderir.
   - **Bitti:** ThinkPad E16'da Wi-Fi üzerinden bir telefonla iki yönde de dosya aktarılıyor.
 
-### Sürüm bekleyen
+### 1.2
+Gizlilik ve okuma. QEMU'da sınandı, gerçek bilgisayarda denenecek.
 - **Parola kasası, 1. adım** (QEMU'da sınandı): `kasa`, KeePass 4 dosyasını açar; arama, gösterme, kopyalama, kendiliğinden kilit.
   - Dosyaya yazmaz. KDBX 3, Twofish ve anahtar dosyası desteklenmez. Bağımsız denetimden geçmedi.
-  - **2. adım:** yeni kasa, kayıt ekleme, değiştirme, silme. KeePassXC ile iki yönlü sınanmadan açılmaz.
 - **Kur'an okuma** (QEMU'da sınandı): `kuran`, Arapça metin ve Elmalılı'nın özgün meali, arama, kaldığın yer.
   - Yumuşak kenarlı yazı (`GrText`) bütün programlara açık.
 
 ## Sıradakiler
 
-### 1.2
-1. **Sistemin içinden güncelleme**
+### 1.3
+1. **Parola kasası, 2. adım**
+   - Yeni kasa, kayıt ekleme, değiştirme, silme. Kayıt yeni dosyaya yazılır, doğrulanır, eskisi yedek kalır.
+   - **Bitti:** burada değiştirilen kasa KeePassXC'de, orada değiştirilen burada kayıpsız açılıyor.
+2. **Sistemin içinden güncelleme**
    - Yeni sürümü GitHub'dan indirir, SHA-256 özetini denetler, eski sürümü yedekte tutar.
    - **Bitti:** Güncellemeden sonra kullanıcının dosyaları duruyor; yarıda kesilen ya da bozuk inen güncellemede eski sürüm açılıyor.
-2. **İlk açılış rehberi** (ad sorma 1.0'da)
+3. **İlk açılış rehberi** (ad sorma 1.0'da)
    - Klavye, saat dilimi ve Wi-Fi sorulur, ardından Giriş belgesi önerilir. Her adım atlanabilir, sonra yeniden açılabilir.
    - **Bitti:** Rehber yeni kurulumda bir kez açılıyor; seçilenler yeniden açılışta duruyor.
-3. **İkinci bilgisayar:** sistem ThinkPad E16 dışında bir bilgisayarda denenir.
-4. **I2C dokunmatik yüzey:** yetişirse girer, sürümü bekletmez.
+4. **İkinci bilgisayar:** sistem ThinkPad E16 dışında bir bilgisayarda denenir.
+5. **I2C dokunmatik yüzey:** yetişirse girer, sürümü bekletmez.
 
 ### Sonrası
 Sırası belli değil.
@@ -145,8 +148,6 @@ Sırası belli değil.
 
 ## Karar bekleyenler
 
-- **Kur'an okuyucu:** MescidOs'taki gibi istenirse 0.6'nın üstüne kurulur. MescidOs kaynağı bu
-  bilgisayarda yok; metin yeniden alınıp doğrulanmalı.
 - **JIT:** holyp'nin yol haritası 1.x'in yorumlayıcı kalacağını söylüyor. Gerekirse JIT burada,
   aynı bayt kodunun üstünde ayrı bir crate olur. Önce 0.4'teki oyunun gerçekten yavaş kalıp
   kalmadığı ölçülür.

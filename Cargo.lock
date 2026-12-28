@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "acpi-tablo"
-version = "1.1.0"
+version = "1.2.0"
 
 [[package]]
 name = "adler2"
@@ -75,7 +75,7 @@ dependencies = [
 
 [[package]]
 name = "arkheos"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "libm",
  "metin",
@@ -89,7 +89,7 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "ayirici"
-version = "1.1.0"
+version = "1.2.0"
 
 [[package]]
 name = "base16ct"
@@ -142,7 +142,7 @@ dependencies = [
 
 [[package]]
 name = "blok"
-version = "1.1.0"
+version = "1.2.0"
 
 [[package]]
 name = "bytemuck"
@@ -381,7 +381,7 @@ dependencies = [
 
 [[package]]
 name = "dizgi"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "ab_glyph_rasterizer",
  "rustybuzz",
@@ -389,7 +389,7 @@ dependencies = [
 
 [[package]]
 name = "doldoc"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "renk",
 ]
@@ -464,7 +464,7 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
 name = "fat"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "blok",
 ]
@@ -562,7 +562,7 @@ dependencies = [
 
 [[package]]
 name = "hda-kodek"
-version = "1.1.0"
+version = "1.2.0"
 
 [[package]]
 name = "heapless"
@@ -576,7 +576,7 @@ dependencies = [
 
 [[package]]
 name = "hid"
-version = "1.1.0"
+version = "1.2.0"
 
 [[package]]
 name = "hkdf"
@@ -605,7 +605,7 @@ dependencies = [
 
 [[package]]
 name = "hstd"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "blok",
  "fat",
@@ -615,7 +615,7 @@ dependencies = [
 
 [[package]]
 name = "http"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "miniz_oxide",
 ]
@@ -648,7 +648,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "katharsisos"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "acpi-tablo",
  "arkheos",
@@ -687,7 +687,7 @@ dependencies = [
 
 [[package]]
 name = "kdbx"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "aes",
  "argon2",
@@ -700,7 +700,7 @@ dependencies = [
 
 [[package]]
 name = "kuran"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "miniz_oxide",
  "sha2",
@@ -726,7 +726,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "luks"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "aes",
  "argon2",
@@ -751,7 +751,7 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "metin"
-version = "1.1.0"
+version = "1.2.0"
 
 [[package]]
 name = "miniz_oxide"
@@ -764,7 +764,7 @@ dependencies = [
 
 [[package]]
 name = "mt76"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "wifi80211",
 ]
@@ -819,7 +819,7 @@ checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 
 [[package]]
 name = "paylas"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "qrcodegen-no-heap",
 ]
@@ -845,7 +845,7 @@ dependencies = [
 
 [[package]]
 name = "pil"
-version = "1.1.0"
+version = "1.2.0"
 
 [[package]]
 name = "pkcs1"
@@ -944,7 +944,7 @@ dependencies = [
 
 [[package]]
 name = "pvim-dene"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "holyp",
  "hstd",
@@ -979,14 +979,14 @@ checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
 
 [[package]]
 name = "redsea"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "blok",
 ]
 
 [[package]]
 name = "renk"
-version = "1.1.0"
+version = "1.2.0"
 
 [[package]]
 name = "rfc6979"
@@ -1035,7 +1035,7 @@ dependencies = [
 
 [[package]]
 name = "rtl8168"
-version = "1.1.0"
+version = "1.2.0"
 
 [[package]]
 name = "rustc_version"
@@ -1233,7 +1233,7 @@ checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
 name = "smbios"
-version = "1.1.0"
+version = "1.2.0"
 
 [[package]]
 name = "smoltcp"
@@ -1295,7 +1295,7 @@ dependencies = [
 
 [[package]]
 name = "tarayici-dene"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "holyp",
  "hstd",
@@ -1323,7 +1323,7 @@ dependencies = [
 
 [[package]]
 name = "tls"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "rustls",
  "rustls-rustcrypto",
@@ -1446,7 +1446,7 @@ checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 
 [[package]]
 name = "usbbellek"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "blok",
 ]
@@ -1459,7 +1459,7 @@ checksum = "ccf3ec651a847eb01de73ccad15eb7d99f80485de043efb2f370cd654f4ea44b"
 
 [[package]]
 name = "wav"
-version = "1.1.0"
+version = "1.2.0"
 
 [[package]]
 name = "webpki-roots"
@@ -1472,7 +1472,7 @@ dependencies = [
 
 [[package]]
 name = "wifi80211"
-version = "1.1.0"
+version = "1.2.0"
 
 [[package]]
 name = "windows-sys"
