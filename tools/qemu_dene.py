@@ -89,7 +89,7 @@ class Vm(Rapor):
         self("qmp_capabilities")
         t0 = time.time()
         try:
-            self.wait(bekle, t=20 if KVM else 120)
+            self.wait(bekle, t=60 if KVM else 120)  # bütün gruplar birlikte açılırken yavaşlar
         except AssertionError:
             for c in ("info registers",):
                 self.say(self("human-monitor-command", **{"command-line": c})[:420])
