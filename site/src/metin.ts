@@ -1,12 +1,11 @@
 export type Dil = "tr" | "en";
 
 /** Yayındaki sürüm. Yeni sürüm GitHub'a yüklenince burayı da değiştir. */
-export const SURUM = "1.0.0";
+export const SURUM = "1.1.0";
 export const DEPO = "https://github.com/Padrosum/KatharsisOS";
 const indir = `${DEPO}/releases/download/v${SURUM}`;
-// 1.0.0 eski adla yayımlandı; sonraki sürümde dosyalar KatharsisOS- ile başlar.
-export const USB = `AthenaOs-${SURUM}-usb.img.xz`;
-export const ISO = `AthenaOs-${SURUM}.iso`;
+export const USB = `KatharsisOS-${SURUM}-usb.img.xz`;
+export const ISO = `KatharsisOS-${SURUM}.iso`;
 export const USB_URL = `${indir}/${USB}`;
 export const ISO_URL = `${indir}/${ISO}`;
 
