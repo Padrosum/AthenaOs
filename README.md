@@ -19,9 +19,10 @@ ve bir bilgisayarın içini kurcalamak içindir.
 |---|---|
 | ![Satranç paketi](docs/ekran/satranc.png) | ![İstila paketi](docs/ekran/istila.png) |
 | ![Tarayıcıda Vikipedi](docs/ekran/tarayici.png) | ![pvim editörü](docs/ekran/pvim.png) |
+| ![Sistemin ezgisi Arınma](docs/ekran/arinma.png) | ![Kısayollar penceresi](docs/ekran/kisayollar.png) |
 
 **Bu sayfada:** [Neler yapabilirsin](#neler-yapabilirsin) · [İndir](#indir) · [QEMU'da dene](#qemuda-dene) ·
-[USB belleğe kur](#usb-belleğe-kur) · [Açınca ne yapmalı](#açınca-ne-yapmalı) · [Paketler](#paketler) ·
+[USB belleğe kur](#usb-belleğe-kur) · [Açınca ne yapmalı](#açınca-ne-yapmalı) · [Arkheos](#arkheos-küçük-araçlar) · [Paketler](#paketler) ·
 [Güncelle ve yedekle](#güncelle-ve-yedekle) · [Sık sorulanlar](#sık-sorulanlar) ·
 [Geliştirme](#geliştirme)
 
@@ -56,6 +57,13 @@ KatharsisOS'un eski adı AthenaOs'tu; 1.0.0 ve öncesinin dosyaları ile USB bel
 
 Sonra [açmak için](#usb-belleğe-kur) adımlarını izle. Hazır imaj şifresizdir ve dosyaların için yaklaşık 445 MB yer
 ayırır. Şifreli ya da daha büyük alan için aşağıdaki kurulum aracını kullan.
+
+**1.2.0'dan sonra eklenenler:** Aşağıdakiler hazır dosyalarda henüz yok. Denemek için [kaynaktan derle](#qemuda-dene);
+bir sonraki sürümle gelecekler.
+
+- Eski saat devresi (PIT) kapalı olan bilgisayarlarda açılış; 1.2.0 bunlarda açılmıyor
+- Intel I219 kablolu ağ ve DSP'li Intel dizüstülerde HD Audio sesi; ikisi de gerçek bilgisayarda denenmedi
+- `muzik` komutu ve isteğe bağlı açılış ezgisi (`ayarlar` > Ses)
 
 **Sanal makinede:** makineyi UEFI (OVMF) ile kur, Secure Boot'u kapat, en az 512 MB bellek ver, ISO'yu tak. QEMU ile:
 
@@ -92,11 +100,11 @@ desteklenip desteklenmediğine [docs/DONANIM.md](docs/DONANIM.md) sayfasından b
 > bilgisayarın kendi diski listede "dokunulmayacak" diye görünür ve bunu aşan bir seçenek yoktur.
 
 **Pencereyle (derlemek gerekmez):** [Sürümler](https://github.com/Padrosum/KatharsisOS/releases) sayfasındaki en yeni
-"USB aracı" başlığından `AthenaOs-USB-x86_64.AppImage` dosyasını indir, sonra:
+"USB aracı" başlığından `KatharsisOS-USB-x86_64.AppImage` dosyasını indir, sonra:
 
 ```bash
-chmod +x AthenaOs-USB-x86_64.AppImage
-./AthenaOs-USB-x86_64.AppImage
+chmod +x KatharsisOS-USB-x86_64.AppImage
+./KatharsisOS-USB-x86_64.AppImage
 ```
 
 Kurar, günceller, yedekler, geri yükler ve denetler. Son KatharsisOS sürümünü GitHub'dan kendisi indirir, kendi yeni
@@ -138,7 +146,7 @@ yanına al: Windows sonraki açılışta onu sorabilir.
 | `ayarlar` | Sistem Ayarları: adın ve profil resmin, tema, ekran, klavye, ses, Wi-Fi, saat |
 | `not` | Not defteri: birden çok not, kendisi kaydeder (`Ctrl+Alt+N`) |
 | `kasa` | Parola kasası: KeePass dosyanı (`.kdbx`) açar, arar, kopyalar; dosyaya yazmaz |
-| `muzik` | Sistemin kendi ezgisi "Arınma"; notaları `/Demo/Arinma.HC` içinde |
+| `muzik` | Sistemin kendi ezgisi "Arınma"; notaları `/Demo/Arinma.HC` içinde (1.2.0'dan sonra eklendi) |
 | `kuran`, `kuran 2:255` | Kur'an'ın Arapçası ve Elmalılı meali; arama yapar, kaldığın yeri hatırlar |
 | `paylas resim.png` | Aynı ağdaki telefon karekodu okutup dosyayı indirir, dosya da gönderir |
 | `ressam` | Fareyle resim çiz; profil resmi de bununla çizilir |
@@ -195,10 +203,14 @@ pkg sil satranc    kaldırır
 | `yasam` | Conway'in Yaşam Oyunu |
 | `piyano` | Klavyeyle çalınan piyano |
 | `viki` | Vikipedi'de ara, özetini oku |
+| `hava` | Şehrin hava durumu ve altı günlük tahmini |
+| `takvim` | Ay görünümlü takvim, günlere not eklenir |
 | `saat` | Akrepli yelkovanlı saat |
 | `zar` | Zar atar |
 | `gunluk` | Tarihli günlük tutar |
 | `sayac` | Metindeki satır ve sözcükleri sayar |
+| `kart` | Soru cevap kartlarıyla ezber |
+| `kiyas` | Aristoteles kıyaslarının geçerliliğini sınar |
 
 Paketleri Alihan inceleyip ekler. Yine de bir paket, açtığında dosyalarını okuyabilir ve internete
 bağlanabilir. Kendi programını eklemek için HolyPKG sayfasına bak.
@@ -233,6 +245,7 @@ USB'den açıldığında dahili disklerin denetleyicilerini bile kurmaz, onlara 
 
 **Hangi bilgisayarlarda çalışıyor?**
 Şimdiye dek tek bir gerçek bilgisayarda, ThinkPad E16 Gen 1'de (AMD) açıldı ve Wi-Fi ile internete bağlandı.
+Intel işlemcili bir bilgisayarda henüz denenmedi; denersen sonucu `rapor` çıktısıyla [bildir](https://github.com/Padrosum/KatharsisOS/issues).
 Klavye ve fare için PS/2 ve USB sürücüleri var; dizüstülerin I2C dokunmatik yüzeyi çalışmaz, USB fare
 gerekebilir. Ayrıntı: [docs/DONANIM.md](docs/DONANIM.md).
 
