@@ -84,6 +84,20 @@ fn get(m: &[u8]) -> Option<Power> {
 }
 
 #[test]
+fn pm_sayaci_bulunur() {
+    let bul = |f: fn(&mut Vec<u8>)| pm_sayaci(&mem(&fake(f)), BASE);
+    assert_eq!(bul(|_| {}), None);
+    let eski = |m: &mut Vec<u8>| put(m, FADT + 76, &0x608u32.to_le_bytes());
+    assert_eq!(bul(eski), Some((Reg::Port(0x608), false)));
+    let yeni = |m: &mut Vec<u8>| {
+        put(m, FADT + 76, &0x608u32.to_le_bytes());
+        put(m, FADT + 112, &(1u32 << 8).to_le_bytes());
+        put(m, FADT + 208, &gas_bytes(1, 0x1808));
+    };
+    assert_eq!(bul(yeni), Some((Reg::Port(0x1808), true)));
+}
+
+#[test]
 fn plain_tables() {
     let p = get(&fake(|_| {})).unwrap();
     assert_eq!(

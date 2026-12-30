@@ -82,7 +82,7 @@ fn surucu_adi(d: &Device) -> Option<&'static str> {
         ahci::CLASS_AHCI => Some("ahci"),
         nvme::CLASS_NVME => Some("nvme"),
         xhci::CLASS_XHCI => Some("xhci"),
-        c if c >> 8 == hda::CLASS_HDA => Some("hda"),
+        _ if hda::tanir(d) => Some("hda"),
         _ => virtio::tanir(d).then_some("virtio-blk").or_else(|| net::surucu_adi(d)),
     }
 }

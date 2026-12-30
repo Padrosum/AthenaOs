@@ -17,6 +17,7 @@ pub use hda_kodek::RATE as HIZ;
 // Denetleyici yazmaçları
 const GCAP: usize = 0x00;
 const GCTL: usize = 0x08;
+const LLCH: usize = 0x14;
 const STATESTS: usize = 0x0E;
 const INTCTL: usize = 0x20;
 const CORBLBASE: usize = 0x40;
@@ -57,12 +58,25 @@ const STALL: u32 = 50;
 const BUDGET: u64 = 500;
 
 /// Sınıf ve alt sınıf: HD Audio.
-pub const CLASS_HDA: u32 = 0x0403;
+const CLASS_HDA: u32 = 0x0403;
+/// Ses işlemcisi (DSP) açık Intel yonga setleri HD Audio denetleyicisini bu sınıfla gösterir.
+/// Yazmaçları aynıdır; DSP'ye dokunulmaz. Aynı sınıftaki eski AC'97 kartlarının ilk BAR'ı G/Ç'dir.
+const CLASS_SES: u32 = 0x0401;
+const INTEL: u16 = 0x8086;
+
+/// Bu sürücünün denetleyicisi mi?
+pub fn tanir(d: &pci::Device) -> bool {
+    let c = d.addr.class() >> 8;
+    d.header_type == 0 && (c == CLASS_HDA || d.vendor == INTEL && c == CLASS_SES && d.addr.read_u32(0x10) & 1 == 0)
+}
 
 static HZ: AtomicU32 = AtomicU32::new(0);
 /// Akış tamponu; boşsa ses kartı yoktur.
 static BUF: AtomicPtr<u32> = AtomicPtr::new(null_mut());
+/// Çalınan yeri gösteren yazmaç.
 static LPIB: AtomicPtr<u32> = AtomicPtr::new(null_mut());
+/// Akışın denetim yazmacı.
+static AKIS: AtomicPtr<u8> = AtomicPtr::new(null_mut());
 
 #[derive(Clone, Copy)]
 struct Regs(*mut u8);
@@ -241,7 +255,7 @@ fn tune(dev: &pci::Device) {
             a.write_u16(cap.offset + 8, control & !(1 << 11));
         }
     }
-    if dev.vendor == 0x8086 {
+    if dev.vendor == INTEL {
         let v = a.read_u32(0x44);
         a.write_u32(0x44, v & !7);
     }
@@ -268,7 +282,7 @@ fn reset(r: Regs, end: u64) -> Option<u16> {
 }
 
 /// Çıkış akışını sessiz bir döngü olarak başlatır. `wide`: 64 bit adres desteği.
-fn start_stream(r: Regs, sd: usize, wide: bool, end: u64) -> Option<()> {
+fn start_stream(r: Regs, sd: usize, dpib: Option<usize>, wide: bool, end: u64) -> Option<()> {
     const BYTES: usize = RING * 4;
     // Tamponun ardında iki girdilik tanımlayıcı listesi durur.
     let mem = DmaBuf::new_zeroed(BYTES + 32, 128)?;
@@ -304,9 +318,37 @@ fn start_stream(r: Regs, sd: usize, wide: bool, end: u64) -> Option<()> {
     r.w8(sd + SD_CTL, 2);
     let buf = mem.ptr.cast::<u32>();
     mem.leak();
-    LPIB.store(unsafe { r.0.add(sd + SD_LPIB) }.cast(), Relaxed);
+    // Skylake ve sonrasında LPIB, kartın bellekten okuduğu yerin gerisinde kalır; DPIB doğrusunu
+    // verir. İlerlemiyorsa LPIB'ye dönülür.
+    let yer = dpib.filter(|&d| wait(20, end, || r.r32(d) != 0)).unwrap_or(sd + SD_LPIB);
+    LPIB.store(unsafe { r.0.add(yer) }.cast(), Relaxed);
+    AKIS.store(unsafe { r.0.add(sd + SD_CTL) }, Relaxed);
     BUF.store(buf, Release);
     Some(())
+}
+
+#[derive(Default)]
+struct Ekler {
+    /// Skylake ve sonrası: DSP (PP) yeteneği var.
+    yeni: bool,
+}
+
+/// Denetleyicinin genişletilmiş yetenek listesini gezer.
+fn yetenekler(r: Regs, size: u64) -> Ekler {
+    let mut e = Ekler::default();
+    let mut o = usize::from(r.r16(LLCH));
+    for _ in 0..10 {
+        if o < 0x80 || o % 4 != 0 || o as u64 + 4 > size {
+            break;
+        }
+        let v = r.r32(o);
+        if v == u32::MAX {
+            break;
+        }
+        e.yeni |= v >> 16 & 0xFFF == 3;
+        o = (v & 0xFFFF) as usize;
+    }
+    e
 }
 
 /// Bir denetleyiciyi dener; açılan çıkış pini sayısını döner.
@@ -322,8 +364,19 @@ fn open(dev: &pci::Device, all: &[pci::Device], r: Regs, size: u64, end: u64) ->
     if gcap == 0xFFFF || gcap >> 12 == 0 || size < (sd + SD_SIZE) as u64 {
         return None;
     }
-    let codecs = reset(r, end)?;
+    // Skylake ve sonrası: sıfırlanırken denetleyicinin saati kısılmasın (CGCTL.MISCBDCGE).
+    let ek = if dev.vendor == INTEL { yetenekler(r, size) } else { Ekler::default() };
+    let cgctl = addr.read_u32(0x48);
+    if ek.yeni {
+        addr.write_u32(0x48, cgctl & !(1 << 6));
+    }
+    let codecs = reset(r, end);
+    if ek.yeni {
+        addr.write_u32(0x48, cgctl);
+    }
+    let codecs = codecs?;
     let wide = gcap & 1 != 0;
+    let dpib = Some(0x1084 + (sd - SD0)).filter(|&d| ek.yeni && size >= d as u64 + 4);
     let mem = DmaBuf::new_zeroed(1024 + 2048, 1024)?;
     if !wide && mem.phys() + 3072 > 1 << 32 {
         return None;
@@ -342,7 +395,7 @@ fn open(dev: &pci::Device, all: &[pci::Device], r: Regs, size: u64, end: u64) ->
     }
     // Kurulumdan sonra komut gönderilmez.
     stop_rings(r, end);
-    pins.filter(|_| start_stream(r, sd, wide, end).is_some())
+    pins.filter(|_| start_stream(r, sd, dpib, wide, end).is_some())
 }
 
 /// İlk çalışan denetleyiciyi ve hoparlör/kulaklık çıkışını hazırlar.
@@ -351,7 +404,7 @@ pub fn init() {
     let mut end = None;
     for dev in &all {
         let a = dev.addr;
-        if a.class() >> 8 != CLASS_HDA {
+        if !tanir(dev) {
             continue;
         }
         pci::bildir(a, false);
@@ -388,8 +441,7 @@ pub fn tone(hz: u32) {
 /// döngüdeki son ses çalmayı sürdürür.
 pub fn shut() {
     if !BUF.load(Acquire).is_null() {
-        // LPIB yazmacı, akış denetiminin 4 bayt ardındadır.
-        unsafe { LPIB.load(Relaxed).cast::<u8>().sub(SD_LPIB).write_volatile(0) };
+        unsafe { AKIS.load(Relaxed).write_volatile(0) };
     }
 }
 

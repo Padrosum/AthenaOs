@@ -41,6 +41,31 @@ pub fn aml_tablolari() -> Vec<&'static [u8]> {
     v
 }
 
+/// ACPI sayacıyla `us` mikrosaniye bekler. Sayaç yoksa ya da ilerlemiyorsa `false`.
+pub fn pm_bekle(us: u64) -> bool {
+    let Some((r, genis)) = acpi_tablo::pm_sayaci(&phys, RSDP.load(Relaxed)) else { return false };
+    let oku = || match r {
+        Reg::Port(p) => {
+            let v: u32;
+            unsafe { asm!("in eax, dx", out("eax") v, in("dx") p, options(nomem, nostack)) }
+            v
+        }
+        Reg::Mem(a) => unsafe { (a as *const u32).read_volatile() },
+    };
+    let maske = if genis { u32::MAX } else { 0xFF_FFFF };
+    let (hedef, mut son, mut gecen, mut c) = (us * 3_579_545 / 1_000_000, oku(), 0, arch::tsc());
+    while gecen < hedef {
+        let v = oku();
+        let d = v.wrapping_sub(son) & maske;
+        if d != 0 {
+            (son, gecen, c) = (v, gecen + u64::from(d), arch::tsc());
+        } else if arch::tsc().wrapping_sub(c) > 100_000_000 {
+            return false;
+        }
+    }
+    true
+}
+
 struct Hw;
 
 impl Io for Hw {

@@ -10,7 +10,11 @@ Başka bir bilgisayarda denersen sonucu [bildir](https://github.com/Padrosum/Kat
 | USB klavye, fare ve bellek (xHCI) | Var |
 | SATA (AHCI), NVMe, virtio disk | Var; USB'den açılınca hiç kullanılmaz |
 | Ağ: virtio-net, e1000, e1000e | Var |
+| Ağ: Intel I219 (6. nesil Core ve sonrası) | Var; yalnız sahte kartla sınandı, gerçek kartta denenmedi |
+| Ağ: Intel I217/I218, I225/I226 | Yok |
 | Ses: PC hoparlörü, HD Audio | Var; düzey yalnız ses kartında değişir |
+| Ses: DSP'li Intel dizüstüler | HD Audio codec'i olanlar için var, gerçek bilgisayarda denenmedi; SoundWire/I2S hoparlörler çalışmaz |
+| Saat: PIT, yoksa yerel APIC | Var; PIT'siz açılış yalnız QEMU'da denendi |
 | Pil göstergesi (ACPI) | Var; yalnız QEMU'da sahte tabloyla denendi |
 | I2C dokunmatik yüzey | Yok |
 | Wi-Fi: MediaTek MT7921 | Var (WPA2/WPA3); gerçek kartta internete bağlandı |

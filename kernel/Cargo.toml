@@ -31,6 +31,7 @@ mt76 = { path = "../crates/mt76" }
 wifi80211 = { path = "../crates/wifi80211" }
 hid = { path = "../crates/hid" }
 rtl8168 = { path = "../crates/rtl8168" }
+i219 = { path = "../crates/i219" }
 wav = { path = "../crates/wav" }
 pil = { path = "../crates/pil" }
 paylas = { path = "../crates/paylas" }

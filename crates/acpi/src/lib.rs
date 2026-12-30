@@ -182,6 +182,13 @@ pub fn parse<'a>(mem: &impl Mem<'a>, rsdp: u64) -> Option<Power> {
     Some(p)
 }
 
+/// ACPI'nin 3,579545 MHz sayacı ve 32 bitlik olup olmadığı (değilse 24 bit). Yoksa `None`.
+pub fn pm_sayaci<'a>(mem: &impl Mem<'a>, rsdp: u64) -> Option<(Reg, bool)> {
+    let (_, _, fadt) = kok(mem, rsdp)?;
+    let r = gas(fadt, 208).or_else(|| port(u32_at(fadt, 76).into()))?;
+    Some((r, u32_at(fadt, 112) & 1 << 8 != 0))
+}
+
 /// AML yorumlamadan `Name(\_S5_, Package(){a, b, ..})` arar.
 fn find_s5(aml: &[u8]) -> Option<(u8, u8)> {
     const NAME_OP: u8 = 0x08;

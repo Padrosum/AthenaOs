@@ -333,7 +333,7 @@ pub fn kartsiz() -> String {
         return format!("Wi-Fi bağlı değil ({}); Ayarlar > Wi-Fi'den bağlan", super::wifi::mesaj_ya_da("kapalı"));
     }
     match super::rtl8168::neden() {
-        "" => "Ağ kartı yok (virtio-net, e1000, e1000e, RTL8168 ve MT7921 Wi-Fi tanınır)".into(),
+        "" => "Ağ kartı yok (virtio-net, e1000, e1000e, I219, RTL8168 ve MT7921 Wi-Fi tanınır)".into(),
         n => n.into(),
     }
 }

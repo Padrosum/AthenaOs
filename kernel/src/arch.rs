@@ -1,7 +1,7 @@
-//! x86_64 donanımı: GDT/IDT, 8259, PIT, RTC, seri port.
+//! x86_64 donanımı: GDT/IDT, 8259, PIT ya da yerel APIC zamanlayıcısı, RTC, seri port.
 use crate::global::Global;
 use core::arch::{asm, global_asm};
-use core::sync::atomic::{AtomicI64, AtomicU64, Ordering::Relaxed};
+use core::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering::Relaxed};
 
 pub fn outb(port: u16, v: u8) {
     unsafe { asm!("out dx, al", in("dx") port, in("al") v, options(nomem, nostack)) }
@@ -135,6 +135,10 @@ extern "sysv64" fn on_interrupt(f: &Frame) {
             TICKS.fetch_add(1, Relaxed);
             crate::ses::on_tick();
             crate::xhci::on_tick();
+            if APIC_SAAT.load(Relaxed) {
+                apic_yaz(APIC_EOI, 0);
+                return;
+            }
         }
         33 | 44 => crate::kbd::on_irq(),
         // 7 ve 15 sahte olabilir; sahte kesmede EOI verilmez.
@@ -164,6 +168,8 @@ static IDT: Global<[[u64; 2]; 48]> = Global::new([[0; 2]; 48]);
 static TICKS: AtomicU64 = AtomicU64::new(0);
 static TSC_PER_US: AtomicU64 = AtomicU64::new(1000);
 static BOOT_UNIX: AtomicU64 = AtomicU64::new(0);
+/// Saat kesmesi PIT'ten değil yerel APIC'ten geliyor.
+static APIC_SAAT: AtomicBool = AtomicBool::new(false);
 
 pub fn init() {
     unsafe {
@@ -206,32 +212,136 @@ pub fn init() {
     crate::kbd::init();
     unsafe { asm!("sti") }
 
-    // Zamanlayıcı gerçekten vuruyor mu? Vurmuyorsa `hlt` sonsuza dek uyur.
-    let limit = tsc();
-    let t0 = ticks();
-    while ticks() == t0 {
-        assert!(tsc() - limit < 20_000_000_000, "PIT kesmesi gelmiyor");
+    // Yeni Intel yonga setlerinde PIT kapalı olabilir; vurmuyorsa `hlt` sonsuza dek uyur.
+    if !pit_olc() {
+        apic_saat();
+    }
+    BOOT_UNIX.store(rtc_unix().saturating_sub(ticks() / 1000), Relaxed);
+}
+
+/// PIT vuruyorsa TSC'yi onunla ölçer. Sınırlar işlemci hızı bilinmeden konur: 2 milyar çevrim,
+/// bugünkü işlemcilerde 0,3-2 saniyedir.
+fn pit_olc() -> bool {
+    const SINIR: u64 = 2_000_000_000;
+    let vur = |n: u64| {
+        let c = tsc();
+        while ticks() < n {
+            if tsc().wrapping_sub(c) > SINIR {
+                return false;
+            }
+        }
+        true
+    };
+    let t0 = ticks() + 1;
+    if !vur(t0) {
+        return false;
     }
     let (c0, t0) = (tsc(), ticks());
-    while ticks() < t0 + 50 {}
+    if !vur(t0 + 50) {
+        return false;
+    }
     TSC_PER_US.store(((tsc() - c0) / 50_000).max(1), Relaxed);
-    BOOT_UNIX.store(rtc_unix().saturating_sub(ticks() / 1000), Relaxed);
+    true
+}
+
+const APIC_EOI: u32 = 0xB0;
+const APIC_SVR: u32 = 0xF0;
+const APIC_LVT_SAAT: u32 = 0x320;
+const APIC_ILK: u32 = 0x380;
+const APIC_SIMDI: u32 = 0x390;
+const APIC_BOLEN: u32 = 0x3E0;
+
+fn msr_oku(no: u32) -> u64 {
+    let (lo, hi): (u32, u32);
+    unsafe { asm!("rdmsr", in("ecx") no, out("eax") lo, out("edx") hi, options(nomem, nostack)) }
+    u64::from(hi) << 32 | u64::from(lo)
+}
+fn msr_yaz(no: u32, v: u64) {
+    unsafe { asm!("wrmsr", in("ecx") no, in("eax") v as u32, in("edx") (v >> 32) as u32, options(nostack)) }
+}
+
+/// Yerel APIC yazmacı: x2APIC kipinde MSR, değilse bellek.
+fn apic_oku(r: u32) -> u32 {
+    let taban = msr_oku(0x1B);
+    if taban & 0x400 != 0 {
+        msr_oku(0x800 + (r >> 4)) as u32
+    } else {
+        unsafe { ((taban & 0xF_FFFF_F000) as *const u32).byte_add(r as usize).read_volatile() }
+    }
+}
+fn apic_yaz(r: u32, v: u32) {
+    let taban = msr_oku(0x1B);
+    if taban & 0x400 != 0 {
+        msr_yaz(0x800 + (r >> 4), v.into());
+    } else {
+        unsafe { ((taban & 0xF_FFFF_F000) as *mut u32).byte_add(r as usize).write_volatile(v) }
+    }
+}
+
+/// 1 kHz saati yerel APIC'ten kurar. Hız, hızı sabit olan ACPI sayacıyla ölçülür; o da yoksa
+/// işlemcinin bildirdiği TSC hızı kullanılır.
+fn apic_saat() {
+    unsafe { asm!("cli") }
+    // PIT sonradan uyanırsa iki kat vurulmasın.
+    outb(0x21, inb(0x21) | 1);
+    if msr_oku(0x1B) & 0x800 == 0 {
+        msr_yaz(0x1B, msr_oku(0x1B) | 0x800);
+    }
+    // Sahte kesme 47'ye gider: onun işleyicisi de APIC'e EOI vermez. LINT0, APIC açılınca yeniden
+    // yazılır; kapalıyken maskeli kalır.
+    apic_yaz(APIC_SVR, 0x100 | 47);
+    route_pic();
+    apic_yaz(APIC_BOLEN, 0b0011); // 16'ya böl
+    apic_yaz(APIC_LVT_SAAT, 1 << 16);
+    // Ölçüm bölünürse (SMI, sanal makinede başka iş) sayaç fazla ilerler ve saat hep yavaş kalır; beş
+    // kısa ölçümün en kısası doğrudur.
+    const US: u64 = 10_000;
+    let mhz = tsc_mhz();
+    let (sayim, tsc_farki) = (0..5)
+        .map(|_| {
+            apic_yaz(APIC_ILK, u32::MAX);
+            let (a0, c0) = (apic_oku(APIC_SIMDI), tsc());
+            if !crate::acpi::pm_bekle(US) {
+                assert!(mhz > 0, "Saat kaynağı yok: PIT, ACPI sayacı ve işlemcinin bildirdiği hız bulunamadı");
+                while tsc() - c0 < mhz * US {}
+            }
+            (a0.wrapping_sub(apic_oku(APIC_SIMDI)), tsc() - c0)
+        })
+        .min()
+        .unwrap();
+    TSC_PER_US.store((tsc_farki / US).max(1), Relaxed);
+    let ms = u64::from(sayim) * 1000 / US;
+    serial(&alloc::format!("saat: APIC {ms}/ms, TSC {}/us\n", tsc_farki / US));
+    assert!(ms > 0, "Yerel APIC zamanlayıcısı saymıyor");
+    APIC_SAAT.store(true, Relaxed);
+    apic_yaz(APIC_LVT_SAAT, 1 << 17 | 32); // dönemsel
+    apic_yaz(APIC_ILK, ms as u32);
+    unsafe { asm!("sti") }
+    let (t0, c0) = (ticks(), tsc());
+    while ticks() == t0 {
+        assert!(tsc_us(tsc() - c0) < 1_000_000, "Yerel APIC kesmesi gelmiyor");
+    }
+    serial("saat: PIT vurmuyor, yerel APIC kullanılıyor\n");
+}
+
+/// İşlemcinin bildirdiği TSC hızı, MHz; bilinmiyorsa 0.
+fn tsc_mhz() -> u64 {
+    use core::arch::x86_64::__cpuid;
+    let en = __cpuid(0).eax;
+    if en >= 0x15 {
+        let r = __cpuid(0x15);
+        if r.eax != 0 && r.ebx != 0 && r.ecx != 0 {
+            return u64::from(r.ecx) * u64::from(r.ebx) / u64::from(r.eax) / 1_000_000;
+        }
+    }
+    // Kristal hızı bildirilmemişse temel hız TSC'ninkine eşittir.
+    if en >= 0x16 { u64::from(__cpuid(0x16).eax & 0xFFFF) } else { 0 }
 }
 
 /// Yerel APIC açıksa 8259 kesmelerini LINT0 üzerinden geçirir.
 fn route_pic() {
-    unsafe {
-        let (lo, hi): (u32, u32);
-        asm!("rdmsr", in("ecx") 0x1B, out("eax") lo, out("edx") hi);
-        if lo & 0x800 == 0 {
-            return;
-        }
-        if lo & 0x400 != 0 {
-            asm!("wrmsr", in("ecx") 0x835, in("eax") 0x700u32, in("edx") 0);
-        } else {
-            let base = ((hi as u64) << 32 | lo as u64) & 0xF_FFFF_F000;
-            ((base + 0x350) as *mut u32).write_volatile(0x700);
-        }
+    if msr_oku(0x1B) & 0x800 != 0 {
+        apic_yaz(0x350, 0x700);
     }
 }
 

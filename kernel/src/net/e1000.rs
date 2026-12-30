@@ -1,18 +1,23 @@
-//! Intel e1000 / e1000e (8254x ve 82574L) sürücüsü (eski tanımlayıcılar, yoklamalı).
+//! Intel e1000 / e1000e (8254x ve 82574L) ve I219 sürücüsü (eski tanımlayıcılar, yoklamalı).
+//! I219'un açılışı ve sıfırlaması `i219` sandığındadır; halkalar ortaktır.
 use super::{MAX_FRAME, MIN_FRAME, MIN_WIRE_FRAME, Nic, is_valid_mac, rd32, wait_ms, wr32};
 use crate::dma::{self, DmaBuf};
-use crate::pci;
+use crate::{arch, pci};
 use alloc::boxed::Box;
+use alloc::format;
+use alloc::string::String;
+use core::hint::spin_loop;
 use core::sync::atomic::{Ordering, fence};
+use i219::{I219, Nesil};
 
 const PCI_VENDOR_INTEL: u16 = 0x8086;
-const DEV_IDS: &[(u16, bool, &str)] = &[
-    (0x100E, false, "e1000"),
-    (0x100F, false, "e1000"),
-    (0x1004, false, "e1000"),
-    (0x10D3, true, "e1000e"),
-    (0x10F6, true, "e1000e"),
-];
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Tur {
+    E1000,
+    E1000e,
+    I219(Nesil),
+}
 
 const BAR_MIN_LEN: u64 = 0x6000;
 
@@ -148,7 +153,76 @@ fn reset_device(regs: u64) -> bool {
     }) && cur != u32::MAX
 }
 
+/// I219'un `i219` sandığına açılan yüzü.
+struct Bar {
+    regs: u64,
+    pci: pci::Addr,
+}
+
+impl i219::Io for Bar {
+    fn oku(&self, r: u32) -> u32 {
+        rd32(self.regs + u64::from(r))
+    }
+    fn yaz(&self, r: u32, v: u32) {
+        wr32(self.regs + u64::from(r), v)
+    }
+    fn ayar(&self, r: u8) -> u16 {
+        self.pci.read_u16(r)
+    }
+    fn dma(&self, acik: bool) {
+        if acik {
+            self.pci.enable_mmio_dma();
+        } else {
+            self.pci.disable_bus_master();
+        }
+    }
+    fn bellek_yaz(&self, adres: u64, v: [u32; 4]) -> bool {
+        // Açılışta bu, ürün yazılımının bıraktığı halkadır; bellek birebir eşli.
+        if adres < 0x1000 || adres >= 1 << 46 || adres % 16 != 0 {
+            return false;
+        }
+        unsafe { (adres as *mut [u32; 4]).write_volatile(v) };
+        fence(Ordering::SeqCst);
+        true
+    }
+    fn us(&self, us: u64) {
+        let t0 = arch::tsc();
+        while arch::tsc_us(arch::tsc().wrapping_sub(t0)) < us {
+            spin_loop();
+        }
+    }
+}
+
+/// I219'da bağlantı kurulunca hıza göre ayar gerekir.
+struct Hat {
+    kart: I219<Bar>,
+    /// Bağlantının görüldüğü an; yoksa kablo yok.
+    an: Option<u64>,
+    ayarli: bool,
+    deneme: u8,
+}
+
+impl Hat {
+    /// Bağlantı kurulduktan bu kadar ms sonra ayarlanır.
+    const DURUL: u64 = 50;
+
+    fn yokla(&mut self) -> bool {
+        let Some(hat) = self.kart.hat() else {
+            (self.an, self.ayarli, self.deneme) = (None, false, 0);
+            return false;
+        };
+        let an = *self.an.get_or_insert_with(arch::ticks);
+        if !self.ayarli && arch::ticks() - an >= Self::DURUL {
+            // PHY kilidi bir süre yönetim yazılımında kalabilir; ayarsız da çoğu kez çalışır.
+            self.deneme += 1;
+            self.ayarli = self.kart.baglandi(hat).is_ok() || self.deneme >= 20;
+        }
+        self.ayarli
+    }
+}
+
 pub struct E1000 {
+    hat: Option<Hat>,
     name: &'static str,
     pci: pci::Addr,
     regs: u64,
@@ -164,16 +238,22 @@ pub struct E1000 {
     tx_bufs: Option<DmaBuf>,
 }
 
-/// e1000e mi ve adı; başka kartta `None`.
-pub fn tanir(d: &pci::Device) -> Option<(bool, &'static str)> {
-    let bizim = d.header_type == 0 && d.vendor == PCI_VENDOR_INTEL;
-    DEV_IDS.iter().find(|e| bizim && e.0 == d.device).map(|e| (e.1, e.2))
+/// Kartın türü ve adı; başka kartta `None`.
+pub fn tanir(d: &pci::Device) -> Option<(Tur, &'static str)> {
+    if d.header_type != 0 || d.vendor != PCI_VENDOR_INTEL {
+        return None;
+    }
+    match d.device {
+        0x100E | 0x100F | 0x1004 => Some((Tur::E1000, "e1000")),
+        0x10D3 | 0x10F6 => Some((Tur::E1000e, "e1000e")),
+        n => i219::nesil(n).map(|n| (Tur::I219(n), "i219")),
+    }
 }
 
 pub fn find(devs: &[pci::Device]) -> Option<Box<dyn Nic>> {
     for &d in devs {
-        let Some((is_e1000e, name)) = tanir(&d) else { continue };
-        let nic = init_device(devs, d.addr, is_e1000e, name);
+        let Some((tur, name)) = tanir(&d) else { continue };
+        let nic = init_device(devs, d.addr, tur, name);
         pci::bildir(d.addr, nic.is_some());
         if let Some(nic) = nic {
             return Some(Box::new(nic));
@@ -182,7 +262,7 @@ pub fn find(devs: &[pci::Device]) -> Option<Box<dyn Nic>> {
     None
 }
 
-fn init_device(all: &[pci::Device], addr: pci::Addr, is_e1000e: bool, name: &'static str) -> Option<E1000> {
+fn init_device(all: &[pci::Device], addr: pci::Addr, tur: Tur, name: &'static str) -> Option<E1000> {
     let bar = addr.mem_bars()[0]?;
     if bar.size < BAR_MIN_LEN || dma::mmio(bar.base, BAR_MIN_LEN).is_none() {
         return None;
@@ -201,14 +281,26 @@ fn init_device(all: &[pci::Device], addr: pci::Addr, is_e1000e: bool, name: &'st
     // Sıfırlama öncesi RAL/RAH yedeği (bazı kartlarda sıfırlama temizleyebilir).
     let pre_mac = read_mac_ral(regs);
     wr32(regs + REG_IMC, u32::MAX);
-    if !reset_device(regs) {
+    let hat = if let Tur::I219(n) = tur {
+        let kart = I219::new(Bar { regs, pci: addr }, n);
+        if let Err(e) = kart.ac() {
+            arch::serial(&format!("i219: açılamadı: {e:?}\n"));
+            return None;
+        }
+        Some(Hat { kart, an: None, ayarli: false, deneme: 0 })
+    } else if reset_device(regs) {
+        None
+    } else {
         return None;
-    }
+    };
     wr32(regs + REG_IMC, u32::MAX);
     let _ = rd32(regs + REG_ICR);
 
     let mac = read_mac_ral(regs)
-        .or_else(|| read_mac_eeprom(regs, is_e1000e))
+        .or_else(|| match tur {
+            Tur::I219(_) => None, // EEPROM arabirimi yok
+            _ => read_mac_eeprom(regs, tur == Tur::E1000e),
+        })
         .or(pre_mac)?;
 
     // Kendi MAC'imizi alıcı filtresine yaz.
@@ -218,7 +310,7 @@ fn init_device(all: &[pci::Device], addr: pci::Addr, is_e1000e: bool, name: &'st
     wr32(regs + REG_RAH0, hi);
 
     // Çoklu yayın tablosunu temizle (multicast kapalı).
-    for i in 0..128u64 {
+    for i in 0..if hat.is_some() { 32 } else { 128u64 } {
         wr32(regs + REG_MTA + i * 4, 0);
     }
 
@@ -272,7 +364,7 @@ fn init_device(all: &[pci::Device], addr: pci::Addr, is_e1000e: bool, name: &'st
     wr32(regs + REG_TDLEN, (TX_DESC * size_of::<TxDesc>()) as u32);
     wr32(regs + REG_TDH, 0);
     wr32(regs + REG_TDT, 0);
-    wr32(regs + REG_TIPG, if is_e1000e { 0x0060_2008 } else { 0x0060_200A });
+    wr32(regs + REG_TIPG, if tur == Tur::E1000 { 0x0060_200A } else { 0x0060_2008 });
 
     fence(Ordering::SeqCst);
     addr.enable_mmio_dma();
@@ -284,6 +376,7 @@ fn init_device(all: &[pci::Device], addr: pci::Addr, is_e1000e: bool, name: &'st
     let _ = rd32(regs + REG_ICR);
 
     Some(E1000 {
+        hat,
         name,
         pci: addr,
         regs,
@@ -318,7 +411,17 @@ impl Nic for E1000 {
             self.shut();
             return false;
         }
-        s & STATUS_LU != 0
+        match &mut self.hat {
+            Some(h) => h.yokla(),
+            None => s & STATUS_LU != 0,
+        }
+    }
+
+    fn bilgi(&self) -> String {
+        match self.hat.as_ref().and_then(|h| h.kart.hat()) {
+            Some((hiz, cift)) => format!("{hiz} Mbit/s{}", if cift { "" } else { " yarım çift yön" }),
+            None => String::new(),
+        }
     }
 
     fn recv(&mut self, buf: &mut [u8]) -> Option<usize> {
@@ -428,6 +531,12 @@ impl Nic for E1000 {
             return;
         }
         self.dead = true;
+        if let Some(h) = &self.hat {
+            // Halka boşaltılırken kart belleğe erişebilmeli; erişimi `kapat` keser.
+            self.stopped = h.kart.kapat();
+            self.pci.disable_bus_master();
+            return;
+        }
         wr32(self.regs + REG_IMC, u32::MAX);
         wr32(self.regs + REG_RCTL, 0);
         wr32(self.regs + REG_TCTL, 0);

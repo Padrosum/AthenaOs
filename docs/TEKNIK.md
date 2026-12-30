@@ -166,6 +166,16 @@ bilgisayarlar için Realtek RTL8168g/8168h vardır: `crates/rtl8168` LeandrOS'un
 (GPL-3.0), `kernel/src/net/rtl8168.rs` onu PCI'a ve yığına bağlar. QEMU bu kartı taklit etmez; sınamaları
 (`cargo test -p rtl8168`) sahte karta karşıdır. `NetRep` çipi, hızı ve geciken yazmacı yazar.
 
+Intel I219 da `e1000.rs`'tedir: halkaları e1000e ile aynıdır, farkı PHY'yi uyandırmak ve takılmadan
+sıfırlamaktır. O adımlar `crates/i219`'dadır, Intel'in FreeBSD sürücüsünden uyarlandı (BSD-3-Clause). QEMU bu
+kartı da taklit etmez; `cargo test -p i219` sahte karta karşıdır, gerçek kartta denenmedi.
+
+### Saat
+
+1 kHz saat PIT'ten gelir. Yeni Intel yonga setlerinde PIT kapalı olabilir; açılışta vurmazsa yerel APIC
+zamanlayıcısına geçilir, hızı ACPI sayacıyla ölçülür (`arch::apic_saat`). PIT'siz makinede PC hoparlörü de
+susar. Sınaması `GRUP=pitsiz tools/qemu_dene.py`.
+
 Yığın bir tanedir, altında en çok iki kart durur (`yigin::Kart::sec`): kablo takılıysa kablolu kart, değilse
 bağlı Wi-Fi. Geçişte MAC değişir, adres baştan istenir; açık bağlantılar kopar. Açılışta 3,5 saniye içinde hat
 gelmezse kayıtlı Wi-Fi ağları aranır.

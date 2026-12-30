@@ -54,6 +54,11 @@ crates/mt76 (Linux mt76 ve LeandrOS'tan uyarlandı)
 {(ROOT / 'crates/mt76/LICENSE.mt76').read_text().strip()}
 
 {cizgi}
+crates/i219 (Intel'in FreeBSD sürücüsünden uyarlandı)
+{cizgi}
+{(ROOT / 'crates/i219/LICENSE.intel').read_text().strip()}
+
+{cizgi}
 EFI/mediatek içindeki Wi-Fi firmware'i (yalnız USB imajında; KatharsisOS'un parçası değildir)
 {cizgi}
 {(ROOT / 'tools/kurulum/LICENCE.mediatek').read_text().strip()}

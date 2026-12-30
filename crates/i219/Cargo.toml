@@ -1,0 +1,9 @@
+[package]
+name = "i219"
+description = "Intel I219 kablolu ağ: PHY'yi uyandırma, sıfırlama ve bağlantı düzeltmeleri"
+version.workspace = true
+edition.workspace = true
+# Adımlar Intel'in FreeBSD'deki sürücüsünden uyarlandı; LICENSE.intel.
+license = "BSD-3-Clause"
+
+[dependencies]

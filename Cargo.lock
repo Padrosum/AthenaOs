@@ -632,6 +632,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "i219"
+version = "1.2.0"
+
+[[package]]
 name = "inout"
 version = "0.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -663,6 +667,7 @@ dependencies = [
  "holyp",
  "hstd",
  "http",
+ "i219",
  "kdbx",
  "kuran",
  "luks",

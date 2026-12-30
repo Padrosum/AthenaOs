@@ -2134,6 +2134,41 @@ def saat(r):
             vm.case("yeniden açılışta duruyor", "Date;", "Sal 29.02.2028 08:0")
 
 
+def pitsiz(r):
+    """Yeni Intel yonga setleri gibi PIT'siz makine: saat yerel APIC'ten gelir. Hız, konağın saatiyle ölçülür."""
+    def biri(ad, ses=None):
+        alt = Rapor(ad)
+        ek = ("-audiodev", "none,id=eski", "-device", "AC97,audiodev=eski", "-audiodev", f"wav,id=kart,path={ses},out.frequency=48000",
+              "-device", "intel-hda", "-device", "hda-output,audiodev=kart") if ses else ()
+        with makine(alt, ad, ek=("-machine", "pit=off", *ek)) as vm:
+            vm.denetle("APIC saati", "yerel APIC kullanılıyor" in vm.out(), vm.out())
+            def olc(ms):
+                n = len(vm.out())
+                vm.type(f'"bas\\n"; Sleep({ms}); "son\\n";\n')
+                vm.wait("bas\n", n)
+                t = time.time()
+                vm.wait("son\n", n, t=ms / 1000 + 8)
+                return (time.time() - t) * 1000
+            # Makine doluyken sanal makineye bazı vuruşlar hiç ulaşmaz; yanlış ayarlanmış saat ise hep aynı sapar.
+            gecen = min((olc(5000) for _ in range(3)), key=lambda g: abs(g - 5000))
+            vm.denetle("5 saniye", abs(gecen - 5000) < 150, f"{gecen:.0f} ms")
+            vm.say(f"ölçüm  Sleep(5000) {gecen:.0f} ms")
+            vm.case("klavye ve sayaç", 'I64 t=Ticks; Sleep(100); "f=%d\\n", Ticks-t>=100 && Ticks-t<130;', "f=1")
+            if ses:
+                satir = re.findall(r"hda: .*", vm.out())
+                vm.denetle("yalnız HD Audio kartı alındı", len(satir) == 1 and "hazır, 1 çıkış" in satir[0], satir)
+                vm.case("Snd", "Snd(1000); Sleep(1000); Snd(0); Sleep(200);")
+            kapat(vm)
+        if ses:
+            tepe, evre, bozuk = hda_kaydi(ses)
+            alt.denetle("kesintisiz dalga", tepe > 7000 and evre > 900 and bozuk <= 2, f"tepe {tepe}, {evre} evre, {bozuk} bozuk")
+        return alt
+    with tempfile.TemporaryDirectory(prefix="rt-pitsiz-") as d, concurrent.futures.ThreadPoolExecutor(2) as ex:
+        for alt in ex.map(lambda a: biri(*a), [("pitsiz",), ("pitsiz-hda", pathlib.Path(d) / "ses.wav")]):
+            r.fails += alt.fails
+            r.lines += alt.lines
+
+
 def donanim_raporu(r):
     """`rapor`: model, PCI ve USB listesi, sürücü durumları; dosyada kimlik bilgisi yok."""
     kimlik = ["-smbios", "type=0,vendor=DeneBios,version=B1.2,date=03/04/2025",
@@ -3960,7 +3995,7 @@ def ag_kart(r, d, net):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu, saat, donanim_raporu, kullanici, pil, notlar, paylasim, kuran, kasa, kasa_kilit)
+    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu, saat, pitsiz, donanim_raporu, kullanici, pil, notlar, paylasim, kuran, kasa, kasa_kilit)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -3980,7 +4015,7 @@ jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik",
 jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("cozunurluk", cozunurluk), ("tekerlek", tekerlek), ("bellek", bellek)]
-jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu), ("saat", saat), ("rapor", donanim_raporu), ("kullanici", kullanici), ("pil", pil), ("not", notlar), ("paylas", paylasim), ("kuran", kuran), ("kasa", kasa)]
+jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu), ("saat", saat), ("pitsiz", pitsiz), ("rapor", donanim_raporu), ("kullanici", kullanici), ("pil", pil), ("not", notlar), ("paylas", paylasim), ("kuran", kuran), ("kasa", kasa)]
 jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("wifi", wifi), ("kurulum", kurulum), ("pvim", pvim), ("pkg", pkg), ("arkheos", arkheos), ("arkheos2", arkheos2), ("arkheos3", arkheos3)]
 if os.environ.get("UZUN"):
     jobs += [("kasakilit", kasa_kilit)]
