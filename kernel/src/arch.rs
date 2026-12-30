@@ -324,6 +324,10 @@ fn apic_saat() {
     serial("saat: PIT vurmuyor, yerel APIC kullanılıyor\n");
 }
 
+pub fn saat_kaynagi() -> &'static str {
+    if APIC_SAAT.load(Relaxed) { "yerel APIC (PIT kapalı)" } else { "PIT" }
+}
+
 /// İşlemcinin bildirdiği TSC hızı, MHz; bilinmiyorsa 0.
 fn tsc_mhz() -> u64 {
     use core::arch::x86_64::__cpuid;

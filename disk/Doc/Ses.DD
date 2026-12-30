@@ -56,6 +56,9 @@ Oktav ve süre, sen değiştirene kadar aynı kalır. Başta oktav 4 ve dörtlü
 $HL,1$  Play("4qE#Fq.GeA(qAhRw5C");
   PlayWait;$HL,0$
 
+Sistemin kendi ezgisi "Arınma": kabukta $FG,19$muzik$FG$. $BT,"Arınma",LM="Arinma;"$  $LK,"kodu",A="FA:/Demo/Arinma.HC"$
+Bilgisayar açılırken son sesleri duyulsun istersen: Ayarlar > Ses > Açılış ezgisi.
+
 Örnek bir eser: $BT,"Neşeye Övgü",LM="#include \"/Demo/Muzik.HC\";"$  $LK,"kodu",A="FA:/Demo/Muzik.HC"$
 
 $LK,"Başlangıç",A="FI:/Doc/Baslangic.DD"$

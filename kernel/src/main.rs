@@ -160,7 +160,7 @@ fn quote(s: &str) -> String {
     alloc::format!("\"{s}\"")
 }
 
-const ALONE: [(&str, &str); 12] = [
+const ALONE: [(&str, &str); 14] = [
     ("exit", "exit"),
     ("clear", "Clear;"),
     ("help", "Help;"),
@@ -170,6 +170,8 @@ const ALONE: [(&str, &str); 12] = [
     ("shutdown", "ShutDown;"),
     ("wifi", "Wifi;"),
     ("ressam", "Ressam;"),
+    ("muzik", "Arinma;"),
+    ("müzik", "Arinma;"),
     ("not", "Not;"),
     ("notlar", "Not;"),
     ("rapor", "#include \"/Lib/Rapor.HC\"\nRapor;"),

@@ -332,7 +332,11 @@ pub fn kartsiz() -> String {
     if super::mt7921::var() {
         return format!("Wi-Fi bağlı değil ({}); Ayarlar > Wi-Fi'den bağlan", super::wifi::mesaj_ya_da("kapalı"));
     }
-    match super::rtl8168::neden() {
+    let neden = match super::rtl8168::neden() {
+        "" => super::e1000::neden(),
+        n => n,
+    };
+    match neden {
         "" => "Ağ kartı yok (virtio-net, e1000, e1000e, I219, RTL8168 ve MT7921 Wi-Fi tanınır)".into(),
         n => n.into(),
     }

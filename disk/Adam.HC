@@ -170,6 +170,9 @@ U0 Ressam(Bool profil = FALSE)
   _Ac("#include \"/Ressam.HC\"\nReBaslat(%s);\nWinClose;", profil ? "TRUE" : "FALSE", "Ressam");
 }
 
+// KatharsisOS'un ezgisi, kendi penceresinde. Notaları /Demo/Arinma.HC içinde.
+U0 Arinma() { WinOpen("#include \"/Demo/Arinma.HC\"\nWinClose;", "Arınma"); }
+
 // Not defteri; tek penceresi vardır, açıksa öne gelir.
 U0 Not() { NotOpen; }
 
@@ -256,6 +259,11 @@ U8 *KulResim()
 U0 KulKarsila()
 {
   U8 *s;
+  if (CfgGet("acilis")) {  // Ayarlar > Ses: ezginin son sesleri
+    Tempo(108);
+    Play("4sDF#A5DF#A6qD");
+    Tempo(150);
+  }
   if (HomeDsk && !FileExists("/Home/Kullanici.txt")) {
     "$FG,18$Sana nasıl sesleneyim?$FG$ Adını yazıp Enter'a bas (boş bırakabilirsin): ";
     s = GetS;
@@ -335,7 +343,7 @@ U0 HelpText()
   "  web adres    internet tarayıcısı      pkg    paket kur, güncelle, sil\n";
   "  not          not defteri (Ctrl+Alt+N)      ressam   resim çiz\n";
   "  arkheos [betik]  Türkçe betik dili      Ad.motorice   betiği çalıştır\n";
-  "  wav dosya    WAV çal            wav    sustur\n";
+  "  wav dosya    WAV çal            wav    sustur         muzik  sistemin ezgisi\n";
   "  paylas dosya telefona gönder, telefondan al (aynı ağda)\n";
   "  kasa         parola kasası (KeePass, .kdbx)\n";
   "  kuran        Kur'an ve meali      kuran yasin   kuran 2:255   kuran sabır\n";

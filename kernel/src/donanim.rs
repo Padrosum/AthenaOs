@@ -36,7 +36,7 @@ fn islemci() -> String {
     String::from_utf8_lossy(&b).trim().into()
 }
 
-/// `SysInfo`: 0-2 üretici, ürün, sürüm; 3-4 anakart; 5-7 BIOS; 8 işlemci; 9 KatharsisOS sürümü.
+/// `SysInfo`: 0-2 üretici, ürün, sürüm; 3-4 anakart; 5-7 BIOS; 8 işlemci; 9 KatharsisOS sürümü; 10 saat kaynağı.
 pub fn bilgi(no: i64) -> String {
     let b = smbios();
     match no {
@@ -50,6 +50,7 @@ pub fn bilgi(no: i64) -> String {
         7 => b.bios_tarih.clone(),
         8 => islemci(),
         9 => env!("CARGO_PKG_VERSION").into(),
+        10 => crate::arch::saat_kaynagi().into(),
         _ => String::new(),
     }
 }

@@ -2134,6 +2134,57 @@ def saat(r):
             vm.case("yeniden açılışta duruyor", "Date;", "Sal 29.02.2028 08:0")
 
 
+def muzik(r):
+    """Sistemin ezgisi: her satır dört vuruş mu, pencere açılıp kapanıyor mu, açılış ezgisi ayarla çalıyor mu?"""
+    kod = (ROOT / "disk/Demo/Arinma.HC").read_text()
+    satirlar = re.findall(r'Play\("(.*?)"\)', kod)
+    def vurus(s):
+        top, boy = 0, 1.0
+        for c in s:
+            if c in "whqest.":
+                boy = {"w": 4, "h": 2, "q": 1, "e": .5, "s": .25, "t": boy * 2 / 3, ".": boy * 1.5}[c]
+            elif c in "ABCDEFGR":
+                top += boy
+        return top
+    bozuk = [s for s in satirlar if vurus(s) != 4]
+    r.denetle("ölçüler dört vuruş", len(satirlar) == 25 and not bozuk, bozuk)
+    def biri(ad, img, *adimlar):
+        with tempfile.TemporaryDirectory(prefix="rt-muzik-") as k:
+            k = pathlib.Path(k)
+            ek = ("-audiodev", f"wav,id=kart,path={k}/ses.wav,out.frequency=48000", "-device", "intel-hda", "-device", "hda-output,audiodev=kart")
+            with makine(r, ad, img, ek=ek) as vm:
+                for a in adimlar:
+                    a(vm)
+                vm.tmp, asil = k, vm.tmp
+                got = [h for h, _ in vm.tones() if h]
+                vm.tmp = asil
+                return got
+    var = lambda got, *hz: all(any(abs(g - h) <= h * 0.015 for g in got) for h in hz)
+    with tempfile.TemporaryDirectory(prefix="rt-muzik-") as d:
+        img = pathlib.Path(d) / "home.img"
+        yeni_disk(img, "64")
+        def ezgi(vm):
+            vm.case("başta açılış ezgisi yok", '"c=%d a=%d\\n", Playing, CfgGet("acilis");', "c=0 a=0")
+            vm.type("muzik\n")
+            time.sleep(4)
+            vm.shot("muzik")
+            tus(vm, "esc")
+            time.sleep(0.6)
+            vm.case("tuş durdurur", '"c=%d\\n", Playing; TaskRep;', "c=0", no=["Arınma"])
+        def ayar(vm):
+            vm.type("ayarlar\n")
+            time.sleep(1.2)
+            tus(vm, *["right"] * 5, "up", "up", "ret")  # Ses > son satır
+            time.sleep(0.3)
+            vm.shot("muzik-ayar")
+            tus(vm, "esc", "esc")
+            time.sleep(0.5)
+            vm.case("açılış ezgisi açıldı", '"a=%d s=%d\\n", CfgGet("acilis"), CfgGet("ses");', "a=1 s=1")
+            vm.case("Sync", "Sync;")
+        r.denetle("ezginin ilk notaları", var(got := biri("muzik1", img, ezgi, ayar), 294, 440, 392), got)
+        r.denetle("açılış ezgisi çaldı", var(got := biri("muzik2", img, lambda vm: time.sleep(2)), 1175), got)
+
+
 def pitsiz(r):
     """Yeni Intel yonga setleri gibi PIT'siz makine: saat yerel APIC'ten gelir. Hız, konağın saatiyle ölçülür."""
     def biri(ad, ses=None):
@@ -2149,8 +2200,7 @@ def pitsiz(r):
                 t = time.time()
                 vm.wait("son\n", n, t=ms / 1000 + 8)
                 return (time.time() - t) * 1000
-            # Makine doluyken sanal makineye bazı vuruşlar hiç ulaşmaz; yanlış ayarlanmış saat ise hep aynı sapar.
-            gecen = min((olc(5000) for _ in range(3)), key=lambda g: abs(g - 5000))
+            gecen = olc(5000)
             vm.denetle("5 saniye", abs(gecen - 5000) < 150, f"{gecen:.0f} ms")
             vm.say(f"ölçüm  Sleep(5000) {gecen:.0f} ms")
             vm.case("klavye ve sayaç", 'I64 t=Ticks; Sleep(100); "f=%d\\n", Ticks-t>=100 && Ticks-t<130;', "f=1")
@@ -2158,6 +2208,7 @@ def pitsiz(r):
                 satir = re.findall(r"hda: .*", vm.out())
                 vm.denetle("yalnız HD Audio kartı alındı", len(satir) == 1 and "hazır, 1 çıkış" in satir[0], satir)
                 vm.case("Snd", "Snd(1000); Sleep(1000); Snd(0); Sleep(200);")
+            vm.case("raporda saat", "rapor", "Saat          yerel APIC (PIT kapalı)\n", t=15)
             kapat(vm)
         if ses:
             tepe, evre, bozuk = hda_kaydi(ses)
@@ -2186,7 +2237,7 @@ def donanim_raporu(r):
         part = yeni_disk(img, "64")
         with makine(vm_r, "rapor-dolu", img, ek=dolu) as vm:
             vm.case("rapor", "rapor", "Bilgisayar    DENEME 21JN ThinkPad E16\n", "Anakart       KartYapan K9\n",
-                    "BIOS          DeneBios B1.2 03/04/2025\n", "512 MB takılı", "Dosyalar      kalıcı diskte\n",
+                    "BIOS          DeneBios B1.2 03/04/2025\n", "512 MB takılı", "Saat          PIT\n", "Dosyalar      kalıcı diskte\n",
                     "Kaydedildi: /Home/Rapor.txt", no=["error", "bilinmiyor"], t=15)
             for ad, desen in {
                 "disk": r"Disk +virtio +1af4:10\d\d  virtio-blk  çalışıyor",
@@ -3995,7 +4046,7 @@ def ag_kart(r, d, net):
 
 def run(name, fn):
     # kalici makinelerini kendisi açar; ona yalnız rapor gerekir.
-    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu, saat, pitsiz, donanim_raporu, kullanici, pil, notlar, paylasim, kuran, kasa, kasa_kilit)
+    kendi = fn in (kalici, sistem, diskler, usb, ders, ekran, cozunurluk, tekerlek, bellek, ayarlar, ag, web, wifi, kurulum, pvim, pkg, arkheos, arkheos2, arkheos3, surum, wavlar, goruntu, saat, muzik, pitsiz, donanim_raporu, kullanici, pil, notlar, paylasim, kuran, kasa, kasa_kilit)
     vm = Rapor(name) if kendi else Vm.__new__(Vm)
     try:
         if not kendi:
@@ -4015,7 +4066,7 @@ jobs = [("dil", dil), ("dosya", dosya), ("duzenleyici", duzenleyici), ("grafik",
 jobs += [("diskler", diskler), ("usb", usb)]
 jobs += [(f"acilis{i}", acilis) for i in range(2)]
 jobs += [("hda", hda), ("ekran", ekran), ("cozunurluk", cozunurluk), ("tekerlek", tekerlek), ("bellek", bellek)]
-jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu), ("saat", saat), ("pitsiz", pitsiz), ("rapor", donanim_raporu), ("kullanici", kullanici), ("pil", pil), ("not", notlar), ("paylas", paylasim), ("kuran", kuran), ("kasa", kasa)]
+jobs += [("ders", ders), ("wav", wavlar), ("goruntu", goruntu), ("saat", saat), ("pitsiz", pitsiz), ("muzik", muzik), ("rapor", donanim_raporu), ("kullanici", kullanici), ("pil", pil), ("not", notlar), ("paylas", paylasim), ("kuran", kuran), ("kasa", kasa)]
 jobs += [("belge", belge), ("belge2", belge2), ("secim", secim), ("ayarlar", ayarlar), ("klasor", klasor), ("ag", ag), ("web", web), ("wifi", wifi), ("kurulum", kurulum), ("pvim", pvim), ("pkg", pkg), ("arkheos", arkheos), ("arkheos2", arkheos2), ("arkheos3", arkheos3)]
 if os.environ.get("UZUN"):
     jobs += [("kasakilit", kasa_kilit)]
@@ -4023,12 +4074,18 @@ if os.environ.get("SURUM"):
     jobs += [("surum", surum)]
 if os.environ.get("GRUP"):  # yalnız adı verilen gruplar, ör. GRUP=ses,dil
     jobs = [j for j in jobs if j[0] in os.environ["GRUP"].split(",")]
-with concurrent.futures.ThreadPoolExecutor(len(jobs)) as ex:
-    def olc(j):
-        t = time.time()
-        n = run(*j)
-        return time.time() - t, j[0], n
+def olc(j):
+    t = time.time()
+    n = run(*j)
+    return time.time() - t, j[0], n
+
+
+# Saatin hızını ölçen grup sona kalır: makine doluyken KVM, APIC vuruşlarını düşürür.
+tek = [j for j in jobs if j[0] == "pitsiz"]
+jobs = [j for j in jobs if j not in tek]
+with concurrent.futures.ThreadPoolExecutor(max(1, len(jobs))) as ex:
     sonuc = list(ex.map(olc, jobs))
+sonuc += [olc(j) for j in tek]
 fails = sum(n for *_, n in sonuc)
 print("SÜRELER:", ", ".join(f"{ad} {sn:.0f}" for sn, ad, _ in sorted(sonuc, reverse=True)))
 print("HATA SAYISI:", fails)

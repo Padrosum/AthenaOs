@@ -23,13 +23,13 @@ ay_baslik[1] = "Adın ve resmin"; ay_baslik[2] = "Renk teması"; ay_baslik[3] = 
 ay_baslik[4] = "Klavye düzeni";  ay_baslik[5] = "Sistem sesi"; ay_baslik[6] = "Kablosuz ağ";
 ay_baslik[7] = "Tarih ve saat";  ay_baslik[8] = "Bu bilgisayar";
 I64 ay_sayi[9];
-ay_sayi[0] = 8; ay_sayi[1] = 3; ay_sayi[2] = 3; ay_sayi[3] = 0; ay_sayi[4] = 2; ay_sayi[5] = 3; ay_sayi[6] = 0;
+ay_sayi[0] = 8; ay_sayi[1] = 3; ay_sayi[2] = 3; ay_sayi[3] = 0; ay_sayi[4] = 2; ay_sayi[5] = 4; ay_sayi[6] = 0;
 ay_sayi[7] = 6; ay_sayi[8] = 0;
 while (ScrOptVal(ay_sayi[AY_EKRAN]) >= 0) ay_sayi[AY_EKRAN]++;   // seçenekler bağlı ekrana göre değişir
 U8 *ay_secenek[24];         // bölüm * 4 + satır; Ekran'ınkiler sistemden gelir
 ay_secenek[8] = "Bordo";     ay_secenek[9] = "Gece bordosu"; ay_secenek[10] = "TempleOS mavisi";
 ay_secenek[16] = "Türkçe Q"; ay_secenek[17] = "ABD (US)";
-ay_secenek[20] = "Kapalı";   ay_secenek[21] = "Açık";
+ay_secenek[20] = "Kapalı";   ay_secenek[21] = "Açık";      ay_secenek[23] = "Açılış ezgisi";
 
 I64 ay_sekme, ay_satir;
 Bool ay_bitti;
@@ -122,6 +122,10 @@ U0 AyUygula()
     AyDuzey(1);
     return;
   }
+  if (ay_sekme == AY_SES && ay_satir == 3) {
+    CfgSet("acilis", !CfgGet("acilis"));
+    return;
+  }
   CfgSet(ay_ad[ay_sekme], AyDeger(ay_satir));
   if (ay_sekme == AY_SES && ay_satir) Coin;
 }
@@ -210,7 +214,12 @@ U0 AySecenekCiz()
     if (ay_sekme == AY_SES && i == 2)
       AyDuzeyCiz(y, renk);
     else {
-      if (AyDeger(i) == secili)
+      if (ay_sekme == AY_SES && i == 3) {
+        if (CfgGet("acilis"))
+          GrPrint(16, y, "[■]", renk);
+        else
+          GrPrint(16, y, "[ ]", renk);
+      } else if (AyDeger(i) == secili)
         GrPrint(16, y, "(■)", renk);
       else
         GrPrint(16, y, "( )", renk);

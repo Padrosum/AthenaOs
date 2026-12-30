@@ -182,6 +182,7 @@ U0 Rapor()
   RpSatir("Anakart", RpEkle(SysInfo(3), SysInfo(4)));
   RpSatir("BIOS", RpEkle(RpEkle(SysInfo(5), SysInfo(6)), SysInfo(7)));
   RpSatir("İşlemci", SysInfo(8));
+  RpSatir("Saat", SysInfo(10));
   U8 *takili = "";
   if (RamTotal) takili = StrPrint("%d MB takılı, ", RamTotal);
   RpSatir("Bellek", StrPrint("%s%d MB KatharsisOS'un", takili, MemTotal / 1048576));

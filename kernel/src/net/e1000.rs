@@ -2,6 +2,7 @@
 //! I219'un açılışı ve sıfırlaması `i219` sandığındadır; halkalar ortaktır.
 use super::{MAX_FRAME, MIN_FRAME, MIN_WIRE_FRAME, Nic, is_valid_mac, rd32, wait_ms, wr32};
 use crate::dma::{self, DmaBuf};
+use crate::global::Global;
 use crate::{arch, pci};
 use alloc::boxed::Box;
 use alloc::format;
@@ -250,6 +251,13 @@ pub fn tanir(d: &pci::Device) -> Option<(Tur, &'static str)> {
     }
 }
 
+/// I219 bulunup açılamadıysa nedeni; boş: sorun yok.
+static NEDEN: Global<String> = Global::new(String::new());
+
+pub fn neden() -> &'static str {
+    NEDEN.get()
+}
+
 pub fn find(devs: &[pci::Device]) -> Option<Box<dyn Nic>> {
     for &d in devs {
         let Some((tur, name)) = tanir(&d) else { continue };
@@ -284,6 +292,7 @@ fn init_device(all: &[pci::Device], addr: pci::Addr, tur: Tur, name: &'static st
     let hat = if let Tur::I219(n) = tur {
         let kart = I219::new(Bar { regs, pci: addr }, n);
         if let Err(e) = kart.ac() {
+            *NEDEN.get() = format!("Intel I219 açılamadı: {e:?}");
             arch::serial(&format!("i219: açılamadı: {e:?}\n"));
             return None;
         }
